@@ -2,17 +2,18 @@
 @inject Cuenta365Client Cuenta365
 @inject INotificationService Notification
 
-@* Feature 039 (T026; FR-018, FR-078): los enlaces y las páginas que la plataforma muestra a todos, sin ingresar (zona pública) o con la
-   cuenta y sin entidad elegida (zona personal). *@
+@* Feature 039 (T026, T036; FR-018, FR-078): lo que la plataforma muestra a todos, sin ingresar (zona pública) o con la cuenta y sin entidad
+   elegida (zona personal): enlaces, páginas y funciones propias como «Mis finanzas». *@
 <BarraDeAcciones>
     <Accion Texto="Agregar enlace" Icono="e-icons e-plus" AlPulsar="@(() => Nueva(TiposDeOpcion.Enlace))" />
     <Accion Texto="Agregar página" Icono="e-icons e-plus" AlPulsar="@(() => Nueva(TiposDeOpcion.Pagina))" />
+    <Accion Texto="Agregar función" Icono="e-icons e-plus" AlPulsar="@(() => Nueva(TiposDeOpcion.DelCatalogo))" />
     <Accion Texto="Editar" Icono="e-icons e-edit" Deshabilitado="@(_elegida is null)" AlPulsar="@(() => Abrir(_elegida!))" />
     <Accion Texto="Retirar" Icono="e-icons e-trash" Deshabilitado="@(_elegida is null)" AlPulsar="@PedirRetiro" />
 </BarraDeAcciones>
 
 <TablaDeDetalle TFila="OpcionDePlataformaDto" Filas="@_opciones" Cargando="@_carga.Activa" Error="@_error" Elegida="@_elegida"
-                SinFilas="Todavía no hay enlaces ni páginas de la plataforma." AlElegir="@(o => _elegida = o)" AlAbrir="@Abrir">
+                SinFilas="Todavía no hay enlaces, páginas ni funciones de la plataforma." AlElegir="@(o => _elegida = o)" AlAbrir="@Abrir">
     <ColumnaDeDetalle Titulo="Zona" Valor="@(o => EnumsDelCanal.Etiqueta(ZonasDeCuenta365.Todas, o.Zone))" />
     <ColumnaDeDetalle Titulo="Orden" Valor="@(o => o.SortOrder)" />
     <ColumnaDeDetalle Titulo="Nombre" Valor="@(o => o.Name)" />
@@ -28,6 +29,11 @@
             <ValoresDelFormulario @ref="_valores">
                 <CampoCantidad Etiqueta="Orden" Obligatorio="true" Minimo="1" Maximo="999" @bind-Valor="_orden" Error="@_errorDelOrden" Ayuda="Las de número menor van primero." />
             </ValoresDelFormulario>
+            @if (_ficha.Tipo == TiposDeOpcion.DelCatalogo)
+            {
+                <CampoLista TItem="OpcionDeLista<string?>" TValor="string?" Etiqueta="Función" Obligatorio="true" Opciones="@Funciones"
+                            Valor="@_codigo" ValorChanged="@ElegirFuncion" Nota="@FuncionesDeLaPlataforma.Buscar(_codigo)?.Descripcion" />
+            }
             <CamposDeOpcion Ficha="@_ficha" />
             <CampoCasilla Etiqueta="Se muestra" @bind-Valor="_activa" />
         </div>
@@ -48,6 +54,7 @@
 
 @code {
     private static readonly IReadOnlyList<OpcionDeLista<int>> Zonas = [.. ZonasDeCuenta365.Todas.Select(z => new OpcionDeLista<int>(z.Numero, z.Etiqueta))];
+    private static readonly IReadOnlyList<OpcionDeLista<string?>> Funciones = [.. FuncionesDeLaPlataforma.Todas.Select(f => new OpcionDeLista<string?>(f.Codigo, f.Nombre))];
     private readonly EstadoDeCarga _carga = new(), _guardado = new();
     private IReadOnlyList<OpcionDePlataformaDto> _opciones = [];
     private OpcionDePlataformaDto? _elegida, _editando;
@@ -57,9 +64,14 @@
     private int _zona = 1;
     private decimal? _orden;
     private bool _activa, _fichaAbierta, _retiroAbierto;
-    private string? _error, _errorAlGuardar, _errorDelOrden;
+    private string? _codigo, _error, _errorAlGuardar, _errorDelOrden;
 
-    private string Titulo => _editando is { } o ? o.Name : _ficha.Tipo == TiposDeOpcion.Enlace ? "Enlace nuevo" : "Página nueva";
+    private string Titulo => _editando is { } o ? o.Name : _ficha.Tipo switch
+    {
+        TiposDeOpcion.Enlace => "Enlace nuevo",
+        TiposDeOpcion.Pagina => "Página nueva",
+        _ => "Función nueva",
+    };
 
     protected override Task OnInitializedAsync() => CargarAsync();
 
@@ -68,7 +80,7 @@
         using var carga = _carga.Iniciar();
         _error = null;
         var r = await Cuenta365.DePlataformaAsync();
-        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudieron consultar los enlaces y las páginas."; return; }
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudieron consultar las opciones de la plataforma."; return; }
         _opciones = [.. (r.Value ?? []).OrderBy(o => o.Zone).ThenBy(o => o.SortOrder)];
         _elegida = null;
     }
@@ -79,7 +91,17 @@
         _identificador = Guid.NewGuid();
         _orden = Math.Min(999, _opciones.Select(o => o.SortOrder).DefaultIfEmpty(0).Max() + 1);
         _activa = true;
+        if (tipo == TiposDeOpcion.DelCatalogo) { _zona = 2; ElegirFuncion(FuncionesDeLaPlataforma.Todas[0].Codigo); MostrarFicha(_ficha); return; }
+        _codigo = null;
         MostrarFicha(new FichaDeOpcion { Tipo = tipo, Icono = tipo == TiposDeOpcion.Enlace ? "link" : "info" });
+    }
+
+    /// <summary>La función trae su nombre y su ícono; el maestro puede poner otros.</summary>
+    private void ElegirFuncion(string? codigo)
+    {
+        _codigo = codigo;
+        var funcion = FuncionesDeLaPlataforma.Buscar(codigo);
+        _ficha = new FichaDeOpcion { Tipo = TiposDeOpcion.DelCatalogo, NombreDelCatalogo = funcion?.Nombre, Nombre = funcion?.Nombre, Icono = funcion?.Icono };
     }
 
     private void Abrir(OpcionDePlataformaDto opcion)
@@ -89,7 +111,8 @@
         _zona = opcion.Zone;
         _orden = opcion.SortOrder;
         _activa = opcion.IsActive;
-        MostrarFicha(new FichaDeOpcion { Tipo = opcion.Kind, Nombre = opcion.Name, Icono = opcion.Icon, Direccion = opcion.Url, Contenido = opcion.Content });
+        _codigo = opcion.Code;
+        MostrarFicha(new FichaDeOpcion { Tipo = opcion.Kind, NombreDelCatalogo = FuncionesDeLaPlataforma.Buscar(opcion.Code)?.Nombre, Nombre = opcion.Name, Icono = opcion.Icon, Direccion = opcion.Url, Contenido = opcion.Content });
     }
 
     private void MostrarFicha(FichaDeOpcion ficha)
@@ -113,13 +136,14 @@
         using (_guardado.Iniciar())
         {
             _errorAlGuardar = null;
+            var nombre = string.IsNullOrWhiteSpace(_ficha.Nombre) ? _ficha.NombreDelCatalogo! : _ficha.Nombre.Trim();
             var r = await Cuenta365.GuardarDePlataformaAsync(_identificador, new OpcionDePlataformaRequest(
-                EnumsDelCanal.Nombre(ZonasDeCuenta365.Todas, _zona), EnumsDelCanal.Nombre(TiposDeOpcion.Todos, _ficha.Tipo), _ficha.Nombre!.Trim(), _ficha.Icono!,
+                EnumsDelCanal.Nombre(ZonasDeCuenta365.Todas, _zona), EnumsDelCanal.Nombre(TiposDeOpcion.Todos, _ficha.Tipo), nombre, _ficha.Icono!,
                 _ficha.Tipo == TiposDeOpcion.Enlace ? _ficha.Direccion!.Trim() : null, _ficha.Tipo == TiposDeOpcion.Pagina ? _ficha.Contenido!.Trim() : null,
-                (int)_orden!.Value, _activa));
+                (int)_orden!.Value, _activa, _ficha.Tipo == TiposDeOpcion.DelCatalogo ? _codigo : null));
             if (!r.IsSuccess) { _errorAlGuardar = r.ErrorMessage ?? "No se pudo guardar."; return; }
             _fichaAbierta = false;
-            await Notification.SuccessAsync($"«{_ficha.Nombre!.Trim()}» quedó guardada. Llega a la app en unos cinco minutos.");
+            await Notification.SuccessAsync($"«{nombre}» quedó guardada. Llega a la app en unos cinco minutos.");
         }
         await CargarAsync();
     }

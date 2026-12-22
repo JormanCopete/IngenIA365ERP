@@ -67,10 +67,10 @@ Contratos en [contracts/cuenta-y-finanzas.md](contracts/cuenta-y-finanzas.md); d
 
 ## Fase 2 · ERP
 
-- [ ] T034 Opción de la plataforma `finances`: `Code`, tipo `System`, comandos y validación
-- [ ] T035 `ADM_ChannelPlatformLegalTexts`: entidad, publicar, listar, `GET /platform`; migración Admin en par
-- [ ] T036 `/saas/cuenta365`: agregar «Mis finanzas» y publicar los textos legales
-- [ ] T037 [P] Pruebas de dominio, comandos y contrato de servicio
+- [x] T034 Opción de la plataforma `finances`: `Code`, tipo `System`, comandos y validación
+- [x] T035 `ADM_ChannelPlatformLegalTexts`: entidad, publicar, listar, `GET /platform`; migración Admin en par
+- [x] T036 `/saas/cuenta365`: agregar «Mis finanzas» y publicar los textos legales
+- [x] T037 [P] Pruebas de dominio, comandos y contrato de servicio
 
 ## Fase 3 · Canal: la cuenta
 

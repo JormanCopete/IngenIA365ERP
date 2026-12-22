@@ -109,8 +109,8 @@ El freno por intentos cuenta aparte el documento y el correo. Con una llave com�
 ## R12 · Registro sin revelar cuentas (FR-005, FR-006)
 
 Pedir el código responde igual con un correo nuevo y con uno que ya tiene cuenta: en el segundo caso el desafío es un señuelo y al dueño del
-correo le llega «ya tienes una cuenta». El registro está **cerrado** mientras la plataforma no publique sus dos textos legales: sin ellos no
-habría a qué dar el consentimiento.
+correo le llega «ya tienes una cuenta». El registro está **cerrado** mientras la plataforma no publique sus dos textos legales (sin ellos no
+habría a qué dar el consentimiento) o no tenga nada en la zona personal (la cuenta no serviría para nada).
 
 ## R13 · Quién responde por estos datos (FR-005)
 
@@ -148,4 +148,5 @@ cuenta sin nombre, documento ni contacto. El enlace que pide Google es `/cuenta/
 ## R17 · La opción `finances` (FR-013, FR-018)
 
 El catálogo gana las opciones **de la plataforma**. El maestro agrega «Mis finanzas» a la zona personal (la enciende) y, si quiere, a la pública
-(la anuncia). Sin ella en la zona personal el canal niega sus rutas; exportar y eliminar la cuenta siguen, para que nadie quede atrapado.
+(la anuncia). Sin ella en la zona personal, o sin los dos textos legales publicados, el canal no la ofrece y niega sus rutas; exportar y
+eliminar la cuenta siguen, para que nadie quede atrapado.

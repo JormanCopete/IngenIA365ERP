@@ -43,6 +43,7 @@ public sealed class TestAdminDbContext : Microsoft.EntityFrameworkCore.DbContext
     // --- Opciones de Cuenta365 (feature 039) ---
     public DbSet<ChannelOptionAvailability> ChannelOptionAvailability => Set<ChannelOptionAvailability>();
     public DbSet<ChannelPlatformOption> ChannelPlatformOptions => Set<ChannelPlatformOption>();
+    public DbSet<ChannelPlatformLegalText> ChannelPlatformLegalTexts => Set<ChannelPlatformLegalText>();
 
     public void DescartarCambios() => ChangeTracker.Clear();
 
@@ -88,6 +89,7 @@ public sealed class TestAdminDbContext : Microsoft.EntityFrameworkCore.DbContext
         modelBuilder.Entity<TenantConnector>(b => b.Ignore("RowVersion"));
         modelBuilder.Entity<ChannelOptionAvailability>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<ChannelPlatformOption>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<ChannelPlatformLegalText>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IntegrationClient>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IntegrationClientSecret>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
     }

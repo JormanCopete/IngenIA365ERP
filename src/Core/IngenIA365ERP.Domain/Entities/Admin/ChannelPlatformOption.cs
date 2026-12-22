@@ -38,15 +38,17 @@ public class ChannelOptionAvailability : AuditableEntity
 }
 
 /// <summary>
-/// Un enlace o una página de la plataforma en la zona pública o en la personal de Cuenta365 (feature 039, FR-018, FR-078). La zona
-/// pública la lee gente sin ingresar: todo lo que se escriba aquí es público. Maps to [dbo].[ADM_ChannelPlatformOptions].
+/// Un enlace, una página o una función de la plataforma en la zona pública o en la personal de Cuenta365 (feature 039, FR-018, FR-078). La
+/// zona pública la lee gente sin ingresar: todo lo que se escriba aquí es público. Maps to [dbo].[ADM_ChannelPlatformOptions].
 /// </summary>
 public class ChannelPlatformOption : AuditableEntity
 {
     public ChannelOptionZone Zone { get; set; }
 
-    /// <summary><see cref="ChannelOptionKind.Link"/> o <see cref="ChannelOptionKind.Page"/>.</summary>
     public ChannelOptionKind Kind { get; set; }
+
+    /// <summary>Un código de <c>OpcionesDeLaPlataforma</c> cuando es una función (<see cref="ChannelOptionKind.System"/>); nulo en enlaces y páginas.</summary>
+    public string? Code { get; set; }
 
     public string Name { get; set; } = string.Empty;
 
@@ -59,4 +61,31 @@ public class ChannelPlatformOption : AuditableEntity
     public int SortOrder { get; set; }
 
     public bool IsActive { get; set; } = true;
+}
+
+/// <summary>
+/// Una versión publicada de un texto legal de la plataforma (feature 039, M2; research R13): la acepta quien se registra gratis o usa «Mis
+/// finanzas», porque de esos datos responde la plataforma y no una empresa. No se edita ni se borra: se publica otra versión y la constancia
+/// de la persona guarda la que aceptó. Maps to [dbo].[ADM_ChannelPlatformLegalTexts].
+/// </summary>
+public class ChannelPlatformLegalText : AuditableEntity
+{
+    /// <summary><see cref="LegalTextKind.Terms"/> o <see cref="LegalTextKind.DataPolicy"/>.</summary>
+    public LegalTextKind Kind { get; private set; }
+
+    public int Version { get; private set; }
+
+    /// <summary>El contenido en Markdown.</summary>
+    public string Content { get; private set; } = string.Empty;
+
+    public DateTime PublishedAt { get; private set; }
+
+    public string PublishedBy { get; private set; } = string.Empty;
+
+    private ChannelPlatformLegalText() { }
+
+    public static ChannelPlatformLegalText Publicar(LegalTextKind tipo, int version, string contenido, DateTime cuando, string quien) => new()
+    {
+        Kind = tipo, Version = version, Content = contenido.Trim(), PublishedAt = cuando, PublishedBy = quien.Length <= 150 ? quien : quien[..150], CreatedBy = quien,
+    };
 }
