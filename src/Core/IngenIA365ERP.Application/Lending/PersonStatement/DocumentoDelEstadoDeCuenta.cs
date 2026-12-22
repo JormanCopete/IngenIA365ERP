@@ -63,7 +63,7 @@ public static class DocumentoDelEstadoDeCuenta
     private static TablaExportable Tabla(string titulo, List<ProductoDelEstadoDeCuentaDto> productos, IReadOnlyList<string> codigos, bool conClase, bool decimales, string? nota)
     {
         var nombres = ColumnasDelEstadoDeCuenta.Todas.ToDictionary(c => c.Codigo, c => c.Nombre, StringComparer.Ordinal);
-        var definiciones = codigos.Select(c => (Codigo: c, Definicion: TablaDelEstadoDeCuenta.Definicion(c))).ToList();
+        var definiciones = codigos.Select(c => (Codigo: c, Definicion: TablaDelEstadoDeCuenta.Definicion(c, codigos))).ToList();
         var columnas = definiciones.Select(d => new ColumnaExportable(nombres[d.Codigo],
             d.Definicion.Tipo == TipoDeColumna.Moneda && decimales ? TipoDeColumna.Importe : d.Definicion.Tipo, d.Codigo)
         { Ancho = HojaDelEstadoDeCuenta.Anchos[d.Codigo] }).ToList();

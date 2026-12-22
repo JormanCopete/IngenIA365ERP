@@ -57,4 +57,10 @@ public sealed record VentaACreditoRegistradaV2
 
     /// <summary>La reserva (<c>LND_LoanNumberReservations</c>); si no existe o no coincide, Cartera asigna otro número (C20).</summary>
     public Guid? ReservationPublicId { get; init; }
+
+    /// <summary>
+    /// 2026-12-21 (feature 039, B1): el texto con que se reconoce la obligación (80), ya compuesto y con el número de la factura si lo lleva.
+    /// Campo nuevo y opcional: no cambia la versión; un mensaje anterior sin él se lee nulo.
+    /// </summary>
+    public string? DisplayReference { get; init; }
 }

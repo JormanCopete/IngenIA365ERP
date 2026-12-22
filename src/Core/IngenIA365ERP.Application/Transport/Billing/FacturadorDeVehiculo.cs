@@ -2,6 +2,7 @@ using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Inventory.Documents;
 using IngenIA365ERP.Application.Inventory.Sales;
 using IngenIA365ERP.Application.Transport.Vehicles;
@@ -86,7 +87,7 @@ public sealed record FacturaDeVehiculo(bool Facturado, bool YaEstaba, string? Co
 /// línea por servicio en orden de prioridad (con su precio pactado, que no es descuento), <b>un pago por línea</b> —a crédito, con la línea
 /// de Cartera del servicio, o de contado en la caja abierta— y la confirmación, todo por los comandos de Comercial
 /// (<c>ElTransporteFacturaPorComercial</c>). Comercial emite un <c>VentaACreditoRegistrada</c> por cada pago a crédito, así que Cartera crea
-/// una obligación por servicio. Luego registra los cargos, que son la marca de «ya facturado» (índice único por vehículo, servicio y período).
+/// una obligación por servicio, cada una con la referencia de <c>Transporte.ReferenciaDeLaObligacion</c> (2026-12-21). Luego registra los cargos, que son la marca de «ya facturado» (índice único por vehículo, servicio y período).
 /// La factura lleva <c>ExternalReference = TRN:{vehículo}:{aaaamm}</c>: si una vuelta anterior dejó el borrador o la factura, se retoma.
 /// Un fallo conocido de Comercial deja el vehículo omitido con su motivo. Corre en la petición de quien factura: el mensaje a Cartera lo
 /// origina la persona (T11 de la 012).
@@ -99,7 +100,8 @@ public sealed class FacturadorDeVehiculo(
     IActorActual actor,
     IDateTimeService reloj,
     IConsultaDeObligaciones? cartera = null,
-    INotificadorDeCargos? notificador = null)
+    INotificadorDeCargos? notificador = null,
+    ILectorDeParametros? parametros = null)
 {
     public const string PrefijoDeReferencia = "TRN:";
 
@@ -173,6 +175,9 @@ public sealed class FacturadorDeVehiculo(
         }
         else
         {
+            var partes = await PartesDeLaReferenciaAsync(fecha, ct);
+            if (partes.IsFailure) return Omision(partes.Error);
+            var referenciaDeLaObligacion = ReferenciaDeLaObligacion.Componer(partes.Value, v.Plate, v.InternalNumber, periodo);
             var plazo = (short)Math.Max(0, vence.DayNumber - fecha.DayNumber);
             for (var i = 0; i < calculado.Cargos.Count; i++)
             {
@@ -183,7 +188,7 @@ public sealed class FacturadorDeVehiculo(
                 var medio = await db.PaymentMeans.AsNoTracking().Where(m => m.Code == codigo).Select(m => (Guid?)m.PublicId).FirstOrDefaultAsync(ct);
                 if (medio is null) return FacturaDeVehiculo.Omitido("Billing.NoCreditMeans", $"No existe el medio de pago {codigo}.");
                 pagos.Add(new DocumentPaymentInput(medio.Value, montos[i],
-                    Credit: new PaymentCreditInput(1, plazo, plazo, FirstDueDate: vence, SuggestedLineCode: s.CreditLineCode)));
+                    Credit: new PaymentCreditInput(1, plazo, plazo, FirstDueDate: vence, SuggestedLineCode: s.CreditLineCode) { ObligationReference = referenciaDeLaObligacion }));
             }
         }
 
@@ -200,6 +205,17 @@ public sealed class FacturadorDeVehiculo(
         return factura is null
             ? FacturaDeVehiculo.Omitido("Billing.InvoiceNotFound", "No se encontró la factura confirmada.")
             : await RegistrarCargosAsync(v, periodo, modo, corrida, factura, calculado.Cargos, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-21 (feature 039, B1): las partes de la referencia de la obligación que rigen a la fecha de la factura; el número de la factura lo
+    /// pone Comercial al confirmar.
+    /// </summary>
+    private async Task<Result<string>> PartesDeLaReferenciaAsync(DateOnly fecha, CancellationToken ct)
+    {
+        if (parametros is null) return Result.Success(ReferenciaDeLaObligacion.PorDefecto);
+        var r = await parametros.LeerAsync(ParametrosDeTransporte.Modulo, ParametrosDeTransporte.ReferenciaDeLaObligacion, fecha, ct: ct);
+        return r.IsSuccess ? Result.Success(r.Value.Valor as string ?? string.Empty) : Result.Failure<string>(r.Error);
     }
 
     /// <summary>Un cargo por línea de la factura, con el pago que lo respalda; de contado nacen pagados.</summary>

@@ -1,4 +1,5 @@
 @using IngenIA365ERP.Shared.Services.Cartera
+@using IngenIA365ERP.Shared.Services.Contabilidad
 @* Feature 036 (T421): los movimientos del producto elegido (F8), con sus filtros: el auxiliar del crédito o el extracto de la cuenta. *@
 <div class="toolbar">
     <CampoFecha TFecha="DateOnly?" Etiqueta="Desde" @bind-Valor="Detalle.Desde" />
@@ -21,6 +22,7 @@
         <ColumnaDeDetalle Titulo="Débito" Valor="@(m => m.Debito > 0m ? m.Debito : null)" Formato="@Estado.Pesos" Total="true" />
         <ColumnaDeDetalle Titulo="Crédito" Valor="@(m => m.Credito > 0m ? m.Credito : null)" Formato="@Estado.Pesos" Total="true" />
         <ColumnaDeDetalle Titulo="Saldo" Valor="@(m => m.Saldo)" Formato="@Estado.Pesos" />
+        <ColumnaDeDetalle Titulo="Comprobante"><CeldaDelComprobante Comprobante="@Comprobantes.De(context.Fila.MessagePublicId)" AlAbrir="@AbrirComprobante" /></ColumnaDeDetalle>
     </TablaDeDetalle>
     @if (Detalle.MovimientosTruncados) { <p class="aviso aviso-alerta">Se muestran los primeros @Detalle.MovimientosLeidos movimientos: acote las fechas.</p> }
 }
@@ -38,6 +40,9 @@ else
         <ColumnaDeDetalle Titulo="GMF" Valor="@(l => l.Linea?.Gmf)" Formato="@Estado.Pesos" />
         <ColumnaDeDetalle Titulo="Saldo" Formato="@Estado.Pesos">
             @if (context.Linea is null) { <strong>@Estado.V(context.Saldo)</strong> } else { @Estado.V(context.Saldo) }
+        </ColumnaDeDetalle>
+        <ColumnaDeDetalle Titulo="Comprobante">
+            @if (context.Linea is { } deLaLinea) { <CeldaDelComprobante Comprobante="@Comprobantes.De(deLaLinea.Messages)" AlAbrir="@AbrirComprobante" /> }
         </ColumnaDeDetalle>
     </TablaDeDetalle>
     @if (Detalle.MovimientosDeCuenta.Count == 0 && Detalle.SaldoInicialDeCuenta is not null) { <p class="texto-tenue">@SinMovimientos</p> }
@@ -60,7 +65,12 @@ else
     /// <summary>Trae los movimientos con los filtros puestos. Lo atiende el diálogo, que es el que muestra la espera.</summary>
     [Parameter, EditorRequired] public EventCallback Filtrar { get; set; }
 
+    /// <summary>Abre la ventana del comprobante. Lo atiende la página, que es la que la dibuja.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<ComprobanteContableDelMovimientoDto>> AbrirComprobante { get; set; }
+
     private DetalleDelProductoElegido Detalle => Estado.Detalle;
+
+    private ComprobantesDeLosMovimientos Comprobantes => Detalle.Comprobantes;
 
     private List<OpcionDeLista<string>> Rubros => Estado.ConCredito
         ? RubrosDelCredito

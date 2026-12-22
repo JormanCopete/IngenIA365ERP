@@ -95,7 +95,7 @@ public class ApplyChargeAllocationsTests
     /// <summary>El interruptor <c>Transporte.AvisoAlSistemaExterno</c> con el valor dado.</summary>
     private void AvisoAlSistemaExterno(bool encendido)
     {
-        var definicion = ParametrosDeTransporte.Definiciones.Single();
+        var definicion = ParametrosDeTransporte.Definiciones.Single(d => d.Clave == ParametrosDeTransporte.AvisoAlSistemaExterno);
         _parametros = Substitute.For<ILectorDeParametros>();
         _parametros.LeerAsync(ParametrosDeTransporte.Modulo, ParametrosDeTransporte.AvisoAlSistemaExterno, Arg.Any<DateOnly>(),
                 Arg.Any<Domain.Enums.Parameters.ParameterScopeKind>(), Arg.Any<int>(), Arg.Any<CancellationToken>())

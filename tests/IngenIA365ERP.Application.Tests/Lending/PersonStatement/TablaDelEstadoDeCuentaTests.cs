@@ -48,6 +48,23 @@ public class TablaDelEstadoDeCuentaTests
         Assert.Equal(["Crédito", "CR-000001", (object?)302350m], tabla.Filas[0].Valores);
     }
 
+    /// <summary>2026-12-21 (feature 039, B1): la referencia sale siempre: en su columna si la eligieron, y si no, junto al producto.</summary>
+    [Fact]
+    public void La_referencia_va_en_su_columna_o_junto_al_producto()
+    {
+        var e = Estado(Credito("CR-000001") with { Referencia = "ABC123 · 045 · DIC-2026" }, Aportes());
+
+        var sin = TablaDelEstadoDeCuenta.Armar(e, ["producto", "numero"]);
+        Assert.Equal(["Crédito", "VENTAASO · Ventas · ABC123 · 045 · DIC-2026", "CR-000001"], sin.Filas[0].Valores);
+        Assert.Equal("APORTES · Aportes", sin.Filas[1].Valores[1]);
+
+        var con = TablaDelEstadoDeCuenta.Armar(e, ["producto", "referencia"]);
+        Assert.Equal(["Crédito", "VENTAASO · Ventas", "ABC123 · 045 · DIC-2026"], con.Filas[0].Valores);
+
+        var hoja = DocumentoDelEstadoDeCuenta.Armar(e, ["producto", "numero"], conClase: false, decimales: false, horizontal: false, null, DateTimeOffset.UnixEpoch);
+        Assert.Contains(hoja.Bloques.SelectMany(b => b.Filas), f => Equals(f.Valores[0], "VENTAASO · Ventas · ABC123 · 045 · DIC-2026"));
+    }
+
     [Theory]
     [InlineData("[\"saldo\",\"numero\"]", true)]
     [InlineData("[]", true)]

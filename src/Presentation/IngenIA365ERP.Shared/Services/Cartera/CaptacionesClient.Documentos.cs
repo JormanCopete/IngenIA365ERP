@@ -21,7 +21,8 @@ public sealed record SaldoDeCuentaALaFechaDto(
 /// de la nota de ajuste que hizo o anuló la operación. (nuevo)
 /// </summary>
 public sealed record LineaDeExtractoEnPantallaDto(DateOnly ValueDate, Guid? OperationPublicId, string? OperationNumber, string Kind, decimal Amount,
-    decimal Withholding, decimal Gmf, decimal Balance, string? Description = null);
+    decimal Withholding, decimal Gmf, decimal Balance, string? Description = null,
+    IReadOnlyList<Guid>? Messages = null);
 
 /// <summary>El extracto en pantalla (no es un documento emitido). (nuevo)</summary>
 public sealed record ExtractoEnPantallaDto(Guid AccountPublicId, string Number, int Nature, DateOnly From, DateOnly To, decimal OpeningBalance,

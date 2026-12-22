@@ -42,6 +42,12 @@ public sealed record ParametroDto(
 {
     /// <summary>2026-12-19: los nombres que admite una clave de lista (se eligen varios; ninguno también vale).</summary>
     public IReadOnlyList<string>? MultipleValues { get; init; }
+
+    /// <summary>2026-12-21 (feature 039): el orden de lo elegido cuenta (se deja mover).</summary>
+    public bool MultipleValuesOrdered { get; init; }
+
+    /// <summary>2026-12-21 (feature 039): una muestra de cada opción, para el ejemplo de cómo queda.</summary>
+    public IReadOnlyDictionary<string, string>? MultipleValueSamples { get; init; }
 }
 
 /// <summary>Una vigencia del historial de una clave (§7), la más reciente primero.</summary>

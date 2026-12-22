@@ -75,8 +75,8 @@
                         <h4>Persona (F2)</h4>
                         <label class="campo-check"><input type="checkbox" checked="@_estado.ComoCodeudor" @onchange="@(e => _estado.CambiarCodeudorAsync(e.Value is true))" data-ayuda="Muestra también las obligaciones donde la persona es codeudora." /> También como codeudor</label>
                     </div>
-                    <PersonSearchPicker @ref="_estado.Buscador" Selected="_estado.Persona" SelectedChanged="@_estado.PersonaElegidaAsync" PermitirCrear="true" OnCrearPersona="@_estado.PedirPersonaNueva" Compacto="true" AutoEnfocar="true" BuscarNumero="@_estado.BuscarPorNumeroAsync"
-                                        Ayuda="Escriba el documento, el nombre o el número del crédito o de la cuenta. ↑ ↓ recorren, Enter elige; con el documento completo Enter lo elige de una. ↓ con el campo vacío muestra los recientes; Alt+N crea la persona." />
+                    <PersonSearchPicker @ref="_estado.Buscador" Selected="_estado.Persona" SelectedChanged="@_estado.PersonaElegidaAsync" PermitirCrear="true" OnCrearPersona="@_estado.PedirPersonaNueva" Compacto="true" AutoEnfocar="true" TextoDeBuscarNumero="Crédito, cuenta o referencia {0}" BuscarNumero="@_estado.BuscarPorNumeroAsync"
+                                        Ayuda="Escriba el documento, el nombre, el número del crédito o de la cuenta, o la placa de la obligación. ↑ ↓ recorren, Enter elige; con el documento completo Enter lo elige de una. ↓ con el campo vacío muestra los recientes; Alt+N crea la persona." />
 
                     <IndicadorDeCarga Cargando="@_estado.CargaDePagables.Activa" Texto="Consultando lo que puede pagar…">
                         @if (_estado.LoQuePuedePagar is not null)

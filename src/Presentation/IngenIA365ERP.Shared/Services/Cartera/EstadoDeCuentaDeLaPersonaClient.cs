@@ -154,6 +154,11 @@ public sealed record ProductoDelEstadoDeCuentaDto(
 
     /// <summary>2026-11-24 (feature 025, HU2; FR-012): la tasa mensual vencida pactada, en puntos (1,8 = 1,8 % MV); nula si se pactó en E.A. (nuevo)</summary>
     public decimal? TasaMensual { get; init; }
+
+    /// <summary>2026-12-21 (feature 039): con qué se reconoce la obligación («ABC123 · 045 · DIC-2026»); nula si no tiene.</summary>
+    public string? Referencia { get; init; }
+
+    public string ProductoConReferencia => Referencia is null ? Producto : $"{Producto} · {Referencia}";
 }
 
 /// <summary>
@@ -286,6 +291,8 @@ public static class ColumnasDelEstadoDeCuenta
     [
         new("producto", "Producto", true, false, (p, _) => p.Producto),
         new("numero", "Número", true, false, (p, _) => p.Numero),
+        // 2026-12-21 (feature 039): la referencia de la obligación; sin esta columna va junto al producto (Elegidas).
+        new("referencia", "Referencia", false, false, (p, _) => T(p.Referencia)),
         new("rol", "Rol", false, false, (p, _) => p.Rol),
         new("estado", "Estado", true, false, (p, _) => p.Estado),
         new("fecha", "Fecha", true, false, (p, _) => F(p.Fecha)),
@@ -324,7 +331,7 @@ public static class ColumnasDelEstadoDeCuenta
     /// <summary>El nombre largo de cada columna (en el selector y la ayuda); en la tabla va el corto para que quepa sin desplazar.</summary>
     public static readonly IReadOnlyDictionary<string, string> NombresLargos = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["fecha"] = "Fecha del crédito o apertura", ["paraCancelar"] = "Total para cancelar", ["plazo"] = "Plazo (cuotas)",
+        ["referencia"] = "Referencia de la obligación", ["fecha"] = "Fecha del crédito o apertura", ["paraCancelar"] = "Total para cancelar", ["plazo"] = "Plazo (cuotas)",
         ["primerVencimiento"] = "Primer vencimiento", ["proximoVencimiento"] = "Próximo vencimiento", ["valorProximaCuota"] = "Valor próxima cuota",
         ["ultimoVencimiento"] = "Último vencimiento", ["cuotasPagadas"] = "Cuotas pagadas", ["cuotasPendientes"] = "Cuotas pendientes",
         ["cuotasVencidas"] = "Cuotas vencidas", ["cuotasAnticipadas"] = "Cuotas anticipadas", ["cuotasExtras"] = "Cuotas extras",
@@ -341,7 +348,10 @@ public static class ColumnasDelEstadoDeCuenta
     {
         var pedidas = (codigos ?? []).ToHashSet(StringComparer.Ordinal);
         var lista = Todas.Where(c => pedidas.Contains(c.Codigo)).ToList();
-        return lista.Count == 0 ? Todas.Where(c => c.PorDefecto).ToList() : lista;
+        if (lista.Count == 0) lista = Todas.Where(c => c.PorDefecto).ToList();
+        // 2026-12-21 (feature 039): quien no puso la columna «Referencia» la lee junto al producto.
+        return lista.Any(c => c.Codigo == "referencia") ? lista
+            : lista.Select(c => c.Codigo == "producto" ? c with { Valor = (p, _) => p.ProductoConReferencia } : c).ToList();
     }
 }
 
@@ -364,7 +374,7 @@ public static class HojaDelEstadoDeCuenta
 
     public static readonly IReadOnlyDictionary<string, int> Anchos = new Dictionary<string, int>(StringComparer.Ordinal)
     {
-        ["producto"] = 42, ["numero"] = 26, ["rol"] = 16, ["estado"] = 17, ["fecha"] = 20, ["valorInicial"] = 21, ["saldo"] = 21,
+        ["producto"] = 42, ["numero"] = 26, ["referencia"] = 34, ["rol"] = 16, ["estado"] = 17, ["fecha"] = 20, ["valorInicial"] = 21, ["saldo"] = 21,
         ["paraCancelar"] = 21, ["cuota"] = 21, ["periodicidad"] = 18, ["plazo"] = 13, ["plazoMeses"] = 13, ["tasa"] = 15, ["tipoDeCuota"] = 20,
         ["primerVencimiento"] = 20, ["proximoVencimiento"] = 20, ["valorProximaCuota"] = 21, ["ultimoVencimiento"] = 20, ["cuotasPagadas"] = 15,
         ["cuotasPendientes"] = 17, ["cuotasVencidas"] = 15, ["cuotasAnticipadas"] = 17, ["cuotasExtras"] = 13, ["diasDeMora"] = 13,
