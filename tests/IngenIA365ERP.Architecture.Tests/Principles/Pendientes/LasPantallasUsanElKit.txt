@@ -287,14 +287,12 @@ src/Presentation/IngenIA365ERP.Shared/Pages/Compliance/SolicitudesDelTitular.raz
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/CompraDirecta.razor = 19
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/CostosAdicionales.razor = 25
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/Cruce.razor = 5
-src/Presentation/IngenIA365ERP.Shared/Pages/Compras/DevolucionProveedor.razor = 6
-src/Presentation/IngenIA365ERP.Shared/Pages/Compras/Devoluciones.razor = 9
+src/Presentation/IngenIA365ERP.Shared/Pages/Compras/DevolucionProveedor.razor = 5
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/DocumentoSoporte.razor = 22
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/DocumentosSoporte.razor = 14
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/FacturaProveedor.razor = 43
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/FacturasProveedor.razor = 12
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/NotaProveedor.razor = 5
-src/Presentation/IngenIA365ERP.Shared/Pages/Compras/NotasProveedor.razor = 21
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/Ordenes.razor = 33
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/Recepcion.razor = 18
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/Recepciones.razor = 11
