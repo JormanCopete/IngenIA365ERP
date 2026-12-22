@@ -529,8 +529,9 @@ public static class ManualCatalogo
                 P("Agregar líneas", "«Agregar Línea»: cuenta de último nivel, tercero si la cuenta lo exige, centro de costo si aplica, y el valor en débito o en crédito."),
                 P("Cuadrar", "Débitos y créditos deben ser iguales al centavo. El pie del comprobante muestra la diferencia hasta que sea cero."),
                 P("Guardar", "Queda en borrador o contabilizado según la política de la cooperativa. Contabilizado no se edita: se anula con un comprobante de reversión."),
+                P("¿Muchas líneas? Cargar desde archivo", "En la lista, «Cargar desde archivo»: descargue la plantilla, llénela, y «Revisar» dice línea por línea qué corregir sin guardar nada. «Cargar como borrador» lo deja listo para verificar y contabilizar. Pide el permiso «Cargar comprobantes desde un archivo».", "/contabilidad/comprobantes", "Abrir Comprobantes"),
             ],
-            ["comprobante", "asiento", "contabilizar", "debito", "credito", "cuadrar", "nota contable"], ["Cooperativa activa.", "Un período contable abierto."],
+            ["cargar archivo", "plantilla", "excel", "archivo plano", "comprobante", "asiento", "contabilizar", "debito", "credito", "cuadrar", "nota contable"], ["Cooperativa activa.", "Un período contable abierto."],
             ["plan-de-cuentas", "contabilidad-libro-auxiliar", "cierre-de-periodo"], ["/contabilidad/comprobantes/nuevo", "/contabilidad/comprobantes/{Id}", "/contabilidad/borradores"], TipoDeTema.Proceso));
 
         // «Movimientos contables» y «Saldos por cuenta» eran consultas heredadas; hoy son el libro auxiliar
