@@ -84,7 +84,7 @@
 @code {
     [Parameter, EditorRequired] public VersionDeLineaDto V { get; set; } = default!;
 
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = CulturaDelProducto.Cultura;
 
     // 2026-11-24 (feature 025, HU2; FR-012): «Fija 1,8 % MV = 23,8721 % E.A.» si se pactó en MV.
     private string Tasa => V.RateKind == 1

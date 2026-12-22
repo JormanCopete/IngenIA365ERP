@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Common.Text;
 
 namespace IngenIA365ERP.Application.Lending.Migration;
 
@@ -32,7 +33,7 @@ public static class ErroresDeMigracion
     public const string CodigoDiferenciaInexistente = "Lending.MigrationLoad.DifferenceNotFound";
     public const string CodigoSinContabilidad = "Lending.Accounting.NotStarted";
 
-    private static string Pesos(decimal valor) => valor.ToString("N2", CultureInfo.GetCultureInfo("es-CO"));
+    private static string Pesos(decimal valor) => valor.ToString("N2", FormatoDelProducto.Cultura);
 
     public static Error ErroresEntrePartes(IReadOnlyList<ErrorEntrePartes> errores) =>
         new ErrorConDatos(CodigoErroresEntrePartes,

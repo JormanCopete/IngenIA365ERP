@@ -25,8 +25,8 @@ public sealed class VentanasDeMiCajaRecorrido(ProductoCompleto producto, ITestOu
         await EntrarEnMiCajaAsync();
         await IrAsync("/recaudo/sesiones");
         await ListaAsync();
-        await Expect(Contenido).ToContainTextAsync("CAJA2 · Ana le entregó 50.000 (E-1)");
-        await Expect(Contenido).ToContainTextAsync("Entregó 20.000 a CAJA3 · Luis (E-2): por recibir");
+        await Expect(Contenido).ToContainTextAsync("CAJA2 · Ana le entregó 50,000 (E-1)");
+        await Expect(Contenido).ToContainTextAsync("Entregó 20,000 a CAJA3 · Luis (E-2): por recibir");
         await CapturaAsync("mi-caja-con-entregas", Contenido.Locator(".caja-resumen"), Contenido.Locator("table.data-grid td:nth-child(2)"));
 
         // ---- Reclasificar: pide la aprobación de otra persona, se cancela y se repite ----
@@ -43,7 +43,7 @@ public sealed class VentanasDeMiCajaRecorrido(ProductoCompleto producto, ITestOu
         await dialogo.Locator("input[data-valor]").FillAsync("10000");
         await Motivo.FillAsync("Se cobró con tarjeta");
         await BotonAsync(dialogo, "Reclasificar");
-        await Expect(dialogo).ToContainTextAsync("Reclasificar 10.000");
+        await Expect(dialogo).ToContainTextAsync("Reclasificar 10,000");
         await ListaAsync();
         await CapturaDeAsync(dialogo, "reclasificar-aprobacion");
         await Expect(dialogo.Locator(".e-footer-content").GetByRole(AriaRole.Button, new() { Name = "Reclasificar" })).ToBeDisabledAsync();
@@ -66,7 +66,7 @@ public sealed class VentanasDeMiCajaRecorrido(ProductoCompleto producto, ITestOu
         var opcion = dialogo.Locator("select").First;
         (await opcion.Locator("option").AllInnerTextsAsync()).Should().Equal("Entregar a la caja principal (CAJA2 · Ana)",
             "Llevar a la caja fuerte", "Sacar de la caja fuerte", "Pasar a otra caja");
-        await Expect(dialogo).ToContainTextAsync("Saldo de la caja fuerte: 900.000");
+        await Expect(dialogo).ToContainTextAsync("Saldo de la caja fuerte: 900,000");
         await CapturaDeAsync(dialogo, "movimiento");
         await BotonAsync(dialogo, "Registrar");
         await AvisoAsync("Escriba el motivo.");
@@ -109,7 +109,7 @@ public sealed class VentanasDeMiCajaRecorrido(ProductoCompleto producto, ITestOu
         await CapturaDeAsync(dialogo, "recibir");
         await dialogo.Locator("input[data-valor]").FillAsync("45000");
         await dialogo.Locator("input[data-valor]").BlurAsync();
-        await Expect(dialogo).ToContainTextAsync("Contó 45.000 y le entregaron 50.000: diferencia de 5.000.");
+        await Expect(dialogo).ToContainTextAsync("Contó 45,000 y le entregaron 50,000: diferencia de 5,000.");
         await BotonAsync(dialogo, "Confirmar lo recibido");
         await AvisoAsync("Escriba el motivo de la diferencia.");
         await Motivo.FillAsync("Faltó un billete");
@@ -194,10 +194,10 @@ public sealed class VentanasDeMiCajaRecorrido(ProductoCompleto producto, ITestOu
         await IrAsync($"/recaudo/sesiones/{id}/cierre?modo=correccion");
         await ListaAsync();
         await Expect(Contenido.Locator("h3").First).ToHaveTextAsync("Corregir el arqueo de mi caja");
-        await Expect(Contenido.Locator("section.caja-medio").First).ToContainTextAsync("antes contó 480.000 · diferencia -20.000");
+        await Expect(Contenido.Locator("section.caja-medio").First).ToContainTextAsync("antes contó 480,000 · diferencia -20,000");
         await CapturaAsync("correccion-paso-1", dia);
         await BotonAsync(Contenido, "Siguiente: revisar");
-        await Expect(Contenido).ToContainTextAsync("El efectivo que entregó al cerrar (480.000) todavía no lo recibe la caja principal");
+        await Expect(Contenido).ToContainTextAsync("El efectivo que entregó al cerrar (480,000) todavía no lo recibe la caja principal");
         await Expect(confirmar).ToBeDisabledAsync();
         await CapturaAsync("correccion-paso-2", dia);
         await Contenido.Locator("textarea").FillAsync("  Conté mal  ");

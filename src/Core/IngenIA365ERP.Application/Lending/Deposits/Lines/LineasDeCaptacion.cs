@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Domain.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Configuration;
 using IngenIA365ERP.Domain.Entities.Lending.Deposits.Configuration;
 using IngenIA365ERP.Domain.Enums.Lending;
@@ -190,7 +191,7 @@ public static class LectorDeLineasDeCaptacion
 
     // ----------------------------------------------------------------------------------------------------------- resumen --
 
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = FormatoDelProducto.Cultura;
 
     /// <summary>El resumen de una versión de captación para la grilla: clase y tasa (fija, variable o por tramos).</summary>
     public static string Resumen(DepositLineVersion v, IReadOnlyList<DepositLineRateTier> tramos)

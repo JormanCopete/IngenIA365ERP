@@ -24,7 +24,7 @@ public class ConsultaDeLineasTests
     [InlineData("credito", ">1000")]
     [InlineData("credito", ">=1.234,5")]
     [InlineData("credito", "=1234.5")]
-    [InlineData("credito", "1.234")]
+    [InlineData("credito", "1,234")]
     [InlineData("debito", "=0")]
     public void Cumple(string columna, string filtro) => ConsultaDeLineas.Cumple(Col(columna), L, filtro).Should().BeTrue();
 

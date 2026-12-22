@@ -10,6 +10,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Scope;
 using IngenIA365ERP.Application.Treasury.Accounting;
 using IngenIA365ERP.Application.Treasury.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Treasury.Reconciliation;
 using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Treasury;
@@ -118,7 +119,7 @@ public sealed class LoadAcquirerSettlementCommandHandler(
             var abonadoDelLote = fila.Monto(BankFieldSource.SettledAmount) ?? calculado;
             if (abonadoDelLote != calculado)
             {
-                ilegibles.Add(new LineaIlegibleDeAdquirenteDto(fila.LineNumber, nameof(BankFieldSource.SettledAmount), string.Create(CultureInfo.GetCultureInfo("es-CO"),
+                ilegibles.Add(new LineaIlegibleDeAdquirenteDto(fila.LineNumber, nameof(BankFieldSource.SettledAmount), string.Create(FormatoDelProducto.Cultura,
                     $"Lo abonado ({abonadoDelLote:N2}) no es el bruto menos comisión, IVA y retenciones ({calculado:N2}).")));
                 continue;
             }

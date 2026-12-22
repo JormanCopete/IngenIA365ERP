@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Domain.Common.Text;
 
 namespace IngenIA365ERP.Application.Common.Imports;
 
@@ -14,7 +15,7 @@ public sealed record GuiaDePlantillaDto(string Key, string Name, IReadOnlyList<s
 /// </summary>
 public static class GuiaDePlantilla
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public static GuiaDePlantillaDto Armar(DefinicionDePlantilla definicion, IReadOnlyList<string> pasos)
     {

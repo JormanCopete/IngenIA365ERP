@@ -327,7 +327,7 @@ public class CreditLineVersion : AuditableEntity, IHechoInmutable, IVersionDeCar
                 return Invalida("allowedGraceKind", "Clase de gracia desconocida.");
         }
         if (!RedondeoDeCartera.UnidadesAdmitidas.Contains(b.RoundingUnit))
-            return Invalida("roundingUnit", "La unidad de redondeo es 0,01; 1; 10; 100 o 1.000.");
+            return Invalida("roundingUnit", "La unidad de redondeo es 0.01; 1; 10; 100 o 1,000.");
         if (!Enum.IsDefined(b.DenominationUnit)) return Invalida("denominationUnit", "La unidad del capital es pesos o UVR.");
 
         if (b.AllowsCommercialOrigin && b.CobraInteres && (b.InterestTaxTreatment is null || b.InterestTaxSupportAttachmentPublicId is null))

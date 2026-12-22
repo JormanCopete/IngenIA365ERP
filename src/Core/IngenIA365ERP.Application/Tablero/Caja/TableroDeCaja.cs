@@ -1,6 +1,7 @@
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Scope;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Receipts;
 using IngenIA365ERP.Domain.Enums.Treasury;
@@ -144,7 +145,7 @@ public sealed class SesionesDeCajaAbiertas(IApplicationDbContext db, IAlcanceDeR
         var recaudado = await db.IssuedReceipts.AsNoTracking()
             .Where(r => r.CashSessionId != null && sesiones.Contains(r.CashSessionId.Value) && r.Status != ReceiptState.Voided)
             .SumAsync(r => (decimal?)r.TotalApplied, ct) ?? 0m;
-        var cultura = System.Globalization.CultureInfo.GetCultureInfo("es-CO");
+        var cultura = FormatoDelProducto.Cultura;
         var nota = $"Recaudado en ellas: $ {recaudado.ToString("N0", cultura)}";
         // 2026-11-26, caja única: lo vendido en la caja del punto de venta que abrió con ellas (POS y facturas de oficina, neto de notas).
         var publicas = await db.ReceiptsCashSessions.AsNoTracking().Where(s => sesiones.Contains(s.Id)).Select(s => (Guid?)s.PublicId).ToListAsync(ct);

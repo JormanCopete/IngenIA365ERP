@@ -10,21 +10,14 @@ namespace IngenIA365ERP.Shared.Configuration;
 /// (<c>Web.Client/Program.cs</c>) y la app instalable (<c>App/MauiProgram.cs</c>).
 ///
 /// <para>
-/// Hasta aquí la cultura la ponía el navegador: con el navegador en español de Colombia los montos salían «1.234.567,50» y las fechas
-/// «31/12/2026»; con el navegador en inglés, «1,234,567.50» y «12/31/2026», y los textos de las grillas y calendarios
-/// («No records to display», «Today») en inglés en todos los casos. Desde aquí es <c>es-CO</c> para todos.
+/// Hasta aquí la cultura la ponía el navegador y los montos, las fechas y los textos de las grillas cambiaban con su idioma.
+/// Desde el 2026-12-21 (decisión del dueño) los valores van con coma de miles y punto decimal, «1,234,567.89», en todo el producto; las fechas
+/// («31/12/2026»), los meses y el orden alfabético siguen siendo los de Colombia. Es el mismo formato del servidor
+/// (<c>Domain/Common/Text/FormatoDelProducto</c>); lo vigila <c>ElFormatoDeLosValoresEsUno</c>.
 /// </para>
 /// </summary>
-public static class CulturaDelProducto
+public static partial class CulturaDelProducto
 {
-    public const string Nombre = "es-CO";
-
-    /// <summary>
-    /// La cultura sin los ajustes regionales del equipo: en la app instalable, un Windows con el separador de miles cambiado a coma
-    /// mostraría «1,234,567.50», que <c>LecturaDeValor</c> lee distinto. Por eso <c>GetCultureInfo</c> y no <c>new CultureInfo</c>.
-    /// </summary>
-    public static CultureInfo Cultura { get; } = CultureInfo.GetCultureInfo(Nombre);
-
     /// <summary>
     /// Fija la cultura y registra los textos de Syncfusion en español. Va <b>después</b> de <c>AddSyncfusionBlazor()</c>, para que
     /// estos textos reemplacen a los de Syncfusion.

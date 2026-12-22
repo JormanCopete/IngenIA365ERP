@@ -1,5 +1,6 @@
 using IngenIA365ERP.Shared.Components.Comunes;
 using IngenIA365ERP.Shared.Components.Shared;
+using IngenIA365ERP.Shared.Configuration;
 using IngenIA365ERP.Shared.Services;
 using IngenIA365ERP.Shared.Services.Cartera;
 using IngenIA365ERP.Shared.Services.Recaudo;
@@ -46,7 +47,7 @@ public abstract class DetalleDeObligacionEnCajaBase : ComponentBase
 
     protected bool ConDescuentoDisponible => Fraccion > 0m;
 
-    protected string PorcentajeDelDescuento => (Fraccion * 100m).ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + " %";
+    protected string PorcentajeDelDescuento => (Fraccion * 100m).ToString("0.##", CulturaDelProducto.Cultura) + " %";
 
     /// <summary>
     /// La vista previa del descuento de una cuota: su interés del plan por la fracción, al peso (lo mismo que calcula el servidor, que es quien decide). Cero si

@@ -1,6 +1,7 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Notifications.Contracts;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Lending.Replay;
 using MediatR;
@@ -25,7 +26,7 @@ namespace IngenIA365ERP.Application.Lending.Payoffs;
 /// </summary>
 public sealed class SeguimientoDeCuotaDejada(IApplicationDbContext db, ISender? sender = null, ILogger<SeguimientoDeCuotaDejada>? logger = null)
 {
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = FormatoDelProducto.Cultura;
     private readonly ILogger _log = logger ?? (ILogger)NullLogger.Instance;
 
     /// <summary>

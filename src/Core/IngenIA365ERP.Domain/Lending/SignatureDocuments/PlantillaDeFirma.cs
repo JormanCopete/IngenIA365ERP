@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using IngenIA365ERP.Domain.Common.Text;
 
 namespace IngenIA365ERP.Domain.Lending.SignatureDocuments;
 
@@ -383,8 +384,8 @@ public static class PlantillaDeFirma
                     valor = string.Join(' ', valor.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
                     salida.Add(new Valor(campo.Argumento switch
                     {
-                        Mayusculas => valor.ToUpper(CultureInfo.GetCultureInfo("es-CO")),
-                        Minusculas => valor.ToLower(CultureInfo.GetCultureInfo("es-CO")),
+                        Mayusculas => valor.ToUpper(FormatoDelProducto.Cultura),
+                        Minusculas => valor.ToLower(FormatoDelProducto.Cultura),
                         _ => valor,
                     }));
                     break;

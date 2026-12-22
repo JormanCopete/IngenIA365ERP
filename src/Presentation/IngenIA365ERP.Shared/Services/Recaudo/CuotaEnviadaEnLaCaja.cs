@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Shared.Configuration;
 
 namespace IngenIA365ERP.Shared.Services.Recaudo;
 
@@ -28,7 +29,7 @@ public static class CuotaEnviadaEnLaCaja
     public const string Excluir = "Excluir";
     public const string Preguntar = "Preguntar";
 
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = CulturaDelProducto.Cultura;
 
     /// <summary>¿Se puede cancelar el crédito dejando la cuota enviada? La línea lo deja («Excluir» o «Preguntar»), Cartera dio el valor y admite la modalidad.</summary>
     public static bool OfreceDejarla(ObligacionPagableDto o)

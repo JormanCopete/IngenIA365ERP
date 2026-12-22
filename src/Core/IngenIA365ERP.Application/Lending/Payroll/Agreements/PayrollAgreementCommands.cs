@@ -67,7 +67,7 @@ public sealed class PayrollAgreementVersionInputValidator : AbstractValidator<Pa
         RuleFor(x => x.OutboundFormatPublicId).NotEmpty().WithMessage("Elija el formato de ida del archivo de descuentos.");
         RuleFor(x => x.ResultFormatPublicId).NotEmpty().WithMessage("Elija el formato de vuelta de la respuesta de la pagaduría.");
         RuleFor(x => x.DeductionCap).GreaterThan(0m).LessThanOrEqualTo(1m).When(x => x.DeductionCap is not null)
-            .WithMessage("El tope propio es una fracción mayor que cero y hasta uno (0,4 = 40 %).");
+            .WithMessage("El tope propio es una fracción mayor que cero y hasta uno (0.4 = 40 %).");
         RuleFor(x => x.TransferWindowDays).GreaterThanOrEqualTo(1).When(x => x.TransferWindowDays is not null)
             .WithMessage("La ventana de giro es de al menos un día.");
         RuleFor(x => x.NotAppliedAction).Must(a => a is null || PayrollAgreementVersion.EsReglaDeNoAplicado(a.Value))

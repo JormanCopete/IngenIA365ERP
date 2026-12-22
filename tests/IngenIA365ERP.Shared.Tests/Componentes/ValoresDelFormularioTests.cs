@@ -53,7 +53,7 @@ public class ValoresDelFormularioTests : BunitContext
     }
 
     [Theory]
-    [InlineData("0.25", "El valor mínimo es 0,5.")]
+    [InlineData("0.25", "El valor mínimo es 0.5.")]
     [InlineData("100.01", "El valor máximo es 100.")]
     public async Task Fuera_de_los_topes_no_se_acepta_ni_se_cambia_por_el_tope(string escrito, string motivo)
     {

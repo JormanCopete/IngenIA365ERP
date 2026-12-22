@@ -410,7 +410,7 @@
     {
         if (_publicando.Activa || _tipoAPublicar is null) return;
         if (string.IsNullOrWhiteSpace(_contenido)) { await Notification.WarningAsync("El texto no puede ir vacío."); return; }
-        if (_contenido.Length > 60_000) { await Notification.WarningAsync("El texto admite hasta 60.000 caracteres."); return; }
+        if (_contenido.Length > 60_000) { await Notification.WarningAsync("El texto admite hasta 60,000 caracteres."); return; }
         var tipo = _tipoAPublicar;
         using (_publicando.Iniciar())
         {

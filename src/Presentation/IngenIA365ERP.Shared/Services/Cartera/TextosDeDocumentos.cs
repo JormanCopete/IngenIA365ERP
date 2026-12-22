@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using IngenIA365ERP.Shared.Configuration;
 
 namespace IngenIA365ERP.Shared.Services.Cartera;
 
@@ -9,7 +10,7 @@ namespace IngenIA365ERP.Shared.Services.Cartera;
 /// </summary>
 public static class TextosDeDocumentos
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = CulturaDelProducto.Cultura;
 
     /// <summary>Las clases de K1: plan de pagos, paz y salvo de una obligación o general y certificado de saldo.</summary>
     public static IReadOnlyList<(string Valor, string Texto)> ClasesDeK1 { get; } =

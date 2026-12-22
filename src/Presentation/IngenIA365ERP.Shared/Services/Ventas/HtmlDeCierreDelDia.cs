@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using IngenIA365ERP.Shared.Configuration;
 
 namespace IngenIA365ERP.Shared.Services.Ventas;
 
@@ -11,7 +12,7 @@ namespace IngenIA365ERP.Shared.Services.Ventas;
 /// </summary>
 public static class HtmlDeCierreDelDia
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = CulturaDelProducto.Cultura;
 
     public static string Titulo(DetalleDelCierreDelDiaDto d) =>
         $"Cierre del día {d.DayClose.PointOfSale.Code} {d.DayClose.OperatingDate:dd/MM/yyyy} v{d.DayClose.Version}";

@@ -54,6 +54,10 @@ public static class CatalogoDePlantillasDePlataforma
             "Inventory.Catalog.Export", "Inventory.Catalog.Import"),
         // Feature 020 (R8): las plantillas de Transporte (vehículos, cambios, documentos, conductores y suscripciones).
         .. Transport.Imports.CatalogoDePlantillasDeTransporte.Todas,
+        // Feature 038: un comprobante manual desde un archivo; queda en borrador. Exige además el permiso de crear comprobantes.
+        new(Accounting.Documents.PlantillaDeComprobante.Definicion, Accounting.Documents.PlantillaDeComprobante.RutaBase,
+            nameof(Accounting.Documents.ImportVoucherCommand), Accounting.Documents.PlantillaDeComprobante.PermisoDeCargar,
+            Accounting.Documents.PlantillaDeComprobante.PermisoDeCargar),
         // Feature 021 (T045): habilitar e inhabilitar personas en el canal digital por carga masiva.
         new(Channel.Enablements.PlantillaDeHabilitaciones.Definicion, "/api/channel/enablements", nameof(Channel.Enablements.ImportChannelEnablementsCommand),
             "Channel.Enablements.View", "Channel.Enablements.Manage"),

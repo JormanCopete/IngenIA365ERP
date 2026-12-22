@@ -19,7 +19,7 @@ public static partial class MapaDelMenu
         new("Contabilidad", null, "Tipos de comprobante", "/contabilidad/tipos-de-comprobante", [], ["Accounting.VoucherTypes.View"], ["Accounting.VoucherTypes.Manage"]),
         new("Contabilidad", null, "Periodos", "/contabilidad/periodos", [], ["Accounting.Periods.View"], ["Accounting.Periods.CloseYear", "Accounting.Periods.Close", "Accounting.Periods.Reopen", "Accounting.InventoryBatches.Run", "Accounting.LendingBatches.Run", "Accounting.LendingBatches.View"]),
         new("Contabilidad", null, "Saldos de apertura", "/contabilidad/apertura", [], ["Accounting.Opening.Manage"], []),
-        new("Contabilidad", null, "Comprobantes", "/contabilidad/comprobantes", [], ["Accounting.Vouchers.View"], ["Accounting.Vouchers.Create"]),
+        new("Contabilidad", null, "Comprobantes", "/contabilidad/comprobantes", [], ["Accounting.Vouchers.View"], ["Accounting.Vouchers.Create", "Accounting.Vouchers.Import"]),
         new("Contabilidad", null, "Borradores", "/contabilidad/borradores", [], ["Accounting.Vouchers.Create"], []),
         new("Contabilidad", null, "Egresos por legalizar", "/contabilidad/egresos-por-legalizar", [], ["Accounting.Vouchers.View"], ["Accounting.Vouchers.Create"]),
         new("Contabilidad", null, "Parametrizaciones invalidas", "/contabilidad/parametrizaciones-invalidas", [], ["Accounting.Accounts.View"], []),

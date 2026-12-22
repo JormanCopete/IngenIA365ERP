@@ -43,7 +43,7 @@ public class DocumentosDeCarteraReportTests
         ]));
 
     private static DocumentoDeCarteraParaImprimir PazYSalvo(DateOnly firmeza) => new(
-        Encabezado(IssuedDocumentKind.LoanClearance, "PS-000001", true, string.Format(System.Globalization.CultureInfo.GetCultureInfo("es-CO"),
+        Encabezado(IssuedDocumentKind.LoanClearance, "PS-000001", true, string.Format(IngenIA365ERP.Domain.Common.Text.FormatoDelProducto.Cultura,
             ModelosDeDocumentoDeCartera.LeyendaDeFirmeza, firmeza.ToString("dd/MM/yyyy"))),
         new CuerpoDePazYSalvo(false, Hoy, [new CreditoCertificado("CR-000123", "Consumo libre inversión", "Deudor", 0m)], firmeza, null, []));
 
@@ -84,8 +84,8 @@ public class DocumentosDeCarteraReportTests
         var textos = DocumentosDeCarteraReport.TextosImpresos(Extracto());
 
         textos.Should().Contain("Crédito CR-000123 · Consumo libre inversión · extracto del 01/10/2026 al 31/12/2026");
-        textos.Should().Contain("Saldo inicial $ 3.000.000,00").And.Contain("Saldo final $ 2.030.000,00");
-        textos.Should().Contain(t => t.StartsWith("02/11/2026 Pago PAG-000004") && t.EndsWith("-1.024.000,00"));
+        textos.Should().Contain("Saldo inicial $ 3,000,000.00").And.Contain("Saldo final $ 2,030,000.00");
+        textos.Should().Contain(t => t.StartsWith("02/11/2026 Pago PAG-000004") && t.EndsWith("-1,024,000.00"));
         textos.Should().Contain(t => t.Contains("reversado por REV-000001") && t.Contains("sin efecto en el saldo"));
         textos.Should().Contain(ModelosDeDocumentoDeCartera.LeyendaDelExtracto);
     }
@@ -95,14 +95,14 @@ public class DocumentosDeCarteraReportTests
     {
         var sin = DocumentosDeCarteraReport.TextosImpresos(Tributario());
         sin.Should().Contain("Intereses pagados durante el año 2026 y saldo de la deuda al 31/12/2026, por crédito.");
-        sin.Should().Contain(t => t.StartsWith("CR-000123 Consumo $ 121.500,00"));
-        sin.Should().Contain("Total de intereses pagados: $ 121.500,00");
+        sin.Should().Contain(t => t.StartsWith("CR-000123 Consumo $ 121,500.00"));
+        sin.Should().Contain("Total de intereses pagados: $ 121,500.00");
         sin.Should().Contain("Créditos de vivienda").And.Contain(CuerpoDeCertificadoTributario.SinVivienda, "vacía hasta K6b");
         sin.Should().Contain("Certifica sólo las obligaciones de crédito de la cooperativa.");
 
         var con = DocumentosDeCarteraReport.TextosImpresos(Tributario(conVivienda: true));
-        con.Should().Contain(t => t.StartsWith("CR-000777 Vivienda $ 800.000,00"));
-        con.Should().Contain("Total de intereses pagados en créditos de vivienda: $ 800.000,00");
+        con.Should().Contain(t => t.StartsWith("CR-000777 Vivienda $ 800,000.00"));
+        con.Should().Contain("Total de intereses pagados en créditos de vivienda: $ 800,000.00");
         Pintar(Tributario(conVivienda: true)).Should().NotEqual(Pintar(Tributario()));
     }
 
@@ -122,10 +122,10 @@ public class DocumentosDeCarteraReportTests
 
         var textos = DocumentosDeCarteraReport.TextosImpresos(modelo);
 
-        textos.Should().Contain(t => t.StartsWith("Crédito CR-000123: anticipo recibido en 2026 y pendiente de aplicar al 31/12/2026: $ 250.000,00"));
-        textos.Should().Contain(t => t.StartsWith("Crédito CR-000777: corrección monetaria UVR causada en 2026: $ 1.234.567,89"));
+        textos.Should().Contain(t => t.StartsWith("Crédito CR-000123: anticipo recibido en 2026 y pendiente de aplicar al 31/12/2026: $ 250,000.00"));
+        textos.Should().Contain(t => t.StartsWith("Crédito CR-000777: corrección monetaria UVR causada en 2026: $ 1,234,567.89"));
         textos.Should().NotContain(t => t.StartsWith("Crédito CR-000123: corrección monetaria"), "un renglón en cero no se pinta");
-        textos.Should().Contain("Total de intereses pagados: $ 121.500,00", "los renglones no suman a los intereses pagados");
+        textos.Should().Contain("Total de intereses pagados: $ 121,500.00", "los renglones no suman a los intereses pagados");
         Pintar(modelo).Should().NotEqual(Pintar(Tributario(conVivienda: true)));
     }
 
@@ -178,8 +178,8 @@ public class DocumentosDeCarteraReportTests
 
         textos.Should().Contain("Crédito CR-000123 · Consumo libre inversión");
         textos.Should().Contain(t => t.Contains("3 cuotas mensuales"));
-        textos.Should().Contain(t => t.Contains("Tasa efectiva anual: 24 % EA") && t.Contains("nominal anual: 21,78 %"));
-        textos.Should().Contain(t => t.StartsWith("Total de las cuotas: $ 3.114.000,00"));
+        textos.Should().Contain(t => t.Contains("Tasa efectiva anual: 24 % EA") && t.Contains("nominal anual: 21.78 %"));
+        textos.Should().Contain(t => t.StartsWith("Total de las cuotas: $ 3,114,000.00"));
     }
 
     [Fact]
@@ -206,9 +206,9 @@ public class DocumentosDeCarteraReportTests
     {
         var textos = DocumentosDeCarteraReport.TextosImpresos(Certificado());
 
-        textos.Should().Contain(t => t.StartsWith("Capital $ 2.030.000,00"));
-        textos.Should().Contain(t => t.StartsWith("Interés corriente $ 12.345,67"));
-        textos.Should().Contain(t => t.StartsWith("Para cancelar: $ 2.045.345,67") && t.Contains("días de mora: 5"));
+        textos.Should().Contain(t => t.StartsWith("Capital $ 2,030,000.00"));
+        textos.Should().Contain(t => t.StartsWith("Interés corriente $ 12,345.67"));
+        textos.Should().Contain(t => t.StartsWith("Para cancelar: $ 2,045,345.67") && t.Contains("días de mora: 5"));
         textos.Should().Contain(t => t.Contains("reglas R-2026.1"));
     }
 

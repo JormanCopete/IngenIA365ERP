@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Reports;
 using IngenIA365ERP.Application.Lending.Risk;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Deposits.Transactions;
 using IngenIA365ERP.Domain.Enums.Lending;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,7 @@ internal sealed record PosicionDelTablero(int LoanId, decimal Capital, int Dias)
 
 internal static class PosicionesDelTablero
 {
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = FormatoDelProducto.Cultura;
 
     /// <summary>Las posiciones vigentes al <paramref name="corte"/> de los créditos vivos y no castigados del alcance de quien pregunta.</summary>
     public static async Task<IReadOnlyList<PosicionDelTablero>> AlCorteAsync(IApplicationDbContext db, IAlcanceDeCartera alcance, DateOnly corte,

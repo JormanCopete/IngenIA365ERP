@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 
 namespace IngenIA365ERP.Application.Lending.Documents;
@@ -43,7 +44,7 @@ public static class DocumentErrors
     /// <summary>La entrega de Cartera en la que llegan el extracto y el certificado tributario (C88).</summary>
     public const string EntregaDeK5 = "K5";
 
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     /// <summary>
     /// El paz y salvo no se emite: con saldo, las obligaciones y su saldo; con una venta en reproceso, la factura y el mensaje (FR-131, US13-1, US13-4).

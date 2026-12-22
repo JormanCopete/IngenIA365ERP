@@ -8,6 +8,7 @@ using IngenIA365ERP.Application.Lending.Engine;
 using IngenIA365ERP.Application.Lending.Integration;
 using IngenIA365ERP.Domain.Common;
 using IngenIA365ERP.Domain.Common.NationalValues;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Loans;
 using IngenIA365ERP.Domain.Entities.Lending.Operations;
 using IngenIA365ERP.Domain.Enums.Lending;
@@ -330,7 +331,7 @@ public sealed class CalculoDeNovedad(IApplicationDbContext db, CargadorDeReconst
     public static int Meses(int cuotas, RepaymentPeriodicity periodicidad) =>
         (int)Math.Ceiling(cuotas * Math.Max(1, (int)periodicidad) / 30m);
 
-    public static string Texto(decimal valor) => valor.ToString("#,0.##", CultureInfo.GetCultureInfo("es-CO"));
+    public static string Texto(decimal valor) => valor.ToString("#,0.##", FormatoDelProducto.Cultura);
 }
 
 /// <summary>El umbral de reestructuraciones que suspende, leído del dominio para los avisos. (nuevo)</summary>

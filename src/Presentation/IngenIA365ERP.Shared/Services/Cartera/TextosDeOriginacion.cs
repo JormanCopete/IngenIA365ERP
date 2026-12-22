@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Shared.Configuration;
 
 namespace IngenIA365ERP.Shared.Services.Cartera;
 
@@ -9,7 +10,7 @@ namespace IngenIA365ERP.Shared.Services.Cartera;
 /// </summary>
 public static class TextosDeOriginacion
 {
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = CulturaDelProducto.Cultura;
 
     private static string De(IReadOnlyList<(int Valor, string Texto)> lista, int valor) =>
         lista.FirstOrDefault(p => p.Valor == valor).Texto ?? valor.ToString(CultureInfo.InvariantCulture);

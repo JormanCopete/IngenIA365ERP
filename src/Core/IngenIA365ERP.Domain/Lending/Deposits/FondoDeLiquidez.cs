@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using IngenIA365ERP.Domain.Common.Text;
 
 namespace IngenIA365ERP.Domain.Lending.Deposits;
 
@@ -208,7 +209,7 @@ public static class FondoDeLiquidez
             : string.Create(CultureInfo.InvariantCulture, $"más de {desde - 1} días");
     }
 
-    private static string Pct(decimal fraccion) => (fraccion * 100m).ToString("0.##", CultureInfo.GetCultureInfo("es-CO")) + " %";
+    private static string Pct(decimal fraccion) => (fraccion * 100m).ToString("0.##", FormatoDelProducto.Cultura) + " %";
 }
 
 /// <summary>

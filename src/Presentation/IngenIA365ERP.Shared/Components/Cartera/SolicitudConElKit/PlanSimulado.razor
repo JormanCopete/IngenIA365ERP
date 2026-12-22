@@ -76,5 +76,5 @@
     [Parameter] public bool Viejo { get; set; }
 
     /// <summary>Las UVR van siempre con sus cuatro decimales.</summary>
-    private static string EnUvr(decimal valor) => valor.ToString("N4", CultureInfo.GetCultureInfo("es-CO"));
+    private static string EnUvr(decimal valor) => valor.ToString("N4", CulturaDelProducto.Cultura);
 }
