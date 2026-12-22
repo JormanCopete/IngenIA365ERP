@@ -1046,7 +1046,7 @@ input[type="checkbox"], input[type="radio"] {
 .grilla-lineas tr.linea-activa td { background: var(--acento-suave); }
 /* 2026-11-16 (pedido del dueño): la línea activa se nota —barra a la izquierda y número en negrita— y las seleccionadas (Shift+clic,
    Ctrl+clic, Shift+↑/↓) se ven como un rango de Excel. El número de línea es por donde se selecciona. */
-.grilla-lineas tr.linea-activa td:first-child { box-shadow: inset 4px 0 0 var(--acento); font-weight: var(--peso-fuerte); color: var(--acento-texto); }
+.grilla-lineas tr.linea-activa td:first-child { box-shadow: inset 4px 0 0 var(--acento); font-weight: var(--peso-fuerte); color: var(--texto-primario); }
 .grilla-lineas tr.linea-seleccionada td { background: var(--acento-suave); }
 .grilla-lineas tr.linea-seleccionada td:first-child { box-shadow: inset 4px 0 0 var(--acento); }
 .grilla-lineas .numero-de-linea { cursor: pointer; user-select: none; width: 2.5rem; }
@@ -1058,7 +1058,7 @@ input[type="checkbox"], input[type="radio"] {
 /* 2026-11-16: consulta de un comprobante que ya no se digita (ConsultaDeLineas): encabezado que ordena, fila de filtros y,
    arriba, qué filtro y qué orden hay. El filtro activo se resalta para que no pase desapercibido. */
 .consulta-lineas th.ordenable { cursor: pointer; user-select: none; white-space: nowrap; }
-.consulta-lineas th.ordenable:hover { color: var(--acento-texto); }
+.consulta-lineas th.ordenable:hover { color: var(--texto-enlace); }
 .consulta-lineas .marca-orden { font-size: var(--texto-xs); }
 .consulta-lineas thead { position: sticky; top: 0; z-index: 2; background: var(--superficie-1); }
 .consulta-lineas thead th { position: static; }
@@ -1252,7 +1252,7 @@ input[type="checkbox"], input[type="radio"] {
 .pos-venta { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--gap-md); align-items: start; flex: 1 1 auto; }
 @media (max-width: 900px) { .pos-venta { grid-template-columns: minmax(0, 1fr); } }
 .pos-lectura input { width: 100%; font-size: var(--texto-xl); padding: var(--pad-sm) var(--pad-md); font-family: var(--fuente-mono); }
-.pos-lectura .pos-multiplicador { font-family: var(--fuente-mono); color: var(--acento-texto); font-weight: var(--peso-fuerte); }
+.pos-lectura .pos-multiplicador { font-family: var(--fuente-mono); color: var(--texto-enlace); font-weight: var(--peso-fuerte); }
 .pos-lineas { width: 100%; border-collapse: collapse; font-size: var(--texto-md); }
 .pos-lineas th, .pos-lineas td { padding: var(--pad-xs) var(--pad-sm); border-bottom: 1px solid var(--borde); text-align: left; }
 .pos-lineas td.numero, .pos-lineas th.numero { text-align: right; font-variant-numeric: tabular-nums; }
@@ -1436,7 +1436,7 @@ input[type="checkbox"], input[type="radio"] {
 .lista-de-busqueda > li .principal { font-weight: var(--peso-medio); }
 .lista-de-busqueda > li .secundario { color: var(--texto-secundario); font-size: var(--texto-sm); }
 .lista-de-busqueda > li .derecha { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
-.lista-de-busqueda > li.lista-accion { color: var(--acento-texto); }
+.lista-de-busqueda > li.lista-accion { color: var(--texto-enlace); }
 /* Un rótulo de grupo dentro de la lista (las suspendidas de esta caja y las del resto del punto): no se elige. */
 .lista-de-busqueda > li.lista-de-busqueda-grupo, .lista-de-busqueda > li.lista-de-busqueda-grupo:hover { cursor: default; background: var(--superficie-1); color: var(--texto-secundario); font-size: var(--texto-xs); font-weight: var(--peso-medio); }
 .lista-de-busqueda-pie { margin-top: var(--pad-xs); font-size: var(--texto-xs); color: var(--texto-tenue); }
@@ -1614,7 +1614,7 @@ input[type="checkbox"], input[type="radio"] {
     border: none; border-bottom: 1px solid var(--borde); background: transparent; color: var(--texto-primario); cursor: pointer;
 }
 .acceso-opcion:hover { background: var(--realce-suave); }
-.acceso-opcion.elegida { background: var(--acento-suave); color: var(--acento-texto); }
+.acceso-opcion.elegida { background: var(--acento-suave); color: var(--texto-enlace); }
 .accesos-iconos, .accesos-colores { display: flex; flex-wrap: wrap; gap: var(--gap-xs); margin-top: var(--gap-xs); }
 .acceso-muestra {
     width: 38px; height: 38px; border: 1px solid var(--borde); border-radius: var(--radio); background: transparent;
@@ -2028,7 +2028,7 @@ tr:has(.marca-de-fila) > td { position: relative; }
 .encabezado-ordenable { display: inline-flex; align-items: center; gap: var(--gap-xs); padding: 0; border: 0; background: none; color: inherit;
     font: inherit; font-weight: var(--peso-medio); cursor: pointer; white-space: nowrap; }
 .encabezado-ordenable .e-icons { font-size: var(--texto-xs); opacity: .45; }
-.encabezado-ordenable.activo { color: var(--acento-texto); }
+.encabezado-ordenable.activo { color: var(--texto-enlace); }
 .encabezado-ordenable.activo .e-icons { opacity: 1; }
 .encabezado-ordenable:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 .rejilla-filtros { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--gap-sm) var(--gap-md); align-items: end; }
@@ -2055,7 +2055,7 @@ tr:has(.marca-de-fila) > td { position: relative; }
 .grilla-lineas .celda-con-boton { display: flex; gap: var(--gap-xs); align-items: flex-start; }
 .grilla-lineas .celda-con-boton > :first-child { flex: 1 1 auto; min-width: 0; }
 .boton-celda { flex: 0 0 auto; min-width: 1.9rem; height: 1.9rem; border: 1px solid var(--borde); border-radius: var(--radio-sm); background: var(--superficie-1);
-    color: var(--acento-texto); cursor: pointer; }
+    color: var(--texto-primario); cursor: pointer; }
 .boton-celda:hover:not(:disabled) { background: var(--acento-suave); }
 .boton-celda:disabled { color: var(--texto-secundario); cursor: not-allowed; opacity: .6; }
 .tabla-de-eleccion .fila-elegible { cursor: pointer; }
