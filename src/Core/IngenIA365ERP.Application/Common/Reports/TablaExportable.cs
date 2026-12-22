@@ -35,6 +35,10 @@ public enum TipoDeColumna
     /// separadores los pone el equipo de quien lo abre.
     /// </summary>
     MontoContable = 10,
+    /// <summary>2026-12-21: un valor contable en miles de pesos, con coma de miles y sin decimales (<c>1,234,568</c>).</summary>
+    MontoSinCentavos = 11,
+    /// <summary>2026-12-21: la variación en porcentaje de un informe contable, con el mismo punto decimal de sus valores (<c>27.58 %</c>).</summary>
+    PorcentajeContable = 12,
 }
 
 /// <summary>
@@ -129,6 +133,12 @@ public sealed record TablaExportable(
 
     /// <summary>Cuándo se generó, en hora local, para el pie del PDF. Nulo en los demás informes.</summary>
     public DateTimeOffset? GeneradoEl { get; init; }
+
+    /// <summary>
+    /// 2026-12-21 (pedido del dueño), informes contables: el diseño del informe diario de ventas para una tabla larga. Las secciones van como título
+    /// de grupo, los renglones resaltados en el tono de la marca (son subtotales, no avisos) y el Excel abre en la tabla, con filtro y encabezado fijo.
+    /// </summary>
+    public bool Gerencial { get; init; }
 
     /// <summary>2026-12-17: la hoja del PDF y del Word acostada o de pie. Nulo = según las columnas, como siempre.</summary>
     [JsonIgnore] public bool? Horizontal { get; init; }

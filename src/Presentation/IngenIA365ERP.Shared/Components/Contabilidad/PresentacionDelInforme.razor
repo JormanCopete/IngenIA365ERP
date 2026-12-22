@@ -1,0 +1,50 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@using IngenIA365ERP.Shared.Components.Kit
+
+@* 2026-12-21 (pedido del dueño): cómo se lee un informe contable, igual en «Estados financieros» y en «Informes contables»: en pesos, miles o
+   millones; del rango o acumulado del año, y comparado con otro período. Cada cambio se aplica de una vez, sin «Consultar»; con «Otro período», al
+   completar las fechas. Lo que el informe no admite no se muestra. *@
+<div class="presentacion-del-informe" role="group" aria-label="Presentación del informe">
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Valores en" Obligatorio="true" Opciones="@Unidades"
+                Valor="@(Modelo.Unit ?? PresentacionContable.Pesos)" ValorChanged="@(v => CambiarAsync(() => Modelo.Unit = v))" />
+    @if (MostrarAcumulado)
+    {
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Cifras" Obligatorio="true" Opciones="@Cifras"
+                    Valor="@(Modelo.Accumulated ? Acumulado : DelRango)" ValorChanged="@(v => CambiarAsync(() => Modelo.Accumulated = v == Acumulado))" />
+    }
+    @if (MostrarComparacion)
+    {
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Comparar con" Obligatorio="true" Opciones="@Comparaciones"
+                    Valor="@(Modelo.Compare ?? PresentacionContable.SinComparar)" ValorChanged="@(v => CambiarAsync(() => Modelo.Compare = v))" />
+        @if (Modelo.Compare == PresentacionContable.OtroPeriodo)
+        {
+            @if (!SoloHasta)
+            {
+                <CampoFecha TFecha="DateOnly?" Etiqueta="Comparar desde" Valor="@Modelo.CompareFrom" ValorChanged="@(v => CambiarAsync(() => Modelo.CompareFrom = v))" />
+            }
+            <CampoFecha TFecha="DateOnly?" Etiqueta="@(SoloHasta ? "Comparar al" : "Comparar hasta")" Valor="@Modelo.CompareTo" ValorChanged="@(v => CambiarAsync(() => Modelo.CompareTo = v))" />
+        }
+    }
+</div>
+
+@code {
+    private const string DelRango = "rango", Acumulado = "acumulado";
+    private static readonly List<OpcionDeLista<string>> Unidades = [.. PresentacionContable.Unidades.Select(u => new OpcionDeLista<string>(u.Valor, u.Texto))];
+    private static readonly List<OpcionDeLista<string>> Comparaciones = [.. PresentacionContable.Comparaciones.Select(c => new OpcionDeLista<string>(c.Valor, c.Texto))];
+    private static readonly List<OpcionDeLista<string>> Cifras = [new(DelRango, "Del rango elegido"), new(Acumulado, "Acumuladas del año")];
+
+    [Parameter, EditorRequired] public FiltrosDeInformeModelo Modelo { get; set; } = new();
+    [Parameter] public bool MostrarAcumulado { get; set; } = true;
+    [Parameter] public bool MostrarComparacion { get; set; } = true;
+    /// <summary>El informe es a una fecha de corte.</summary>
+    [Parameter] public bool ALaFecha { get; set; }
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
+    private bool SoloHasta => ALaFecha || (MostrarAcumulado && Modelo.Accumulated);
+
+    private Task CambiarAsync(System.Action cambio)
+    {
+        cambio();
+        return MostrarComparacion && PresentacionContable.FaltanFechas(Modelo, SoloHasta) ? Task.CompletedTask : AlCambiar.InvokeAsync();
+    }
+}

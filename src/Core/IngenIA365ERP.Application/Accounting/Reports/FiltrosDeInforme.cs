@@ -72,6 +72,22 @@ public sealed record FiltrosDeInforme
     public bool OnlyContrary { get; init; }
     /// <summary>2026-11-29, balance de prueba: también las cuentas del plan sin saldo ni movimiento.</summary>
     public bool IncludeZero { get; init; }
+    /// <summary>
+    /// 2026-12-21 (pedido del dueño), los cinco de la presentación, que resuelve <see cref="PresentedReportQuery"/>: los valores en pesos, miles o
+    /// millones (<see cref="UnidadDeInforme"/>); acumulado desde enero del año de <see cref="To"/>; con qué se compara
+    /// (<see cref="ComparacionDeInforme"/>) y, si es con otro período, sus fechas.
+    /// </summary>
+    public string? Unit { get; init; }
+    /// <inheritdoc cref="Unit"/>
+    public bool Accumulated { get; init; }
+    /// <inheritdoc cref="Unit"/>
+    public string? Compare { get; init; }
+    /// <inheritdoc cref="Unit"/>
+    public DateOnly? CompareFrom { get; init; }
+    /// <inheritdoc cref="Unit"/>
+    public DateOnly? CompareTo { get; init; }
+    /// <summary>La pantalla lo pide con el mismo diseño del archivo (membrete, resumen y cifras clave). Un archivo lo lleva siempre.</summary>
+    public bool Executive { get; init; }
     public string? Format { get; init; }
 
     /// <summary>El balance va con saldos débito y crédito separados.</summary>
@@ -135,6 +151,22 @@ public static class EncabezadoDeInforme
             NotaDeSignos,
         };
         return notas;
+    }
+
+    private static readonly string[] Datos = ["Empresa", "Período", "Filtros", "Generado por"];
+
+    /// <summary>Separa los datos del encabezado que <see cref="NotasAsync"/> pone entre las notas (por su nombre) de las notas de verdad.</summary>
+    public static (IReadOnlyDictionary<string, string> Datos, IReadOnlyList<string> Notas) Separar(IReadOnlyList<string> notas)
+    {
+        var dichos = new Dictionary<string, string>(StringComparer.Ordinal);
+        var resto = new List<string>();
+        foreach (var nota in notas)
+        {
+            var dato = Datos.FirstOrDefault(d => !dichos.ContainsKey(d) && nota.StartsWith(d == "Generado por" ? d + " " : d + ": ", StringComparison.Ordinal));
+            if (dato is null) resto.Add(nota);
+            else dichos[dato] = nota[(dato.Length + 1)..].Trim();
+        }
+        return (dichos, resto);
     }
 
     /// <summary>Los filtros aplicados en una frase legible; «ninguno» si sólo vino el rango.</summary>
