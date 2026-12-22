@@ -94,10 +94,14 @@ public sealed class AperturaMasivaDeAportes(
             if (resultado.IsSuccess)
             {
                 abiertas++;
-                if (resultado.Value.Avisos.Count > 0 || resultado.Value.Cuenta.Status == MemberAccountStatus.Opening)
+                // Feature 039: la falta de autorización no retiene la cuenta; se dice aparte.
+                var sinAutorizacion = resultado.Value.Avisos.Where(a => a.Code == PersonaSinAutorizacion.Codigo).Select(a => a.Message).ToList();
+                if (resultado.Value.Avisos.Count > sinAutorizacion.Count || resultado.Value.Cuenta.Status == MemberAccountStatus.Opening)
+                    sinAutorizacion.Insert(0, "La cuenta quedó en apertura: la retuvo la consulta de listas restrictivas o espera el depósito de apertura.");
+                if (sinAutorizacion.Count > 0)
                 {
                     var abierta = await db.ContributionBulkRunLines.FirstAsync(x => x.Id == l.Id, ct);
-                    abierta.Avisar("La cuenta quedó en apertura: la retuvo la consulta de listas restrictivas o espera el depósito de apertura.");
+                    abierta.Avisar(string.Join(" ", sinAutorizacion));
                     await db.SaveChangesAsync(ct);
                 }
             }

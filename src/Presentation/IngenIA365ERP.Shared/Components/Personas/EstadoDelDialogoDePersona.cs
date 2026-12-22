@@ -14,7 +14,10 @@ namespace IngenIA365ERP.Shared.Components.Personas;
 public sealed class EstadoDelDialogoDePersona(PersonasClient personas, INotificationService notification)
 {
     /// <summary>2026-11-24: la opción de la autorización general (viaja como <c>Accepted</c> con <c>allPurposes</c>).</summary>
-    public const string AceptaTodas = "AcceptedAll";
+    public const string AceptaTodas = AutorizacionDeLaPersonaNueva.AceptaTodas;
+
+    /// <summary>Feature 039: la política, la decisión y lo que viaja con el alta, compartidos con el registro del asociado.</summary>
+    private readonly AutorizacionDeLaPersonaNueva _autorizacion = new(personas, notification);
 
     private bool _ciudadesCargadas;
 
@@ -35,10 +38,10 @@ public sealed class EstadoDelDialogoDePersona(PersonasClient personas, INotifica
     public IReadOnlyList<OpcionDeCiudad> Ciudades { get; private set; } = [];
     public bool Guardando { get; private set; }
     public ColisionDeDocumento? Colision { get; private set; }
-    public PoliticaDeDatosVigenteDto? Politica { get; private set; }
-    public bool PoliticaCargada { get; private set; }
-    public bool PoliticaFallo { get; private set; }
-    public string? Decision { get; set; }
+    public PoliticaDeDatosVigenteDto? Politica => _autorizacion.Politica;
+    public bool PoliticaCargada => _autorizacion.Cargada;
+    public bool PoliticaFallo => _autorizacion.Fallo;
+    public string? Decision { get => _autorizacion.Decision; set => _autorizacion.Decision = value; }
 
     /// <summary>Los parámetros del diálogo, como los dejó el último render (<c>OnParametersSet</c>).</summary>
     public ParametrosDelDialogoDePersona Parametros { get; set; } = new(null, null, null, false, null, false);
@@ -73,7 +76,6 @@ public sealed class EstadoDelDialogoDePersona(PersonasClient personas, INotifica
     {
         _modeloDeEstaApertura = false;
         Colision = null;
-        PoliticaFallo = false;
         await CargarCiudadesAsync();
         if (Parametros.PersonaPublicId is { } id) await CargarPersonaAsync(id);
         else
@@ -127,27 +129,13 @@ public sealed class EstadoDelDialogoDePersona(PersonasClient personas, INotifica
     public async Task CargarPoliticaAsync()
     {
         using var carga = Carga.Iniciar();
-        Politica = null;
-        PoliticaCargada = false;
-        PoliticaFallo = false;
-        Decision = null;
-        var r = await personas.PoliticaDeDatosVigenteAsync();
-        if (!r.IsSuccess)
-        {
-            PoliticaFallo = true;
-            await notification.ErrorAsync($"No se pudo leer la política de tratamiento de datos: {r.ErrorMessage}");
-            return;
-        }
-        Politica = r.Value;
-        PoliticaCargada = true;
+        await _autorizacion.CargarAsync();
     }
 
     /// <summary>Lo que viaja como <c>authorization</c> en el alta; nulo si no se captura.</summary>
     private AutorizacionAlCrearDto? Autorizacion() => !MostrarAutorizacion || !PoliticaCargada
         ? null
-        : Politica is { } p
-            ? new AutorizacionAlCrearDto(Decision == AceptaTodas ? "Accepted" : Decision!, p.PolicyVersionPublicId, Parametros.CanalDeAutorizacion, Decision == AceptaTodas)
-            : new AutorizacionAlCrearDto("Accepted", null, Parametros.CanalDeAutorizacion);
+        : _autorizacion.ConPolitica(Parametros.CanalDeAutorizacion) ?? AutorizacionDeLaPersonaNueva.SinPolitica(Parametros.CanalDeAutorizacion);
 
     private async Task CargarPersonaAsync(Guid id)
     {

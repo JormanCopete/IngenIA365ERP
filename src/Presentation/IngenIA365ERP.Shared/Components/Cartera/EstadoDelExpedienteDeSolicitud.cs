@@ -26,6 +26,16 @@ public sealed class EstadoDelExpedienteDeSolicitud(OriginacionClient originacion
     public List<AdjuntoDto> SinAsociar { get; private set; } = [];
     public Dictionary<Guid, string?> RequisitoDe { get; } = [];
     public string? Error { get; private set; }
+
+    /// <summary>Feature 039: de quién falta la autorización cuando por eso no se pudo radicar.</summary>
+    public Guid? SinAutorizacion { get; private set; }
+
+    /// <summary>La autorización que faltaba quedó registrada: se quita el error y se vuelve a radicar.</summary>
+    public void AutorizacionRegistrada()
+    {
+        SinAutorizacion = null;
+        Error = null;
+    }
     public string? ErrorDelDialogo { get; private set; }
     public string? Motivo { get; set; }
     public string? Central { get; set; } = "DATACREDITO";
@@ -142,6 +152,7 @@ public sealed class EstadoDelExpedienteDeSolicitud(OriginacionClient originacion
         if (Solicitud is not { } s) return;
         using var carga = Accion.Iniciar();
         var r = await originacion.RadicarAsync(_id, s.RowVersion, new ClaveDeOperacion());
+        SinAutorizacion = Personas.AutorizacionFaltante.De(r);
         if (!r.IsSuccess)
         {
             var faltan = r.Dato<List<System.Text.Json.JsonElement>>("missing");

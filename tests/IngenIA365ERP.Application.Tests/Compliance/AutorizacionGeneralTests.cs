@@ -163,6 +163,65 @@ public class AutorizacionGeneralTests
         (await d.Db.HabeasDataConsents.CountAsync()).Should().Be(0);
     }
 
+    // ---------------------------------------------------------------------------------------- feature 039: el estado por finalidad --
+
+    private static Task<IngenIA365ERP.Application.Common.Models.Result<DataAuthorizationStatusDto>> EstadoAsync(PersonasTestData d, Guid persona) =>
+        new GetDataAuthorizationStatusQueryHandler(d.Db, d.User, General(d)).Handle(new GetDataAuthorizationStatusQuery(persona), CancellationToken.None);
+
+    [Fact]
+    public async Task El_estado_distingue_lo_que_falta_de_lo_que_no_tiene_politica()
+    {
+        var d = Escenario();
+        Politicas(d, DataAuthorizationPurpose.GeneralTreatment);
+        var titular = d.Persona();
+
+        var r = await EstadoAsync(d, titular.PublicId);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : null);
+        r.Value.Items.Should().HaveCount(9);
+        r.Value.PersonName.Should().NotBeNullOrWhiteSpace();
+        r.Value.Policy!.Title.Should().Be("GeneralTreatment v1");
+        r.Value.Items.Single(i => i.Purpose == DataAuthorizationPurpose.GeneralTreatment).Should()
+            .Match<DataAuthorizationStatusItemDto>(i => i.Status == EstadosDeFinalidad.Missing && !i.RequiresEvidence);
+        r.Value.Items.Where(i => i.Purpose != DataAuthorizationPurpose.GeneralTreatment).Should().OnlyContain(i => i.Status == EstadosDeFinalidad.NoPolicy);
+        r.Value.Items.Where(i => i.RequiresEvidence).Should().HaveCount(7, "centrales y los cinco canales exigen siempre el soporte");
+    }
+
+    [Fact]
+    public async Task El_estado_dice_la_ultima_decision_de_cada_finalidad()
+    {
+        var d = Escenario();
+        TodasLasPoliticas(d);
+        var titular = d.Persona();
+        await Registrar(d).Handle(Comando(titular), CancellationToken.None);
+        await Registrar(d).Handle(Comando(titular) with { Decision = DecisionDeAutorizacion.Declined, GrantedAt = Ahora.AddMinutes(1) }, CancellationToken.None);
+        var politica = await d.Db.HabeasDataPolicyVersions.SingleAsync(p => p.Purpose == DataAuthorizationPurpose.CreditProcessing);
+        d.Db.HabeasDataConsents.Add(new HabeasDataConsent
+        {
+            TenantId = 1, PersonId = titular.Id, PolicyVersionId = politica.Id, Action = AccionesDeConsentimiento.Revoked, ActionAt = Ahora.AddMinutes(2),
+            ActionBy = "x", CreatedBy = "x", UpdatedBy = "x", Channel = "Oficina", Purpose = DataAuthorizationPurpose.CreditProcessing,
+        });
+        await d.Db.SaveChangesAsync();
+
+        var items = (await EstadoAsync(d, titular.PublicId)).Value.Items;
+
+        items.Single(i => i.Purpose == DataAuthorizationPurpose.GeneralTreatment).Status.Should().Be(EstadosDeAutorizacion.Declined);
+        items.Single(i => i.Purpose == DataAuthorizationPurpose.CreditProcessing).Status.Should().Be(EstadosDeAutorizacion.Revoked);
+        items.Single(i => i.Purpose == DataAuthorizationPurpose.CreditBureauQuery).Status.Should().Be(EstadosDeFinalidad.Missing);
+    }
+
+    [Fact]
+    public async Task El_estado_con_soporte_queda_vigente_y_de_una_persona_que_no_existe_falla()
+    {
+        var d = Escenario();
+        TodasLasPoliticas(d);
+        var titular = d.Persona();
+        await Registrar(d).Handle(Comando(titular, Soporte(d, titular).PublicId), CancellationToken.None);
+
+        (await EstadoAsync(d, titular.PublicId)).Value.Items.Should().OnlyContain(i => i.Status == EstadosDeAutorizacion.Active && i.HasEvidence);
+        (await EstadoAsync(d, Guid.NewGuid())).Error.Code.Should().Be("Core.Person.NotFound");
+    }
+
     [Fact]
     public async Task Un_soporte_que_no_es_del_titular_se_rechaza_sin_registrar_nada()
     {

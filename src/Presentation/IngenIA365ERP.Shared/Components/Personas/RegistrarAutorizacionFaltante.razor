@@ -1,0 +1,20 @@
+@* Feature 039: junto al error que dice de quién falta la autorización, el botón que la registra ahí mismo. Sin persona no dibuja nada. *@
+@if (Persona is not null)
+{
+    <div class="toolbar">
+        <Boton Texto="@Texto" Pequeno="true" Icono="e-icons e-check" AlPulsar="@(() => _abierto = true)" />
+    </div>
+}
+<DialogoDeAutorizaciones @bind-Visible="_abierto" Persona="@Persona" AlRegistrar="@AlRegistrar" />
+
+@code {
+    /// <summary>De quién falta (<see cref="AutorizacionFaltante.De{T}"/>).</summary>
+    [Parameter] public Guid? Persona { get; set; }
+
+    [Parameter] public string Texto { get; set; } = "Registrar autorización";
+
+    /// <summary>Quedó registrada: quien lo contiene quita el error y la persona puede volver a intentarlo.</summary>
+    [Parameter] public EventCallback<Guid> AlRegistrar { get; set; }
+
+    private bool _abierto;
+}

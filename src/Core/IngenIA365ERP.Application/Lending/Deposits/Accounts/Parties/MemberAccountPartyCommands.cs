@@ -112,7 +112,14 @@ public sealed class SetMemberAccountPartiesCommandHandler(
                     db.MemberAccountParties.Add(fila);
             }
             await db.SaveChangesAsync(ct);
-            return Result.Success(await ConsultasDePartes.DtoAsync(db, cuenta, hoy, conHistoria: false, ct));
+            // Feature 039: con «Advertir», el cambio se guarda y la respuesta y la auditoría dicen de quién falta la autorización.
+            var sinAutorizacion = resuelta.Value.SinAutorizacion;
+            if (sinAutorizacion.Count > 0)
+                await auditoria.EmitirCuentaSinAutorizacionAsync(cuenta.PublicId, "PartiesChange", sinAutorizacion.Select(p => p.PublicId).ToList(), ct);
+            return Result.Success(await ConsultasDePartes.DtoAsync(db, cuenta, hoy, conHistoria: false, ct) with
+            {
+                Warnings = sinAutorizacion.Select(p => p.Aviso()).ToList(),
+            });
         }, ct);
     }
 

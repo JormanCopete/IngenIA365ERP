@@ -401,6 +401,20 @@ public static class ParametrosDeCartera
     public const string AutorizacionesExigenEvidencia = "Autorizaciones.ExigenEvidencia";
 
     /// <summary>
+    /// 2026-12-21 (feature 039): qué pasa al abrir una cuenta de captación o de aportes, o al cambiar sus partes, si el titular o un cotitular no
+    /// tiene autorización de tratamiento general de datos: <see cref="CuentaSinAutorizacionBloquear"/> (de fábrica, lo de siempre) o
+    /// <see cref="CuentaSinAutorizacionAdvertir"/> (se abre, la
+    /// respuesta lo avisa y queda en la auditoría). No toca los créditos, las centrales de riesgo ni los canales de contacto. (nuevo)
+    /// </summary>
+    public const string AutorizacionesCuentaSinAutorizacion = "Autorizaciones.CuentaSinAutorizacion";
+
+    /// <summary>La cuenta no se abre ni cambia sus partes sin la autorización de tratamiento de datos. (nuevo)</summary>
+    public const string CuentaSinAutorizacionBloquear = "Bloquear";
+
+    /// <summary>La cuenta se abre, con el aviso en la respuesta y la constancia en la auditoría. (nuevo)</summary>
+    public const string CuentaSinAutorizacionAdvertir = "Advertir";
+
+    /// <summary>
     /// 2026-11-24 (pedido del dueño): si desde la página del crédito se puede <b>cambiar el plazo</b> (las cuotas) de un crédito que todavía no tiene
     /// pagos ni causación, sin novedad (<c>ChangeLoanTermCommand</c>). Por cooperativa o por línea. De fábrica, sí. (nuevo)
     /// </summary>
@@ -1202,6 +1216,11 @@ public static class ParametrosDeCartera
             "Registrar la autorización de tratamiento general o de trámite de crédito de un titular exige adjuntar el soporte firmado (el "
             + "formato o la grabación). Con «No» se registran sin él. La consulta y el reporte a centrales y el canal de contacto lo exigen siempre.",
             false, K1, General),
+        Eleccion(Modulo, AutorizacionesCuentaSinAutorizacion,
+            "Qué hacer al abrir una cuenta de ahorro, un CDAT o una cuenta de aportes, o al cambiar sus partes, si al titular o a un cotitular le falta la "
+            + "autorización de tratamiento de datos: «Bloquear» no la abre hasta registrarla; «Advertir» la abre, lo avisa en la pantalla y lo deja en la "
+            + "auditoría, y la autorización queda por registrar. No cambia los créditos, las centrales de riesgo ni los canales de contacto.",
+            [CuentaSinAutorizacionBloquear, CuentaSinAutorizacionAdvertir], CuentaSinAutorizacionBloquear, K1, General),
         SiNo(Modulo, CreditosCambioDePlazo,
             "Desde la página del crédito se puede cambiar el plazo (el número de cuotas) de un crédito que todavía no tiene pagos ni causación: el "
             + "plan se recalcula con las cuotas nuevas y queda como una versión nueva. No es una novedad. Con «No», el plazo sólo cambia con una novedad.",
