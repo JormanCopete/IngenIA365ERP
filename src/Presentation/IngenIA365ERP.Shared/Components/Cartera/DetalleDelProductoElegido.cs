@@ -294,9 +294,9 @@ public sealed class DetalleDelProductoElegido(
         using var carga = Carga.Iniciar();
         var partes = new List<string> { $"loan={p.PublicId}" };
         // Sin «from» el informe trae sólo el mes en curso: sin fechas en pantalla se pide desde el primer movimiento que se ve (feature 039).
-        var fechas = _movimientosDeCredito.Select(m => m.ValueDate).ToList();
-        if (Desde ?? (fechas.Count > 0 ? fechas.Min() : null) is { } d) partes.Add($"from={d:yyyy-MM-dd}");
-        if (Hasta ?? (fechas.Count > 0 ? fechas.Max() : null) is { } h) partes.Add($"to={h:yyyy-MM-dd}");
+        var fechas = _movimientosDeCredito.Select(m => (DateOnly?)m.ValueDate).ToList();
+        if ((Desde ?? fechas.Min()) is { } d) partes.Add($"from={d:yyyy-MM-dd}");
+        if ((Hasta ?? fechas.Max()) is { } h) partes.Add($"to={h:yyyy-MM-dd}");
         var r = await informes.DescargarAsync("transactions", string.Join('&', partes), "xlsx");
         if (!r.IsSuccess || r.Value is null) { await notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron exportar los movimientos."); return; }
         await descargas.GuardarAsync(r.Value.Nombre, r.Value.TipoContenido, r.Value.Contenido);
