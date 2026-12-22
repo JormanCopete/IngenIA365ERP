@@ -1,0 +1,117 @@
+@inject NavigationManager Nav
+@* Feature 039 (frente D): la factura de servicios, molde «Documento con líneas». Dibuja sobre EstadoDeLaFacturaDeServicios; las teclas (F2, F4, F9, F10,
+   Ctrl+Supr y Esc) las registra la página y las atiende la tabla de comandos del estado. *@
+<div class="ventana-transaccional ventana-desplazable ventana-comercial ventana-del-kit">
+    <div class="page-header">
+        <h1>@Estado.Titulo</h1>
+        <div class="toolbar">
+            <Boton Texto="Volver a la lista" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Nav.NavigateTo(EstadoDeLaFacturaDeServicios.RutaDeLaLista))" />
+            @if (Estado.Editable)
+            {
+                @if (Estado.Doc is not null || Estado.Lineas.Count > 0)
+                {
+                    <span class="estado-guardado @(Estado.HayCambios || Estado.Guardado.Activa ? "texto-tenue" : "texto-exito")">@(Estado.Guardado.Activa ? "Guardando…" : Estado.HayCambios ? "Sin guardar: F9 guarda" : "Guardado")</span>
+                }
+                <PermissionGate Required="Accounting.ServiceInvoices.Create">
+                    <Boton Texto="Guardar (F9)" Icono="e-icons e-save" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@(() => Estado.GuardarAsync())" />
+                    @if (Estado.Doc is not null)
+                    {
+                        <Boton Texto="Descartar" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@(() => Estado.PedirDescarte = true)" />
+                    }
+                </PermissionGate>
+                @if (!Estado.EsReemplazo)
+                {
+                <PermissionGate Required="Accounting.ServiceInvoices.Confirm">
+                    <Boton Texto="Confirmar (F10)" Variante="VarianteDeBoton.Principal" Icono="e-icons e-check" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@Estado.ConfirmarAsync" />
+                </PermissionGate>
+                }
+            }
+            @if (Estado.Confirmada && Estado.Doc is { } d)
+            {
+                @if (!Estado.EsNota)
+                {
+                    <PermissionGate Required="Accounting.ServiceInvoices.Create">
+                        <Boton Texto="@(d.Kind == "SupportDocument" ? "Nota de ajuste" : "Nota crédito")" AlPulsar="@(() => Nav.NavigateTo($"{EstadoDeLaFacturaDeServicios.RutaDeLaLista}/nueva?corrige={d.PublicId}"))" />
+                    </PermissionGate>
+                }
+                <PermissionGate Required="Accounting.ServiceInvoices.Void">
+                    <Boton Texto="Anular" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@Estado.AbrirMotivo" />
+                </PermissionGate>
+            }
+        </div>
+    </div>
+
+    <IndicadorDeCarga Cargando="@(Estado.Carga.Activa || Estado.Guardado.Activa)" Texto="@(Estado.Guardado.Activa ? "Guardando…" : "Cargando…")">
+        <EstadoDeLaFactura Estado="@Estado" />
+        @if (Estado.Editable && Estado.Preparacion?.Missing is { Count: > 0 } falta)
+        {
+            <p class="aviso aviso-alerta">Falta configurar: @string.Join(", ", falta). Contabilidad lo define en <a href="/contabilidad/facturas-de-servicios/configuracion">Configuración de facturas de servicios</a>.</p>
+        }
+        @if (Estado.Editable && !Estado.EsNota)
+        {
+            <LeerElXml Estado="@Estado" Leer="@LeerAsync" Crear="@(() => Estado.CrearProveedor = true)" />
+        }
+        <ValoresDelFormulario @ref="_valores">
+        <EncabezadoDeLaFacturaDeServicios Estado="@Estado" EsNueva="@EsNueva" CambiarProveedor="@Estado.CambiarProveedorAsync" Cambio="@Estado.MarcarCambio" />
+        <LineasDeLaFacturaDeServicios Estado="@Estado" Cambio="@Estado.MarcarCambio" Agregar="@Estado.AgregarLinea" MismaCuenta="@Estado.UsarLaMismaCuentaAsync" Sugerir="@Estado.SugerirCuentasAsync" />
+        <RetencionesDeLaFactura Estado="@Estado" Cambio="@Estado.MarcarCambio" Proponer="@Estado.ProponerRetencionesAsync" Agregar="@Estado.AgregarRetencion" />
+        <TotalesDeLaFactura Estado="@Estado" Cambio="@Estado.MarcarCambio" />
+        </ValoresDelFormulario>
+        <AsientoQueQueda Estado="@Estado" />
+        <EventosDelServicio Estado="@Estado" />
+        @if (Estado.Doc is { } doc)
+        {
+            <div class="info-card" @key="doc.PublicId">
+                <h4>Soportes</h4>
+                <AttachmentList OwnerEntityType="ServiceInvoice" OwnerEntityPublicId="@doc.PublicId" @key="@((doc.PublicId, doc.Status, Estado.Archivo is null, _soportes))" />
+                <PermissionGate Required="Accounting.ServiceInvoices.Create">
+                    <SubirSoporte OwnerEntityType="ServiceInvoice" OwnerEntityPublicId="@doc.PublicId" OnSubido="@(() => _soportes++)" />
+                </PermissionGate>
+            </div>
+        }
+    </IndicadorDeCarga>
+    <div class="ventana-pie">
+        <BarraDeAtajos Comandos="@Estado.Comandos" Ejecutar="@Tecla" />
+    </div>
+    <VentanaDeTercero @bind-Visible="Estado.BuscarProveedor" Titulo="Buscar proveedor (F4)" Elegido="@(p => Estado.CambiarProveedorAsync(p))" />
+</div>
+
+<PersonaDialog @bind-Visible="Estado.CrearProveedor" DocumentoInicial="@Estado.PorCrear?.TaxId" DatosIniciales="@Estado.DatosDelProveedor" RolSimpleInicial="supplier" CapturarAutorizacion="true"
+               CanalDeAutorizacion="Compras" OnGuardado="@ProveedorCreadoAsync" />
+<AvisoDeCambiosSinGuardar @ref="Estado.AvisoDeSalida" HayCambios="@(Estado.Editable && Estado.HayCambios)" GuardarAsync="@(() => Estado.GuardarAsync(true))" />
+<ValoresDeEsteProveedor Estado="@Estado" />
+<CerrarLaFactura Estado="@Estado" Anular="@Estado.AnularAsync" Descartar="@Estado.DescartarAsync" />
+
+@code {
+    private int _soportes;
+    private ValoresDelFormulario? _valores;
+
+    /// <summary>Guardar y confirmar preguntan antes si algún valor quedó escrito y no se entendió.</summary>
+    protected override void OnParametersSet() => Estado.FaltaCorregir = async () => _valores is { } v && await v.FaltaCorregirAsync();
+
+    /// <summary>La clase de estado que crea la página.</summary>
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeServicios Estado { get; set; } = default!;
+
+    /// <summary>La ruta es la de una factura nueva: el cursor entra al buscador del proveedor.</summary>
+    [Parameter] public bool EsNueva { get; set; }
+
+    /// <summary>Un botón de la barra de atajos: la página lo despacha como si hubieran pulsado su tecla.</summary>
+    [Parameter] public EventCallback<string> Tecla { get; set; }
+
+    [Inject] private PersonasClient Personas { get; set; } = default!;
+
+    private async Task LeerAsync(Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs e)
+    {
+        await using var archivo = e.File.OpenReadStream(EstadoDeLaFacturaDeServicios.MaximoDelArchivo);
+        await Estado.LeerAsync(e.File.Name, archivo);
+    }
+
+    /// <summary>El proveedor recién creado con los datos del XML queda elegido.</summary>
+    private async Task ProveedorCreadoAsync(Guid id)
+    {
+        Estado.CrearProveedor = false;
+        var r = await Personas.ObtenerAsync(id);
+        if (r.IsSuccess && r.Value is { } p)
+            await Estado.CambiarProveedorAsync(new PersonSearchPicker.PersonSearchItem { PublicId = p.PublicId, IdentificationNumber = p.TaxId, FullName = p.NombreVisible });
+    }
+}

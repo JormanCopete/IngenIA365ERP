@@ -86,6 +86,13 @@ public sealed class HabeasDataModule : ICarterModule
             .WithName("HabeasData_ListAuthorizations")
             .RequirePermission("Compliance.HabeasData.ViewHistory");
 
+        // Feature 039: qué autorizaciones tiene y cuáles faltan, sin la historia; también para quien sólo registra (en el alta del asociado, la cuenta o la
+        // solicitud de crédito).
+        autorizaciones.MapGet("/status", async ([FromQuery] Guid? personPublicId, ISender sender, CancellationToken ct) =>
+                await sender.Send(new GetDataAuthorizationStatusQuery(personPublicId ?? Guid.Empty), ct))
+            .WithName("HabeasData_AuthorizationStatus")
+            .RequirePermission(new AlgunPermiso("Compliance.HabeasData.ViewHistory", "Compliance.HabeasData.RecordConsent"));
+
         autorizaciones.MapPost("/", async ([FromBody] RecordAuthorizationBody body, HttpContext http, ISender sender, CancellationToken ct) =>
             {
                 var r = await sender.Send(new RecordDataAuthorizationCommand(

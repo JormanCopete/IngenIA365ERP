@@ -27,6 +27,9 @@ public static class SqlDelCerrojo
     public const string TablaSetup = "INV_Setup";
     public const string TablaBodegas = "INV_Warehouses";
     public const string TablaDocumentos = "INV_Documents";
+    /// <summary>Las facturas anteriores del proveedor (feature 039): exclusivas, por Id, después de los documentos de origen. (nuevo)</summary>
+    public const string TablaFacturasAnteriores = "INV_PriorSupplierInvoices";
+
     public const string TablaEstadosDeCosto = "INV_CostStates";
     public const string TablaExistencias = "INV_StockBalances";
     public const string TablaDetalles = "INV_StockDetails";
@@ -65,6 +68,11 @@ public static class SqlDelCerrojo
         var origenes = Ordenados(pedido.DocumentosDeOrigen);
         if (origenes.Count > 0)
             sentencias.Add(new(TablaDocumentos, q.Bloquear(TablaDocumentos, origenes, exclusivo: true), []));
+
+        // 3b. Facturas anteriores (feature 039), exclusivas.
+        var anteriores = Ordenados(pedido.FacturasAnteriores);
+        if (anteriores.Count > 0)
+            sentencias.Add(new(TablaFacturasAnteriores, q.Bloquear(TablaFacturasAnteriores, anteriores, exclusivo: true), []));
 
         // 4. Proyecciones: asegurar y bloquear, cada tabla en su turno.
         var costos = pedido.EstadosDeCosto.DistinctBy(c => (c.ProductId, c.ScopeWarehouseId))

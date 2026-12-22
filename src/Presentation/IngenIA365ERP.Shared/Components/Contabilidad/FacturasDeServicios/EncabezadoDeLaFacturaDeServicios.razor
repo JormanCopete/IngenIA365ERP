@@ -1,0 +1,59 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@* Feature 039 (frente D): los datos de la factura de servicios. Cada cambio avisa con Cambio: la ventana lo cuenta y vuelve a pedir el asiento. *@
+<div class="rejilla-campos">
+    <div class="campo campo-ancho">Proveedor * <SelectorDeProveedor Seleccionado="@Estado.Proveedor" SeleccionadoChanged="@CambiarProveedor" Deshabilitado="@(!Estado.Editable || Estado.Corregida is not null)" AutoEnfocar="@EsNueva" /></div>
+    @if (!Estado.EsNota)
+    {
+        <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Documento" Obligatorio="true" Deshabilitado="@(!Estado.Editable || Estado.EsReemplazo)" Opciones="@Clases" Valor="@Estado.Clase" ValorChanged="@Estado.CambiarClaseAsync" Ayuda="@DeLaClase" />
+    }
+    @if (Estado.Clase == ClasesDeFacturaDeServicios.DocumentoSoporte)
+    {
+        <CampoCasilla Etiqueta="Acumulado de la semana" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Semanal" @bind-Valor:after="AvisarAsync" />
+    }
+    @if (Estado.Clase == ClasesDeFacturaDeServicios.NotaDeAjuste)
+    {
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Motivo ante la DIAN" Obligatorio="true" Deshabilitado="@(!Estado.Editable)" Opciones="@Motivos" @bind-Valor="Estado.MotivoDian" @bind-Valor:after="AvisarAsync" />
+    }
+    @if (Estado.NumeraElProveedor)
+    {
+        <CampoTexto Etiqueta="Prefijo" Maximo="10" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Prefijo" @bind-Valor:after="AvisarAsync" />
+        <CampoTexto Etiqueta="Número" Obligatorio="true" Maximo="20" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Numero" @bind-Valor:after="AvisarAsync" Ayuda="Como lo trae la factura: es el documento cruce de la cuenta por pagar." />
+        <CampoTexto Etiqueta="CUFE" Ancho="true" Maximo="96" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Cufe" @bind-Valor:after="AvisarAsync" Ayuda="Vacío si la factura no es electrónica." />
+    }
+    <CampoFecha TFecha="DateOnly?" Etiqueta="Emisión" Obligatorio="true" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Emision" @bind-Valor:after="AvisarAsync" />
+    <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha contable" Obligatorio="true" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.FechaContable" @bind-Valor:after="AvisarAsync" Ayuda="La del comprobante; debe estar en un período abierto." />
+    <CampoLista TItem="OpcionDeLista<bool>" TValor="bool" Etiqueta="Forma de pago" Obligatorio="true" Deshabilitado="@(!Estado.Editable)" Opciones="@Formas" @bind-Valor="Estado.ACredito" @bind-Valor:after="AvisarAsync" />
+    <CampoFecha TFecha="DateOnly?" Etiqueta="Vencimiento" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Vence" @bind-Valor:after="AvisarAsync" Ayuda="La fecha que Tesorería ve para pagarla." />
+    <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Sucursal" Placeholder="La propuesta" Deshabilitado="@(!Estado.Editable)" Opciones="@Sucursales" @bind-Valor="Estado.Sucursal" @bind-Valor:after="AvisarAsync" />
+    <CampoTexto Etiqueta="Municipio (DANE)" Maximo="5" Placeholder="el de la sucursal" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Municipio" @bind-Valor:after="AvisarAsync" Ayuda="Dónde se prestó el servicio: decide el ReteICA." />
+    <CampoTexto Etiqueta="Descripción" Ancho="true" Maximo="200" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Descripcion" @bind-Valor:after="AvisarAsync" />
+    <CampoCasilla Etiqueta="Autorretenedor: sin retención en la fuente" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Autorretenedor" @bind-Valor:after="AvisarAsync" />
+    <CampoCasilla Etiqueta="Una sola línea por cuenta en el asiento" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Agrupar" @bind-Valor:after="AvisarAsync" />
+</div>
+
+@code {
+    private static readonly OpcionDeLista<int>[] Clases = [new(ClasesDeFacturaDeServicios.Factura, "Factura del proveedor"), new(ClasesDeFacturaDeServicios.DocumentoSoporte, "Documento soporte")];
+    private static readonly OpcionDeLista<bool>[] Formas = [new(false, "Contado"), new(true, "Crédito")];
+
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeServicios Estado { get; set; } = default!;
+
+    /// <summary>Una factura nueva: el cursor entra al buscador del proveedor.</summary>
+    [Parameter] public bool EsNueva { get; set; }
+
+    [Parameter] public EventCallback<PersonSearchPicker.PersonSearchItem?> CambiarProveedor { get; set; }
+
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    private IEnumerable<OpcionDeLista<Guid?>> Sucursales => Estado.Sucursales.Select(s => new OpcionDeLista<Guid?>(s.PublicId, s.Name));
+
+    private IEnumerable<OpcionDeLista<string>> Motivos => (Estado.Preparacion?.CorrectionConcepts ?? []).Select(c => new OpcionDeLista<string>(c.Code, $"{c.Code} · {c.Name}"));
+
+    private string? DeLaClase => Estado.DelProveedor switch
+    {
+        { IsObligatedToInvoice: true } => "Su ficha dice que factura: registre su factura.",
+        { IsObligatedToInvoice: false } => "Su ficha dice que no está obligado a facturar: va documento soporte.",
+        _ => null,
+    };
+
+    private Task AvisarAsync() => Cambio.InvokeAsync();
+}

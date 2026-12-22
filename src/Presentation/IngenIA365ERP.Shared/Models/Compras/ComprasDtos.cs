@@ -65,7 +65,8 @@ public sealed record LineaDeCompraRequest(
     Guid? RequestLinePublicId = null,
     string? LotCode = null,
     string? SerialNumber = null,
-    DateOnly? ExpiryDate = null);
+    DateOnly? ExpiryDate = null,
+    Guid? PriorInvoiceLinePublicId = null);
 
 /// <summary>El borrador de un documento de compras (§14.2, §14.4–§14.6): el del ciclo común más lo propio de compras.</summary>
 public sealed record BorradorDeCompraRequest(
@@ -253,7 +254,16 @@ public sealed record NotaDeLaDevolucionDto(Guid PublicId, int Class, string? Dis
 
 /// <summary>Lo que pide una factura (clase 4) o un documento soporte (clase 6) que cubrió lo devuelto. (nuevo)</summary>
 public sealed record NotaPorFacturaDto(Guid InvoicePublicId, int Class, string? DisplayNumber, string? SupplierDocument,
-    IReadOnlyList<LineaDeNotaPorDevolucionDto> Lines, decimal Amount, IReadOnlyList<NotaDeLaDevolucionDto> Notes, bool Covered);
+    IReadOnlyList<LineaDeNotaPorDevolucionDto> Lines, decimal Amount, IReadOnlyList<NotaDeLaDevolucionDto> Notes, bool Covered)
+{
+    /// <summary>Feature 039: es una factura anterior al ERP; <see cref="InvoicePublicId"/> y las líneas son las de ella.</summary>
+    public bool IsPriorInvoice { get; init; }
+
+    /// <summary>Feature 039: el IVA, la retención y el total que el proveedor debe acreditar; nulos en una factura del ERP.</summary>
+    public decimal? TaxAmount { get; init; }
+    public decimal? WithholdingAmount { get; init; }
+    public decimal? AmountDue { get; init; }
+}
 
 /// <summary>
 /// <c>GET /purchases/returns/{id}/credit-proposal</c>: si la devolución pide la nota crédito del proveedor o la nota de ajuste del documento soporte, la

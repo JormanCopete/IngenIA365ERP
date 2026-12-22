@@ -681,6 +681,10 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
     public DbSet<IngenIA365ERP.Domain.Entities.Treasury.BankAccounts.LiquidityFundUse> LiquidityFundUses => Set<IngenIA365ERP.Domain.Entities.Treasury.BankAccounts.LiquidityFundUse>();
     public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.TreasuryInboundMessage> TreasuryInboundMessages => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.TreasuryInboundMessage>();
     public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentOrder> PaymentOrders => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentOrder>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.PriorSupplierInvoice> PriorSupplierInvoices => Set<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.PriorSupplierInvoice>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.PriorSupplierInvoiceLine> PriorSupplierInvoiceLines => Set<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.PriorSupplierInvoiceLine>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.SupplierCredit> SupplierCredits => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.SupplierCredit>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.SupplierCreditApplication> SupplierCreditApplications => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.SupplierCreditApplication>();
     public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentBatch> PaymentBatches => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentBatch>();
     public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentBatchItem> PaymentBatchItems => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentBatchItem>();
     public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentFile> PaymentFiles => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentFile>();
@@ -692,6 +696,13 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPostingRule> ReceiptsPostingRules => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPostingRule>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPostingRule> TreasuryPostingRules => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPostingRule>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsVoucherMapping> ReceiptsVoucherMappings => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsVoucherMapping>();
+    // Feature 039 (frente D): facturas de servicios y gastos.
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoice> ServiceInvoices => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoice>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceLine> ServiceInvoiceLines => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceLine>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceTax> ServiceInvoiceTaxes => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceTax>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoicePartySnapshot> ServiceInvoicePartySnapshots => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoicePartySnapshot>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceRadianEvent> ServiceInvoiceRadianEvents => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceRadianEvent>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceDefault> ServiceInvoiceDefaults => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceDefault>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryVoucherMapping> TreasuryVoucherMappings => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryVoucherMapping>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPosting> ReceiptsPostings => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPosting>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPosting> TreasuryPostings => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPosting>();
@@ -935,6 +946,12 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPostingRule>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPostingRule>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsVoucherMapping>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoice>(b => { b.Ignore("RowVersion"); b.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierPersonId); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceLine>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceTax>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoicePartySnapshot>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceRadianEvent>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceDefault>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryVoucherMapping>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPosting>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPosting>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
@@ -1273,6 +1290,11 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Inventory.GoLive.WarehouseActivation>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Inventory.GoLive.LegacyFigure>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.SupplierInvoiceDetail>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        // Feature 039: la factura anterior del proveedor y su saldo a favor.
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.PriorSupplierInvoice>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.PriorSupplierInvoiceLine>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); b.HasOne(x => x.Invoice).WithMany(f => f.Lines).HasForeignKey(x => x.PriorSupplierInvoiceId); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Treasury.Payments.SupplierCredit>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Treasury.Payments.SupplierCreditApplication>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); b.HasOne(x => x.Credit).WithMany(c => c.Applications).HasForeignKey(x => x.SupplierCreditId); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.SupplierInvoiceEvent>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Inventory.Documents.TransferDiscrepancy>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Inventory.Documents.CountSnapshotLine>(b =>

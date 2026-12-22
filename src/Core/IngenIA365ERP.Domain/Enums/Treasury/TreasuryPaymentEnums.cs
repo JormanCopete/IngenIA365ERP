@@ -175,3 +175,14 @@ public enum LendingDisbursementFileState
     Generated = 1,
     Voided = 2,
 }
+
+/// <summary>El saldo a favor de un proveedor (feature 039). (nuevo)</summary>
+public enum SupplierCreditState
+{
+    Available = 1,
+
+    /// <summary>Su nota se está anulando en Comercial: ya no se puede usar.</summary>
+    Blocked = 2,
+
+    Voided = 3,
+}

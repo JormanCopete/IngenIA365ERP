@@ -276,6 +276,8 @@ public class ApplicationDbContext : Microsoft.EntityFrameworkCore.DbContext, IAp
     public DbSet<IngenIA365ERP.Domain.Entities.Inventory.GoLive.WarehouseActivation> WarehouseActivations => Set<IngenIA365ERP.Domain.Entities.Inventory.GoLive.WarehouseActivation>();
     public DbSet<IngenIA365ERP.Domain.Entities.Inventory.GoLive.LegacyFigure> LegacyFigures => Set<IngenIA365ERP.Domain.Entities.Inventory.GoLive.LegacyFigure>();
     public DbSet<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.SupplierInvoiceDetail> SupplierInvoiceDetails => Set<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.SupplierInvoiceDetail>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.PriorSupplierInvoice> PriorSupplierInvoices => Set<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.PriorSupplierInvoice>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.PriorSupplierInvoiceLine> PriorSupplierInvoiceLines => Set<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.PriorSupplierInvoiceLine>();
     public DbSet<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.SupplierInvoiceEvent> SupplierInvoiceEvents => Set<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.SupplierInvoiceEvent>();
     public DbSet<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.SupplierItemCode> SupplierItemCodes => Set<IngenIA365ERP.Domain.Entities.Inventory.Purchasing.SupplierItemCode>();
     // Feature 012 (T366, US10): faltantes y sobrantes de los traslados.
@@ -757,6 +759,9 @@ public class ApplicationDbContext : Microsoft.EntityFrameworkCore.DbContext, IAp
     public DbSet<IngenIA365ERP.Domain.Entities.Treasury.BankAccounts.LiquidityFundUse> LiquidityFundUses => Set<IngenIA365ERP.Domain.Entities.Treasury.BankAccounts.LiquidityFundUse>();
     public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.TreasuryInboundMessage> TreasuryInboundMessages => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.TreasuryInboundMessage>();
     public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentOrder> PaymentOrders => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentOrder>();
+    // Feature 039: el saldo a favor de los proveedores y sus usos.
+    public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.SupplierCredit> SupplierCredits => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.SupplierCredit>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.SupplierCreditApplication> SupplierCreditApplications => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.SupplierCreditApplication>();
     public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentBatch> PaymentBatches => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentBatch>();
     public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentBatchItem> PaymentBatchItems => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentBatchItem>();
     public DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentFile> PaymentFiles => Set<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentFile>();
@@ -768,6 +773,13 @@ public class ApplicationDbContext : Microsoft.EntityFrameworkCore.DbContext, IAp
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPostingRule> ReceiptsPostingRules => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPostingRule>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPostingRule> TreasuryPostingRules => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPostingRule>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsVoucherMapping> ReceiptsVoucherMappings => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsVoucherMapping>();
+    // Feature 039 (frente D): facturas de servicios y gastos.
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoice> ServiceInvoices => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoice>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceLine> ServiceInvoiceLines => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceLine>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceTax> ServiceInvoiceTaxes => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceTax>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoicePartySnapshot> ServiceInvoicePartySnapshots => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoicePartySnapshot>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceRadianEvent> ServiceInvoiceRadianEvents => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceRadianEvent>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceDefault> ServiceInvoiceDefaults => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceDefault>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryVoucherMapping> TreasuryVoucherMappings => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryVoucherMapping>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPosting> ReceiptsPostings => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPosting>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPosting> TreasuryPostings => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPosting>();

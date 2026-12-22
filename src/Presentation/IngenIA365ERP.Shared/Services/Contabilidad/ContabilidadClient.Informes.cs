@@ -32,6 +32,8 @@ public sealed partial class ContabilidadClient
         public const string SaldoDiarioPromedio = "daily-average";
         /// <summary>Feature 037: el auxiliar por usuario y módulo.</summary>
         public const string AuxiliarPorUsuario = "user-module-ledger";
+        /// <summary>Feature 039: las facturas de servicios con su estado, la DIAN y los eventos RADIAN que faltan.</summary>
+        public const string FacturasDeServicios = "service-invoices";
         public const string SituacionFinanciera = "financial-position";
         public const string Resultados = "income-statement";
         public const string CambiosEnElPatrimonio = "equity-changes";

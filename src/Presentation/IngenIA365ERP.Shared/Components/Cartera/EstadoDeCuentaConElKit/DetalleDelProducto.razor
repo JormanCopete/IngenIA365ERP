@@ -2,14 +2,14 @@
 @* Feature 036 (T421): el detalle del producto elegido en el estado de cuenta: cuotas pendientes (F3), anticipadas o pagadas (F4), extras
    (F6), plan de pagos (F7) y movimientos (F8). Sobre DetalleDelProductoElegido, la clase de la versión de hoy. *@
 <Dialogo Visible="@(Detalle.Ver != VistaDelDetalle.Ninguno)" VisibleChanged="@(v => { if (!v) Detalle.Cerrar(); })" Tamano="@Tamano"
-         Titulo="@($"{Detalle.Titulo} · {Estado.Elegido?.Producto} {Estado.Elegido?.Numero}")" Cargando="@Detalle.Carga.Activa">
+         Titulo="@($"{Detalle.Titulo} · {Estado.Elegido?.ProductoConReferencia} {Estado.Elegido?.Numero}")" Cargando="@Detalle.Carga.Activa">
     <ChildContent>
         <div class="@FormatoDelEstadoDeCuenta.ClaseDeTamano(Estado.Tamano)">
             @if (Estado.Elegido is { } elegido)
             {
                 @if (Detalle.Ver == VistaDelDetalle.Movimientos)
                 {
-                    <MovimientosDelProducto Estado="@Estado" Filtrar="@Detalle.CargarMovimientosAsync" />
+                    <MovimientosDelProducto Estado="@Estado" Filtrar="@Detalle.CargarMovimientosAsync" AbrirComprobante="@Detalle.Comprobantes.AbrirAsync" />
                 }
                 else if (elegido.EsCredito && Detalle.Ver is VistaDelDetalle.Plan or VistaDelDetalle.Extras)
                 {
@@ -40,6 +40,8 @@
         <Boton Texto="Cerrar (Esc)" Variante="VarianteDeBoton.Plano" AlPulsar="@Detalle.Cerrar" />
     </Pie>
 </Dialogo>
+
+<VentanaDelComprobanteDelMovimiento Estado="@Detalle.Comprobantes" />
 
 @code {
     [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;

@@ -3,6 +3,7 @@ using IngenIA365ERP.Shared.Components.Kit;
 using IngenIA365ERP.Shared.Components.Shared;
 using IngenIA365ERP.Shared.Services;
 using IngenIA365ERP.Shared.Services.Cartera;
+using IngenIA365ERP.Shared.Services.Contabilidad;
 using IngenIA365ERP.Shared.Services.Http;
 using IngenIA365ERP.Shared.Services.Nomina;
 using IngenIA365ERP.Shared.Services.Reportes;
@@ -35,7 +36,7 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
 
     /// <param name="buscarPersona">Lleva el cursor al buscador de personas, que es de la pantalla (F2).</param>
     public EstadoDeLaVentanaEstadoDeCuenta(EstadoDeCuentaDeLaPersonaClient api, CreditosClient creditos, CaptacionesClient captaciones,
-        InformesDeCarteraClient informes, PreferenciasClient preferencias, PermisosDelUsuario permisos, DescargaDeArchivos descargas,
+        InformesDeCarteraClient informes, IntegracionContableDeCarteraClient contabilidad, PreferenciasClient preferencias, PermisosDelUsuario permisos, DescargaDeArchivos descargas,
         IImpresionDeDocumentos impresion, INotificationService notification, Func<Task> buscarPersona)
     {
         _api = api;
@@ -44,7 +45,7 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
         _descargas = descargas;
         _impresion = impresion;
         _notification = notification;
-        Detalle = new(this, creditos, captaciones, informes, descargas, impresion, notification);
+        Detalle = new(this, creditos, captaciones, informes, contabilidad, permisos, descargas, impresion, notification);
         Simulacion = new(this, api, descargas, impresion, notification);
         Comandos = new TablaDeComandos(
         [
@@ -177,6 +178,7 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
     {
         switch (tecla)
         {
+            case "Escape" when Detalle.Comprobantes.Abierto is not null: Detalle.Comprobantes.Cerrar(); break;
             case "Escape" when Detalle.Ver != VistaDelDetalle.Ninguno: Detalle.Cerrar(); break;
             case "Escape" when Seccion is not null: Seccion = null; break;
             case "Escape" when MostrarVista: MostrarVista = false; break;

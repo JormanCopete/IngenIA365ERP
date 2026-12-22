@@ -1,0 +1,24 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@* Feature 039 (D3): lo que se propone en las líneas de este proveedor. La ventana la abre «Valores del proveedor», junto a las líneas. *@
+<Dialogo @bind-Visible="Valores.Mostrar" Titulo="Valores del proveedor" Tamano="TamanoDeDialogo.M" Cargando="@Estado.Guardado.Activa">
+    <ChildContent>
+        <p class="texto-apoyo">Se proponen en cada línea de @Estado.Proveedor?.FullName. Si una descripción ya se usó con él, se propone lo de esa vez.</p>
+        <div class="rejilla-campos">
+            <div class="campo campo-ancho">Cuenta del gasto <BuscadorDeCuenta Modulo="CNT" Compacto="true" @bind-Cuenta="Valores.Cuenta" Placeholder="La de la última vez" /></div>
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Centro de costo" Placeholder="Ninguno" Opciones="@Centros" @bind-Valor="Valores.Centro" />
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Concepto de retención" Placeholder="El de la configuración" Opciones="@Conceptos" @bind-Valor="Valores.Concepto" />
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Valores.Mostrar = false)" />
+        <Boton Texto="Guardar" Variante="VarianteDeBoton.Principal" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@Valores.GuardarAsync" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeServicios Estado { get; set; } = default!;
+
+    private ValoresDelProveedor Valores => Estado.Valores;
+    private IEnumerable<OpcionDeLista<Guid?>> Centros => Estado.Centros.Select(c => new OpcionDeLista<Guid?>(c.PublicId, c.Name));
+    private IEnumerable<OpcionDeLista<Guid?>> Conceptos => (Estado.Preparacion?.WithholdingConcepts ?? []).Select(c => new OpcionDeLista<Guid?>(c.PublicId, $"{c.Code} · {c.Name}"));
+}

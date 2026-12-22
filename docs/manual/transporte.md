@@ -151,6 +151,19 @@ Cada vehículo recibe **una factura de Comercial** con una línea por servicio, 
 
 No se factura dos veces el mismo vehículo y período: repetir la corrida no duplica nada.
 
+### La referencia de cada obligación
+
+Un propietario con varios vehículos debe varias obligaciones del mismo servicio. Cada una nace con una **referencia** que la distingue. De fábrica es
+la placa, el lateral y el período: `ABC123 · 045 · DIC-2026`.
+
+Se cambia en **Inventario › Parámetros**, módulo Transporte (hay un enlace en **Transporte › Servicios**): se marcan las partes —**Placa**,
+**Lateral** (el número interno), **Período** y **Factura**—, se ordenan y se ve el ejemplo antes de guardar. Una parte que el vehículo no tiene se
+omite. Sin ninguna parte, las obligaciones salen sin referencia.
+
+- Rige desde la fecha que se le ponga, para las facturas que se hagan desde entonces. **Las obligaciones anteriores no cambian.**
+- Se ve en el estado de cuenta, el detalle del crédito, la caja y el recibo.
+- En la caja se puede **buscar** por una parte completa: la placa, el lateral o el número de la factura.
+
 ### Validar la facturación en Excel
 
 Con el permiso de exportar los informes de Transporte (`Transport.Vehicles.Export`):

@@ -36,6 +36,10 @@ public static class TiposDeAlerta
     public const string IncidenteDeIntegridad = "Inventario.IncidenteDeIntegridad";
     public const string EventosRadianFaltantes = "Compras.EventosRadianFaltantes";
 
+    // ---- Feature 039 (frente D): las facturas de servicios de Contabilidad ----
+    public const string SoporteSemanalSinConfirmar = "Contabilidad.SoporteSemanalSinConfirmar";
+    public const string RadianDeServiciosFaltantes = "Contabilidad.EventosRadianFaltantes";
+
     /// <summary>
     /// 2026-11-14 (compra directa desde el XML): el proveedor facturó un producto en una unidad que el producto no tiene; quien compró
     /// eligió la unidad a mano y dejó una nota aclaratoria. La reciben quienes administran el catálogo, para revisar y ajustar el producto.
@@ -519,6 +523,11 @@ public static class TiposDeAlerta
         new(IntegracionEntradaDetenida, "Integration",
             "Un pago recibido por integración agotó sus intentos por fallas transitorias y espera reproceso.",
             ["Integration.Inbound.Reprocess", "Platform.DeadLetters.Reprocess"], AppYCorreo, AlertSeverity.Critical, "033"),
+        // Feature 039 (frente D): informativas, no bloquean.
+        new(SoporteSemanalSinConfirmar, "Accounting", "Un documento soporte semanal sigue en borrador al llegar el último día hábil de su semana.",
+            ["Accounting.ServiceInvoices.Confirm"], AppYCorreo, AlertSeverity.Warning, "039"),
+        new(RadianDeServiciosFaltantes, "Accounting", "Una factura electrónica de servicios a crédito sigue sin los eventos RADIAN 030 y 032.",
+            ["Accounting.ServiceInvoices.Confirm"], AppYCorreo, AlertSeverity.Warning, "039"),
     ];
 
     private static readonly Dictionary<string, DefinicionDeTipoDeAlerta> PorCodigo = Todos.ToDictionary(t => t.TypeCode, StringComparer.Ordinal);

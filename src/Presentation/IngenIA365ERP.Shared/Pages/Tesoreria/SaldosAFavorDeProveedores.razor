@@ -1,0 +1,136 @@
+@page "/tesoreria/saldos-a-favor-de-proveedores"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Tesoreria
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Inventario
+@using IngenIA365ERP.Shared.Services.Tesoreria
+@inject CuentasPorPagarClient Cuentas
+@inject INotificationService Notification
+
+<PageTitle>Saldos a favor de proveedores - IngenIA365ERP</PageTitle>
+
+@* Feature 039: lo que los proveedores quedaron debiendo por sus notas crédito, de qué nota y factura nació, en qué se usó y cuánto queda. Desde aquí se
+   aplica a otra factura del mismo proveedor o se retira una aplicación mientras el pago no haya salido. *@
+<PermissionGate Required="Treasury.Payables.View" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header">
+        <h3>Saldos a favor de proveedores</h3>
+        <BarraDeAcciones Titulo="Acciones de la lista" Deshabilitada="@_carga.Activa">
+            <Accion Texto="Actualizar" Variante="VarianteDeBoton.Secundario" AlPulsar="@CargarAsync" />
+        </BarraDeAcciones>
+    </div>
+    <p class="aviso aviso-info">Una nota crédito baja primero lo que se debe de su propia factura. Lo que sobra —porque la factura ya se había pagado— queda aquí para pagar menos en otra del mismo proveedor.</p>
+    <div class="rejilla-campos">
+        <div class="campo campo-ancho">Proveedor
+            <PersonSearchPicker Selected="@_proveedor" SelectedChanged="@FiltrarAsync" ShowHelpText="false" Compacto="true" />
+        </div>
+        <CampoCasilla Etiqueta="Sólo los que tienen saldo" Valor="@_soloDisponibles" ValorChanged="@SoloDisponiblesAsync" />
+    </div>
+    <TablaDeDetalle TFila="SaldoAFavorDto" Filas="@_saldos" Cargando="@_carga.Activa" Error="@_error" Titulo="Saldos a favor" SinFilas="No hay saldos a favor con estos filtros."
+                    BajoLaFila="@Usos" Desplegada="@(s => s.Applications.Count > 0)">
+        <ColumnaDeDetalle Titulo="Proveedor" Context="s">@s.SupplierName <span class="texto-tenue">@s.SupplierDocument</span></ColumnaDeDetalle>
+        <ColumnaDeDetalle Titulo="Nota crédito" Context="s"><a href="@($"/compras/notas-proveedor/{s.NotePublicId}")">@s.SupplierNoteNumber</a></ColumnaDeDetalle>
+        <ColumnaDeDetalle Titulo="De la factura" Valor="@(s => s.IsPriorInvoice ? $"{s.InvoiceNumber} (anterior)" : s.InvoiceNumber)" />
+        <ColumnaDeDetalle Titulo="Fecha" Valor="@(s => s.IssueDate)" Formato="FormatoDeColumna.Fecha" />
+        <ColumnaDeDetalle Titulo="Valor de la nota" Valor="@(s => s.NoteAmount)" Formato="FormatoDeColumna.Dinero" />
+        <ColumnaDeDetalle Titulo="Bajó su factura" Valor="@(s => s.Absorbed)" Formato="FormatoDeColumna.Dinero" Ayuda="Lo que la nota disminuyó de la factura que corrige." />
+        <ColumnaDeDetalle Titulo="A favor" Valor="@(s => s.Original)" Formato="FormatoDeColumna.Dinero" />
+        <ColumnaDeDetalle Titulo="Usado" Valor="@(s => s.Used)" Formato="FormatoDeColumna.Dinero" Total="true" />
+        <ColumnaDeDetalle Titulo="Disponible" Valor="@(s => s.Available)" Formato="FormatoDeColumna.Dinero" Total="true" />
+        <ColumnaDeDetalle Titulo="Estado" Valor="@(f => Estado(f))" />
+        <ColumnaDeDetalle Titulo="" Context="s">
+            @if (s.Available > 0m)
+            {
+                <PermissionGate Required="Treasury.Payables.ApplyCredit"><Boton Texto="Aplicar…" Variante="VarianteDeBoton.Secundario" Pequeno="true" AlPulsar="@(() => _aplicar!.AbrirAsync(s))" /></PermissionGate>
+            }
+        </ColumnaDeDetalle>
+    </TablaDeDetalle>
+    <PaginadorDeFilas Total="@_total" Pagina="@_pagina" PaginaChanged="@IrAAsync" Tamano="@_tamano" TamanoChanged="@CambiarTamanoAsync" />
+</div>
+<AplicarSaldoAFavor @ref="_aplicar" Aplicado="@CargarAsync" />
+<DialogoDeMotivo @ref="_motivo" />
+</PermissionGate>
+
+@code {
+    private const int EnAnulacion = 2, Anulado = 3;
+
+    private readonly EstadoDeCarga _carga = new();
+    private readonly ClaveDeOperacion _claveRetirar = new();
+    private IReadOnlyList<SaldoAFavorDto> _saldos = [];
+    private PersonSearchPicker.PersonSearchItem? _proveedor;
+    private AplicarSaldoAFavor? _aplicar;
+    private DialogoDeMotivo? _motivo;
+    private bool _soloDisponibles;
+    private int _pagina = 1, _tamano = MedidasDelKit.TamanoDePagina, _total;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        _error = null;
+        var r = await Cuentas.SaldosAFavorAsync(_proveedor?.PublicId, _soloDisponibles, _pagina, _tamano);
+        if (!r.IsSuccess || r.Value is null) { (_saldos, _total) = ([], 0); _error = r.ErrorMessage ?? "No se pudieron consultar los saldos a favor."; return; }
+        (_saldos, _total) = (r.Value.Items, (int)r.Value.TotalCount);
+    }
+
+    private Task FiltrarAsync(PersonSearchPicker.PersonSearchItem? proveedor)
+    {
+        (_proveedor, _pagina) = (proveedor, 1);
+        return CargarAsync();
+    }
+
+    private Task SoloDisponiblesAsync(bool solo)
+    {
+        (_soloDisponibles, _pagina) = (solo, 1);
+        return CargarAsync();
+    }
+
+    private Task IrAAsync(int pagina)
+    {
+        _pagina = pagina;
+        return CargarAsync();
+    }
+
+    private Task CambiarTamanoAsync(int tamano)
+    {
+        (_tamano, _pagina) = (tamano, 1);
+        return CargarAsync();
+    }
+
+    private static string Estado(SaldoAFavorDto s) => s.Status switch
+    {
+        Anulado => "Nota anulada",
+        EnAnulacion => "Nota en anulación",
+        _ => s.Available > 0m ? "Disponible" : "Usado",
+    };
+
+    private RenderFragment<SaldoAFavorDto> Usos => s => @<TablaDeDetalle TFila="UsoDeSaldoAFavorDto" Filas="@s.Applications" Titulo="@($"En qué se usó la nota {s.SupplierNoteNumber}")">
+        <ColumnaDeDetalle Titulo="Se aplicó a" Valor="@(u => u.OrderNumber is null ? u.TargetNumber : $"{u.TargetNumber} · orden {u.OrderNumber}")" />
+        <ColumnaDeDetalle Titulo="Valor" Valor="@(u => u.Amount)" Formato="FormatoDeColumna.Dinero" />
+        <ColumnaDeDetalle Titulo="Fecha" Valor="@(u => u.AppliedOn)" Formato="FormatoDeColumna.Fecha" />
+        <ColumnaDeDetalle Titulo="Quién" Valor="@(u => u.AppliedBy)" />
+        <ColumnaDeDetalle Titulo="Estado" Valor="@(u => u.ReversedAt is { } cuando ? $"Retirada el {cuando.ToLocalTime():dd/MM/yyyy} por {u.ReversedBy}: {u.ReversalReason}" : u.ClosedOrder ? "Vigente · la orden se cerró sin giro" : "Vigente")" />
+        <ColumnaDeDetalle Titulo="" Context="u">
+            @if (u.CanReverse)
+            {
+                <PermissionGate Required="Treasury.Payables.ApplyCredit"><Boton Texto="Retirar" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => RetirarAsync(u))" /></PermissionGate>
+            }
+        </ColumnaDeDetalle>
+    </TablaDeDetalle>;
+
+    private async Task RetirarAsync(UsoDeSaldoAFavorDto uso)
+    {
+        var motivo = await _motivo!.PedirAsync($"Retirar lo aplicado a {uso.TargetNumber}",
+            $"Vuelven {uso.Amount:N2} al saldo a favor y la factura vuelve a deber ese valor. Contabilidad registra el movimiento contrario.", "Retirar");
+        if (motivo is null) return;
+        using (_carga.Iniciar())
+        {
+            var r = await Cuentas.RetirarSaldoAFavorAsync(uso.PublicId, motivo, _claveRetirar);
+            if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo retirar la aplicación."); return; }
+        }
+        await Notification.SuccessAsync("Aplicación retirada: el saldo está disponible otra vez.");
+        await CargarAsync();
+    }
+}

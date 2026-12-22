@@ -176,7 +176,11 @@ public sealed record AltaEmpleadoConPersonaRequest(PersonaEntradaDto Person, obj
 public sealed record AltaEmpleadoConPersonaResultado(Guid PersonPublicId, Guid EmployeePublicId);
 
 /// <summary>Cuerpo de <c>POST /api/core/associates/with-person</c>; misma idea que el de empleados.</summary>
-public sealed record AltaAsociadoConPersonaRequest(PersonaEntradaDto Person, object Associate);
+public sealed record AltaAsociadoConPersonaRequest(PersonaEntradaDto Person, object Associate)
+{
+    /// <summary>Feature 039: la autorización de tratamiento de datos que se capturó al registrar; nula si se omitió por ahora.</summary>
+    public AutorizacionAlCrearDto? Authorization { get; init; }
+}
 
 public sealed record AltaAsociadoConPersonaResultado(Guid PersonPublicId, Guid AssociatePublicId);
 

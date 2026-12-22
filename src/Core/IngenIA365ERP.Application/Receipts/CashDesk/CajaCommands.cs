@@ -105,18 +105,18 @@ public sealed class GetPayablesQueryHandler(
 
     /// <summary>
     /// La persona dueña del crédito o de la cuenta con ese número, por el puerto de lectura de Cartera y Captaciones (decisión del dueño del 2026-10-24): Recaudo
-    /// no lee <c>LND_</c>. Sin coincidencia, <c>Receipts.Payables.PersonNotFound</c>; con dos personas distintas, <c>Receipts.Payables.AmbiguousNumber</c>.
+    /// no lee <c>LND_</c>. 2026-12-21 (feature 039): también por una parte de la referencia de la obligación, como la placa. Sin coincidencia, <c>Receipts.Payables.PersonNotFound</c>; con dos personas distintas, <c>Receipts.Payables.AmbiguousNumber</c>.
     /// </summary>
     private async Task<Result<Guid>> PorNumeroAsync(string numero, CancellationToken ct)
     {
-        var encontradas = await busqueda.PorNumeroAsync(new BusquedaPorNumero(numero), ct);
+        var encontradas = await busqueda.PorNumeroAsync(new BusquedaPorNumero(numero) { TambienPorReferencia = true }, ct);
         var personas = encontradas.Select(e => e.PersonPublicId).Distinct().ToList();
         return personas.Count switch
         {
             0 => Result.Failure<Guid>(ErroresDeRecaudo.PersonaNoEncontrada()),
             1 => Result.Success(personas[0]),
             _ => Result.Failure<Guid>(new ErrorConDatos("Receipts.Payables.AmbiguousNumber",
-                $"El número {numero.Trim()} es de un crédito y de una cuenta de personas distintas: busque por el documento.", new { number = numero.Trim() })),
+                $"{numero.Trim()} es de productos de personas distintas: busque por el documento.", new { number = numero.Trim() })),
         };
     }
 }

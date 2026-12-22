@@ -66,6 +66,12 @@ public sealed record ObligacionDto(
     decimal InstallmentAmount)
 {
     /// <summary>
+    /// 2026-12-21 (feature 039, B1): con qué se reconoce la obligación («ABC123 · 045 · DIC-2026»): sólo texto para mostrar, nulo si no tiene. Campo nuevo y
+    /// opcional: no cambia la versión del contrato. (nuevo)
+    /// </summary>
+    public string? DisplayReference { get; init; }
+
+    /// <summary>
     /// 2026-11-16 (pedido del dueño): lo que una cancelación a la fecha cobraría además de <see cref="TotalBalance"/> por el interés de la cuota en curso
     /// que todavía no se ha causado, cuando la cooperativa cobra la cuota completa (<c>Pagos.InteresesAlPagarAntesDelVencimiento</c>) y el crédito está
     /// fuera del tope legal del prepago; cero con el corrido. No es deuda: sólo se debe si se cancela (la liquidación definitiva lo suma al saldo total

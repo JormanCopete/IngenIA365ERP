@@ -131,6 +131,16 @@ internal sealed class CuentasDePrueba : IDisposable
 
     public void SinAutorizacion(Person p) => _sinAutorizacion.Add(p.Id);
 
+    /// <summary>Feature 039: una vigencia de un parámetro de Cartera desde ayer.</summary>
+    public void Parametro(string clave, string valor)
+    {
+        G.Db.ParameterVersions.Add(new Domain.Entities.Parameters.ParameterVersion
+        {
+            Module = Domain.Lending.Parameters.ParametrosDeCartera.Modulo, Key = clave, Value = valor, ValidFrom = Hoy.AddDays(-1), Reason = "prueba",
+        });
+        G.Db.SaveChanges();
+    }
+
     private int PersonaDe(Guid publicId) => G.Db.People.Local.FirstOrDefault(p => p.PublicId == publicId)?.Id
                                             ?? G.Db.People.Where(p => p.PublicId == publicId).Select(p => p.Id).FirstOrDefault();
 

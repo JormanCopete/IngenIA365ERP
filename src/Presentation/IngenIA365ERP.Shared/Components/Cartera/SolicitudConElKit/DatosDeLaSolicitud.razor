@@ -101,10 +101,7 @@
             {
                 <p class="texto-tenue">Sin codeudores.</p>
             }
-            <p class="aviso aviso-info">
-                Cada persona necesita su autorización de tratamiento de datos para el estudio del crédito (y para consultar centrales si la
-                línea lo exige), registrada con su evidencia en <a href="/cartera/autorizaciones">Autorizaciones del titular</a>.
-            </p>
+            <AutorizacionesDeLasPartes Personas="@Estado.PartesConAutorizacion" />
         </IndicadorDeCarga>
 
         <IndicadorDeCarga Cargando="@Estado.Guardado.Activa" Texto="Guardando…">
@@ -115,6 +112,7 @@
                            Valor="@Estado.MotivoDeEdicion" ValorChanged="@EscribirMotivo" AlEscribir="@EscribirMotivo" />
             }
             @if (Estado.Error is not null) { <p class="aviso aviso-error" role="alert">@Estado.Error</p> }
+            <RegistrarAutorizacionFaltante Persona="@Estado.SinAutorizacion" AlRegistrar="@(_ => Estado.AutorizacionRegistrada())" />
             @if (Estado.Faltan.Count > 0) { <p class="texto-tenue">Para guardar falta: @string.Join(", ", Estado.Faltan).</p> }
             <div class="toolbar">
                 <Boton Texto="@(!Estado.EsCorreccion ? "Guardar borrador y adjuntar documentos" : Estado.EsRadicada ? "Guardar los cambios" : "Guardar la corrección")"

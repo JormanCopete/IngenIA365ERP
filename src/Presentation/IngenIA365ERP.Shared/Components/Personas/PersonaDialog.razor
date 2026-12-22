@@ -127,6 +127,9 @@
     /// <summary>Al crear: documento ya escrito (lo que se buscó y no existía).</summary>
     [Parameter] public string? DocumentoInicial { get; set; }
 
+    /// <summary>Al crear: lo demás que ya se sabe de la persona (feature 039: el emisor del XML). Se revisa y se corrige antes de guardar.</summary>
+    [Parameter] public DatosInicialesDePersona? DatosIniciales { get; set; }
+
     /// <summary>
     /// Fase 2: rol simple que viene premarcado al crear desde otro módulo
     /// (<c>customer</c>, <c>supplier</c>, <c>advisor</c>, <c>thirdparty</c>, <c>invoice</c>).
@@ -177,7 +180,7 @@
 
     protected override void OnParametersSet() =>
         _estado.Parametros = new ParametrosDelDialogoDePersona(PersonaPublicId, DocumentoInicial, RolSimpleInicial, CapturarAutorizacion,
-            CanalDeAutorizacion, OnGuardado.HasDelegate);
+            CanalDeAutorizacion, OnGuardado.HasDelegate) { DatosIniciales = DatosIniciales };
 
     private async Task OnAbiertoAsync(Syncfusion.Blazor.Popups.OpenEventArgs _)
     {

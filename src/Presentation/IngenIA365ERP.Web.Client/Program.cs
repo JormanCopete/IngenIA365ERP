@@ -144,6 +144,7 @@ builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.CuentasBancariasDe
 // Feature 015 (T0063, T0077): el alcance y la configuración de Recaudo.
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Recaudo.AlcanceDeRecaudoClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Recaudo.ConfiguracionDeRecaudoClient>();
+builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Contabilidad.FacturasDeServiciosClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Recaudo.SesionesClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Tesoreria.CuentasBancariasClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Tesoreria.OrdenesClient>();

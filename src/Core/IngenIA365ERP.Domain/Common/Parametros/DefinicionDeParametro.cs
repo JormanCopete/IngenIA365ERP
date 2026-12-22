@@ -126,6 +126,12 @@ public sealed record DefinicionDeParametro
     /// </summary>
     public IReadOnlyList<string>? OpcionesMultiples { get; init; }
 
+    /// <summary>2026-12-21 (feature 039): en <see cref="OpcionesMultiples"/>, el orden en que se escriben cuenta: la pantalla deja moverlas.</summary>
+    public bool OpcionesConOrden { get; init; }
+
+    /// <summary>2026-12-21 (feature 039): una muestra de cada opción, para que la pantalla enseñe cómo queda el texto. Nula si no aplica.</summary>
+    public IReadOnlyDictionary<string, string>? MuestrasDeOpciones { get; init; }
+
     public bool AdmiteAmbito(ParameterScopeKind ambito) => AmbitosAdmitidos.Contains(ambito);
 
     /// <summary>

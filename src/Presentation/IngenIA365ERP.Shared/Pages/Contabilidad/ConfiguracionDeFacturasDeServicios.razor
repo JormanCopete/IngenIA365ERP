@@ -1,0 +1,11 @@
+@page "/contabilidad/facturas-de-servicios/configuracion"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Services.Recaudo
+
+<PageTitle>Configuración de facturas de servicios - IngenIA365ERP</PageTitle>
+
+@* Feature 039 (frente D): las cuentas y las reglas de las facturas de servicios (CNT) —cuenta por pagar, redondeo, IVA descontable, anticipos, descuentos y
+   cargos, tolerancia, causar al confirmar…—, cada una con vigencia y motivo, en la pantalla común de parámetros. *@
+<PermissionGate Required="Accounting.ServiceInvoices.Configure" MostrarAviso="true">
+    <ParametrosDelModulo Modulo="@ConfiguracionDeRecaudoClient.ModuloContabilidad" Titulo="Configuración de facturas de servicios" PermisoAdministrar="Accounting.ServiceInvoices.Configure" />
+</PermissionGate>

@@ -1,0 +1,65 @@
+@using IngenIA365ERP.Shared.Services.Adjuntos
+@using IngenIA365ERP.Shared.Services.Cartera
+@inject ConfiguracionDeCarteraClient Configuracion
+@inject PersonasClient Personas
+@inject AdjuntosClient Adjuntos
+@inject PermisosDelUsuario Permisos
+@inject INotificationService Notification
+
+@* Feature 039: las autorizaciones de una persona que ya existe, en un diálogo que se abre donde faltan —la ficha del asociado, abrir una cuenta, la solicitud de
+   crédito— sin perder lo digitado detrás. AlRegistrar avisa que quedó, para volver a intentar lo que se bloqueó. *@
+<Dialogo Visible="@Visible" VisibleChanged="@CambiarVisibilidadAsync" Titulo="@Titulo" Tamano="TamanoDeDialogo.M" Cargando="@_estado.Guardado.Activa">
+    <ChildContent>
+        @if (Motivo is { Length: > 0 } motivo) { <p class="aviso aviso-alerta" role="alert">@motivo</p> }
+        <AutorizacionesDelTitular Estado="@_estado" ConOmitir="false" AlReintentar="@StateHasChanged" />
+    </ChildContent>
+    <Pie>
+        @if (_estado.PuedeElegir)
+        {
+            <Boton Texto="Registrar" TextoOcupado="Registrando…" Variante="VarianteDeBoton.Principal" AlPulsar="@RegistrarAsync" />
+        }
+        <Boton Texto="@(_estado.PuedeElegir ? "Omitir por ahora" : "Cerrar")" AlPulsar="@(() => CambiarVisibilidadAsync(false))" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    [Parameter] public Guid? Persona { get; set; }
+
+    /// <summary>Por qué se abrió, si hay algo que decir (lo que falló al registrar el asociado).</summary>
+    [Parameter] public string? Motivo { get; set; }
+
+    /// <summary>La autorización quedó registrada; el argumento es la persona.</summary>
+    [Parameter] public EventCallback<Guid> AlRegistrar { get; set; }
+
+    private EstadoDeAutorizaciones _estado = default!;
+    private Guid? _abiertaPara;
+
+    private string Titulo => _estado.Estado is { } e ? $"Autorizaciones de {e.PersonName}" : "Autorizaciones del titular";
+
+    protected override void OnInitialized() => _estado = new EstadoDeAutorizaciones(Configuracion, Personas, Adjuntos, Permisos, Notification);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Visible) { _abiertaPara = null; return; }
+        if (Persona is not { } persona || _abiertaPara == persona) return;
+        _abiertaPara = persona;
+        await _estado.AbrirAsync(persona);
+    }
+
+    private async Task RegistrarAsync()
+    {
+        if (Persona is not { } persona || !await _estado.RegistrarAsync(persona)) return;
+        await CambiarVisibilidadAsync(false);
+        await AlRegistrar.InvokeAsync(persona);
+    }
+
+    private async Task CambiarVisibilidadAsync(bool visible)
+    {
+        Visible = visible;
+        if (!visible) { _abiertaPara = null; await _estado.LimpiarAsync(); }
+        await VisibleChanged.InvokeAsync(visible);
+    }
+}

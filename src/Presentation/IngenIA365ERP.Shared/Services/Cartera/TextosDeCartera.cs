@@ -281,6 +281,21 @@ public static class TextosDeCartera
         _ => estado,
     };
 
+    /// <summary>Feature 039: el estado de una finalidad: vigente, falta, negada, revocada o sin política publicada.</summary>
+    public static string EstadoDeFinalidad(string estado) => estado switch
+    {
+        "Active" => "Vigente",
+        "Missing" => "Falta",
+        "Declined" => "Negada por el titular",
+        "Revoked" => "Revocada",
+        "NoPolicy" => "Sin política publicada",
+        _ => estado,
+    };
+
+    /// <summary>La finalidad con su canal, si lo lleva.</summary>
+    public static string FinalidadConCanal(int finalidad, int? canal) =>
+        canal is { } c ? $"{Finalidad(finalidad)} ({CanalDeAutorizacion(c)})" : Finalidad(finalidad);
+
     /// <summary>Una autorización migrada (o de cualquier origen) sin evidencia no habilita centrales ni cobranza (FR-006).</summary>
     public static bool BloqueaPorFaltaDeEvidencia(AutorizacionDeDatosDto a) => a.Evidence is null && a.Status == "Active";
 

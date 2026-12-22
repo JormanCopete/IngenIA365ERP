@@ -1,0 +1,128 @@
+@using IngenIA365ERP.Shared.Components.Tesoreria
+@* Feature 039: la devolución a proveedor desde una recepción del ERP o desde una o varias facturas anteriores del mismo proveedor. Las teclas (F9, F10)
+   las registra la página; lo que se hace vive en EstadoDeLaDevolucion. *@
+<div class="info-card">
+    <h4>Nueva devolución</h4>
+    <IndicadorDeCarga Cargando="@Estado.Trabajando.Activa" Texto="Un momento…">
+        <div class="rejilla-campos">
+            <CampoLista TItem="OpcionDeLista<OrigenDeLaDevolucion>" TValor="OrigenDeLaDevolucion" Etiqueta="Se devuelve de" Obligatorio="true" Opciones="@Origenes"
+                        Valor="@Estado.Origen" ValorChanged="@Estado.CambiarOrigenAsync"
+                        Ayuda="Si la compra se registró en el sistema anterior, elija «Factura anterior»: se digita la factura del proveedor y se devuelve contra ella." />
+            <div class="campo campo-ancho">Proveedor * <SelectorDeProveedor Seleccionado="@Estado.Proveedor" SeleccionadoChanged="@Estado.CambiarProveedorAsync" Siguiente="#devolucion-motivo" /></div>
+            @if (Estado.DeFacturaAnterior)
+            {
+                <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Bodega de donde sale" Obligatorio="true" @bind-Valor="Estado.Bodega"
+                            Opciones="@(Estado.Bodegas.Select(b => new OpcionDeLista<Guid?>(b.PublicId, $"{b.Code} · {b.Name}")).ToList())" />
+            }
+            else
+            {
+                <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Recepción" Obligatorio="true" Valor="@Estado.Recepcion" ValorChanged="@Estado.ElegirRecepcionAsync"
+                            Opciones="@(Estado.Recepciones.Select(r => new OpcionDeLista<Guid?>(r.Document.PublicId, $"{r.Document.DisplayNumber} · {r.Document.OperationDate:dd/MM/yyyy} · {r.Document.Warehouse?.Code}")).ToList())" />
+            }
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Tipo" Obligatorio="true" @bind-Valor="Estado.Tipo"
+                        Opciones="@(Estado.Tipos.Select(t => new OpcionDeLista<Guid?>(t.PublicId, $"{t.Code} · {t.Name}")).ToList())" />
+            <CampoTexto Etiqueta="Motivo" Id="devolucion-motivo" Obligatorio="true" @bind-Valor="Estado.Motivo" Maximo="500" Ancho="true" />
+        </div>
+
+        @if (Estado.DeFacturaAnterior && Estado.Proveedor is not null)
+        {
+            <TablaDeDetalle TFila="ResumenDeFacturaAnteriorDto" Filas="@Estado.Facturas" Titulo="Facturas anteriores del proveedor"
+                            SinFilas="Este proveedor no tiene facturas anteriores registradas: digite la factura o léala de su XML.">
+                <ColumnaDeDetalle Titulo="Factura" Valor="@(f => f.DisplayNumber)" />
+                <ColumnaDeDetalle Titulo="Fecha" Valor="@(f => f.IssueDate)" Formato="FormatoDeColumna.Fecha" />
+                <ColumnaDeDetalle Titulo="Líneas" Valor="@(f => f.LineCount)" Formato="FormatoDeColumna.Entero" />
+                <ColumnaDeDetalle Titulo="Neto" Valor="@(f => f.AmountDue)" Formato="FormatoDeColumna.Dinero" />
+                <ColumnaDeDetalle Titulo="Devoluciones" Valor="@(f => f.HasReturns ? "Sí" : "No")" />
+                <ColumnaDeDetalle Titulo="" Context="f">
+                    @if (Estado.Elegida(f.PublicId))
+                    {
+                        <Boton Texto="No devolver de ésta" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => Estado.QuitarFactura(f.PublicId))" />
+                    }
+                    else
+                    {
+                        <Boton Texto="Devolver de ésta" Variante="VarianteDeBoton.Secundario" Pequeno="true" AlPulsar="@(() => Estado.AgregarFacturaAsync(f.PublicId))" />
+                    }
+                    @if (!f.HasReturns)
+                    {
+                        <Boton Texto="Corregir" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => Estado.Anterior.AbrirAsync(f.PublicId))" />
+                        <Boton Texto="Quitar" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => QuitarAsync(f))" />
+                    }
+                </ColumnaDeDetalle>
+            </TablaDeDetalle>
+        }
+        @if (Estado.DeFacturaAnterior)
+        {
+            <BarraDeAcciones Titulo="Facturas anteriores">
+                <Accion Texto="Digitar factura anterior" Variante="VarianteDeBoton.Secundario" AlPulsar="@(() => Estado.Anterior.AbrirNuevaAsync(Estado.Proveedor))" />
+            </BarraDeAcciones>
+        }
+
+        @if (Estado.Lineas.Count > 0)
+        {
+            <LineasDeDocumento Lineas="@Estado.Lineas" Editable="true" SePuedenQuitar="false" CtrlSuprEnLaFila="false" Entrada="devolucion-motivo" Prefijo="devolucion"
+                               Siguiente="@SiguienteDe" EnAlerta="@(l => l.SePasa)" Cambio="@StateHasChanged">
+                <ColumnaDeLinea Titulo="@(Estado.DeFacturaAnterior ? "Factura" : "Recepción")" Valor="@(l => l.Origen)" />
+                <ColumnaDeLinea Titulo="Producto" Valor="@(l => l.Producto)" />
+                <ColumnaDeLinea Titulo="Unidad" Valor="@(l => l.Unidad)" />
+                <ColumnaDeLinea Titulo="@(Estado.DeFacturaAnterior ? "Comprado" : "Recibido")" Valor="@(l => l.Comprado)" Formato="FormatoDeColumna.Cantidad" />
+                <ColumnaDeLinea Titulo="Se puede devolver" Valor="@(l => l.Devolvible)" Formato="FormatoDeColumna.Cantidad" />
+                <ColumnaDeLinea Titulo="A devolver" Clave="cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad" Editar="@((l, v) => l.Cantidad = v)"
+                                Ayuda="Cuánto se devuelve de esta línea, en la unidad de la compra. No puede pasar de lo que queda por devolver." />
+            </LineasDeDocumento>
+            <p class="texto-tenue">
+                @(Estado.DeFacturaAnterior
+                    ? "La mercancía sale al precio neto de la factura anterior; la diferencia con el costo promedio queda como ajuste de costo."
+                    : "Cantidades en la unidad de la recepción; salen al costo con que entraron.")
+            </p>
+        }
+        <BarraDeAcciones Titulo="Acciones de la devolución">
+            <Accion Texto="Devolver todo" Variante="VarianteDeBoton.Plano" Deshabilitado="@(Estado.Lineas.Count == 0)" AlPulsar="@Estado.DevolverTodo" />
+            <Accion Texto="Guardar borrador (F9)" Variante="VarianteDeBoton.Secundario" Deshabilitado="@(!Estado.PuedeGuardar)" AlPulsar="@Estado.GuardarAsync" />
+            <Accion Texto="Confirmar la devolución (F10)" Variante="VarianteDeBoton.Principal" Deshabilitado="@(!Estado.PuedeGuardar)" AlPulsar="@Estado.ConfirmarAsync" />
+        </BarraDeAcciones>
+        <ResultadoDeValidacionPrevia @ref="_validacion" Documento="@Estado.Borrador?.PublicId" />
+        <ImpactoEnCostos Documento="@Estado.Borrador?.PublicId" Fecha="@Estado.Borrador?.OperationDate" Borrador="@(Estado.Borrador?.Status == 0)" Version="@Estado.Borrador?.RowVersion" />
+        @if (Estado.Borrador is { } borrador)
+        {
+            <p class="aviso aviso-info">Borrador guardado: nada ha salido de la bodega hasta que confirme (F10).</p>
+            @foreach (var a in borrador.Warnings) { <p class="aviso aviso-alerta">@a.Message</p> }
+        }
+    </IndicadorDeCarga>
+</div>
+<NotaQuePideLaDevolucion Propuesta="@Estado.NotaPedida" ConTecla="true" />
+<VentanaDeFacturaAnterior @ref="_ventana" Estado="@Estado.Anterior" Guardada="@FacturaGuardadaAsync" />
+<DialogoDeMotivo @ref="_motivo" />
+
+@code {
+    private static readonly List<OpcionDeLista<OrigenDeLaDevolucion>> Origenes =
+        [new(OrigenDeLaDevolucion.RecepcionDelErp, "Una recepción del ERP"), new(OrigenDeLaDevolucion.FacturaAnterior, "Factura anterior (del sistema anterior)")];
+
+    private ResultadoDeValidacionPrevia? _validacion;
+    private VentanaDeFacturaAnterior? _ventana;
+    private DialogoDeMotivo? _motivo;
+
+    [Parameter, EditorRequired] public EstadoDeLaDevolucion Estado { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        Estado.Validar = borrador => _validacion?.ValidarAsync(borrador) ?? Task.FromResult(true);
+        Estado.MostrarRechazo = r => _validacion?.MostrarRechazo(r) == true;
+        Estado.GuardarLaFactura = () => _ventana?.GuardarAsync() ?? Task.CompletedTask;
+    }
+
+    private string SiguienteDe(int indice) => indice + 1 < Estado.Lineas.Count ? $"#devolucion-linea-{indice + 1}-cantidad" : "#devolucion-motivo";
+
+    private async Task FacturaGuardadaAsync(FacturaAnteriorDto factura)
+    {
+        await Estado.FacturaGuardadaAsync(factura);
+        StateHasChanged();
+    }
+
+    private async Task QuitarAsync(ResumenDeFacturaAnteriorDto f)
+    {
+        var motivo = await _motivo!.PedirAsync($"Quitar la factura anterior {f.DisplayNumber}", "La factura no tiene devoluciones ni notas: se retira de la lista.", "Quitar");
+        if (motivo is null) return;
+        await Estado.DescartarFacturaAsync(f.PublicId, motivo);
+        StateHasChanged();
+    }
+}

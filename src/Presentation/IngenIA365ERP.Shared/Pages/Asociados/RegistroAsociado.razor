@@ -1,11 +1,16 @@
 ﻿@page "/asociados/registro"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using System.Net.Http.Json
+@using IngenIA365ERP.Shared.Models.Asociados
+@using IngenIA365ERP.Shared.Services.Adjuntos
+@using IngenIA365ERP.Shared.Services.Cartera
 @using IngenIA365ERP.Shared.Services.Http
 @inject HttpClient Http
 @inject INotificationService Notification
 @inject PersonasClient Personas
 @inject PermisosDelUsuario Permisos
+@inject ConfiguracionDeCarteraClient Configuracion
+@inject AdjuntosClient Adjuntos
 
 <PageTitle>Asociados - IngenIA365ERP</PageTitle>
 
@@ -82,7 +87,7 @@
                 }
             </Template>
         </GridColumn>
-        <GridColumn HeaderText="Acciones" Width="120" TextAlign="TextAlign.Center" AllowFiltering="false" AllowSorting="false">
+        <GridColumn HeaderText="Acciones" Width="220" TextAlign="TextAlign.Center" AllowFiltering="false" AllowSorting="false">
             <Template>
                 @{
                     var a = context as AssociateRow;
@@ -90,6 +95,7 @@
                         <SfButton CssClass="e-flat e-small" IconCss="e-icons e-edit"
                                   OnClick="@(() => OpenEdit(a!))" Title="Editar" />
                     </PermissionGate>
+                    <Boton Texto="Autorizaciones" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => AbrirAutorizaciones(a!.PersonPublicId))" />
                 }
             </Template>
         </GridColumn>
@@ -314,6 +320,19 @@
                 </TabItems>
             </SfTab></ValoresDelFormulario>
 
+            @* Feature 039: la autorización de tratamiento de datos se registra (o se omite por ahora) al registrar al asociado; después, con su botón. *@
+            <div class="panel-pestana">
+                <h4>Autorizaciones</h4>
+                @if (_isNewAssociate)
+                {
+                    <AutorizacionesDelTitular Estado="@_autorizaciones" />
+                }
+                else if (_personPublicId is { } titular)
+                {
+                    <Boton Texto="Autorizaciones" Pequeno="true" AlPulsar="@(() => AbrirAutorizaciones(titular))" />
+                }
+            </div>
+
             @if (_colision is not null)
             {
                 <div class="aviso aviso-error aviso-documento">
@@ -378,6 +397,7 @@
     </DialogButtons>
 </SfDialog>
 
+<DialogoDeAutorizaciones @bind-Visible="_mostrarAutorizaciones" Persona="@_titularDeAutorizaciones" Motivo="@_motivoDeAutorizaciones" />
 
 @code {
     /// <summary>Feature 008: llegar con <c>?persona=</c> (desde Personas › Roles › «Registrar como asociado…») abre el diálogo con esa persona.</summary>
@@ -433,6 +453,12 @@
     private Colision? _colision;
     private bool _mostrarImportacion;
 
+    // Feature 039: las autorizaciones del asociado que se registra y el diálogo de las de uno ya registrado.
+    private EstadoDeAutorizaciones _autorizaciones = default!;
+    private bool _mostrarAutorizaciones;
+    private Guid? _titularDeAutorizaciones;
+    private string? _motivoDeAutorizaciones;
+
     // Reingreso (2026-12-09): el retiro de la ficha abierta y el diálogo.
     private EstadoDeRetiro _retiro = EstadoDeRetiro.Ninguno;
     private bool _mostrarReingreso;
@@ -454,6 +480,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _autorizaciones = new EstadoDeAutorizaciones(Configuracion, Personas, Adjuntos, Permisos, Notification);
         await Task.WhenAll(LoadLookups(), LoadData(), CalcularPermisosAsync());
     }
 
@@ -617,16 +644,18 @@
         }
 
         AbrirRegistro($"Registrar asociado: {_personaModelo.NombreVisible}");
+        await _autorizaciones.AbrirAsync(personaId);
     }
 
     /// <summary>Alta en un paso (FR-001): la persona no existe; se digita aquí y se guarda junto con la afiliación.</summary>
-    private void AbrirAltaConPersonaNueva(string termino)
+    private async Task AbrirAltaConPersonaNueva(string termino)
     {
         _showSelectPerson = false;
         _colision = null;
         _personPublicId = null;
         _persona = PersonaEnFicha.DeNueva(termino.All(char.IsDigit) ? termino : null);
         AbrirRegistro("Registrar asociado (persona nueva)");
+        await _autorizaciones.AbrirNuevaAsync();
     }
 
     private void AbrirRegistro(string titulo)
@@ -706,8 +735,9 @@
         SpouseProfession = a.SpouseProfession
     };
 
-    private void CancelEdit()
+    private async Task CancelEdit()
     {
+        await _autorizaciones.LimpiarAsync();
         _showEditDialog = false;
         _associatePublicId = null;
         _colision = null;
@@ -782,6 +812,7 @@
         // Feature 029: la persona se valida en el alta y cuando se corrigió algo; sin cambios no viaja (FR-004).
         var avisos = _persona.Validar();
         if (avisos.Count > 0) { await Notification.WarningAsync(avisos[0]); return; }
+        if (_isNewAssociate && _autorizaciones.FaltaElegir() is { } falta) { await Notification.WarningAsync(falta); return; }
 
         _saving = true;
         _colision = null;
@@ -792,9 +823,10 @@
             {
                 // Un solo paso: persona y afiliación juntas o ninguna (FR-001).
                 var r = await Personas.RegistrarAsociadoConPersonaAsync(
-                    new AltaAsociadoConPersonaRequest(_persona.Modelo.AInput(), PayloadAfiliacion()));
+                    new AltaAsociadoConPersonaRequest(_persona.Modelo.AInput(), PayloadAfiliacion()) { Authorization = _autorizaciones.ParaElAlta("Asociados") });
                 if (!r.IsSuccess) { await FalloDelAltaAsync(r.ErrorCode, r.ErrorMessage); return; }
                 await Notification.SuccessAsync("Persona y asociado registrados correctamente.");
+                await CompletarAutorizacionesAsync(r.Value!.PersonPublicId);
                 _showEditDialog = false;
                 await LoadData();
                 return;
@@ -818,6 +850,7 @@
             await Notification.SuccessAsync(_isNewAssociate
                 ? "Asociado registrado correctamente."
                 : correccion is null ? "Asociado actualizado correctamente." : "Asociado y datos de la persona actualizados correctamente.");
+            if (_isNewAssociate) await CompletarAutorizacionesAsync(_personPublicId!.Value);
             _showEditDialog = false;
             await LoadData();
         }
@@ -829,6 +862,28 @@
         {
             _saving = false;
         }
+    }
+
+    private void AbrirAutorizaciones(Guid persona, string? motivo = null)
+    {
+        _titularDeAutorizaciones = persona;
+        _motivoDeAutorizaciones = motivo;
+        _mostrarAutorizaciones = true;
+    }
+
+    /// <summary>
+    /// Feature 039: el asociado ya quedó guardado. Registra lo que falte de la autorización (de una persona nueva, sólo el soporte: su decisión viajó con el
+    /// alta); si falla, el alta sigue y se abre el diálogo para completarla. Lo omitido se avisa.
+    /// </summary>
+    private async Task CompletarAutorizacionesAsync(Guid persona)
+    {
+        if (_autorizaciones.QuedaSinAutorizacion)
+            await Notification.WarningAsync("El asociado quedó sin autorización de tratamiento de datos. Regístrela con «Autorizaciones», en su fila.");
+        if (_autorizaciones.QuedaPorRegistrar && !await _autorizaciones.RegistrarAsync(persona))
+            AbrirAutorizaciones(persona, _autorizaciones.EsNueva
+                ? $"El asociado y su autorización quedaron registrados, pero no el soporte firmado. {_autorizaciones.Error}"
+                : $"El asociado quedó registrado, pero su autorización no. {_autorizaciones.Error}");
+        await _autorizaciones.LimpiarAsync();
     }
 
     /// <summary>Feature 029: un error de la persona lleva a su pestaña (FR-009); una versión vieja pide recargar (FR-010).</summary>
@@ -939,125 +994,4 @@
             await Notification.InfoAsync("Esa persona ya es asociada: se abrió su afiliación para editarla.");
         }
     }
-
-    // ---------- Modelos ----------
-
-    private class AssociateRow
-    {
-        public Guid PublicId { get; set; }
-        public Guid PersonPublicId { get; set; }
-        public string IdentificationNumber { get; set; } = "";
-        public string FullName { get; set; } = "";
-        public string? Email { get; set; }
-        public string? Phone { get; set; }
-        public string? Mobile { get; set; }
-        public string? CityName { get; set; }
-        public DateOnly? JoinDate { get; set; }
-        public string? Status { get; set; }
-        public decimal ContributionRate { get; set; }
-        public decimal ExternalSalary { get; set; }
-        public string? ExternalEmployerName { get; set; }
-    }
-
-    private class AssociateEditDto
-    {
-        public Guid PublicId { get; set; }
-        /// <summary>Feature 029 (FR-010): la versión de la afiliación que se leyó.</summary>
-        public string? Version { get; set; }
-        public Guid PersonPublicId { get; set; }
-        public string PersonName { get; set; } = "";
-        public string IdentificationNumber { get; set; } = "";
-        public DateOnly? JoinDate { get; set; }
-        public decimal ContributionRate { get; set; }
-        public Guid? EmployerCompanyPublicId { get; set; }
-        public Guid? BranchPublicId { get; set; }
-        public Guid? SectionPublicId { get; set; }
-        public string? Status { get; set; }
-        public string? CategoryRating { get; set; }
-        public Guid? CommitteePublicId { get; set; }
-        public Guid? AssociateGroupPublicId { get; set; }
-        public string? AssociateClass { get; set; }
-        public string? PaymentType { get; set; }
-        public decimal ContributionPledged { get; set; }
-        public string? ExternalEmployerName { get; set; }
-        public DateOnly? ExternalEmploymentStartDate { get; set; }
-        public decimal ExternalSalary { get; set; }
-        public string? ExternalSalaryType { get; set; }
-        public decimal ExternalSeverance { get; set; }
-        public string? ExternalSeveranceFund { get; set; }
-        public Guid? DepositBankPublicId { get; set; }
-        public string? DepositBankAccountNumber { get; set; }
-        public string? DepositBankAccountType { get; set; }
-        public string? SpouseEmployer { get; set; }
-        public decimal SpouseSalary { get; set; }
-        public string? SpousePosition { get; set; }
-        public string? SpouseProfession { get; set; }
-        // 2026-12-09: la historia del retiro y si hoy está retirado (la regla de la ficha, del servidor).
-        public DateOnly? WithdrawalDate { get; set; }
-        public string? WithdrawalReasonName { get; set; }
-        public DateOnly? RejoinDate { get; set; }
-        public bool IsWithdrawn { get; set; }
-    }
-
-    /// <summary>El retiro de la ficha abierta: si hoy está retirado, desde cuándo, por qué y el último reingreso (2026-12-09).</summary>
-    private sealed record EstadoDeRetiro(bool Retirado, DateOnly? Fecha, string? Motivo, DateOnly? Reingreso)
-    {
-        public static readonly EstadoDeRetiro Ninguno = new(false, null, null, null);
-    }
-
-    private class AssociateModel
-    {
-        public DateTime? JoinDateDt { get; set; }
-        public decimal ContributionRate { get; set; }
-        public Guid? EmployerCompanyPublicId { get; set; }
-        public Guid? BranchPublicId { get; set; }
-        public Guid? SectionPublicId { get; set; }
-        public Guid? CommitteePublicId { get; set; }
-        public Guid? AssociateGroupPublicId { get; set; }
-        public string? CategoryRating { get; set; }
-        public string? AssociateClass { get; set; }
-        public string? PaymentType { get; set; }
-        public decimal ContributionPledged { get; set; }
-        public string? Status { get; set; } = "A";
-        public string? ExternalEmployerName { get; set; }
-        public DateTime? ExternalEmploymentStartDateDt { get; set; }
-        public decimal ExternalSalary { get; set; }
-        public string? ExternalSalaryType { get; set; }
-        public decimal ExternalSeverance { get; set; }
-        public string? ExternalSeveranceFund { get; set; }
-        public Guid? DepositBankPublicId { get; set; }
-        public string? DepositBankAccountNumber { get; set; }
-        public string? DepositBankAccountType { get; set; }
-        public string? SpouseEmployer { get; set; }
-        public decimal SpouseSalary { get; set; }
-        public string? SpousePosition { get; set; }
-        public string? SpouseProfession { get; set; }
-    }
-
-    /// <summary><c>AssociateInput</c> del servidor; <c>PersonPublicId</c> y <c>Status</c> sólo viajan cuando aplican.</summary>
-    private sealed record PayloadAfiliacionDto(
-        DateOnly? JoinDate, decimal ContributionRate, Guid? EmployerCompanyPublicId, Guid? BranchPublicId,
-        Guid? SectionPublicId, Guid? CommitteePublicId, Guid? AssociateGroupPublicId, string? CategoryRating, string? AssociateClass, string? PaymentType,
-        decimal ContributionPledged, string? ExternalEmployerName, DateOnly? ExternalEmploymentStartDate,
-        decimal ExternalSalary, string? ExternalSalaryType, decimal ExternalSeverance, string? ExternalSeveranceFund,
-        Guid? DepositBankPublicId, string? DepositBankAccountNumber, string? DepositBankAccountType,
-        string? SpouseEmployer, decimal SpouseSalary, string? SpousePosition, string? SpouseProfession,
-        Guid? PersonPublicId = null, string? Status = null);
-
-    private sealed record Colision(string Mensaje, bool Eliminada);
-
-    private class LookupRaw
-    {
-        public Guid PublicId { get; set; }
-        public string Name { get; set; } = "";
-    }
-
-    private class LookupOption
-    {
-        public Guid? PublicId { get; set; }
-        public string Name { get; set; } = "";
-        public LookupOption(Guid publicId, string name) { PublicId = publicId; Name = name; }
-    }
-
-    private record CodeOption(string Value, string Name);
 }
