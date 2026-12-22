@@ -158,6 +158,15 @@ rango es por cooperativa (`Accounting.UserModuleLedger.MaxRangeMonths`, 12). Las
 `contabilidad.auxiliar-usuario-modulo.vistas`, con lista cerrada de claves y sin fechas. El kit ganó `TablaDeInforme` (`SfTreeGrid`).
 Receta: `docs/manual/contabilidad-auxiliar-por-usuario-y-modulo.md`.
 
+## Feature 038 — Comprobante desde un archivo (2026-12-21)
+
+«Cargar desde archivo» en Comprobantes: plantilla, revisión línea por línea que no guarda y carga como **borrador nuevo**; contabilizar sigue
+aparte. Reglas: valida el mismo contrato de digitar y contabilizar (`AccountingPoster.ValidarAsync`) y el importador sólo lleva cada infracción a su
+fila y columna; todo o nada, y el archivo tiene que cuadrar aunque un borrador digitado pueda no hacerlo; «1.234» se rechaza, no se adivina; el mismo
+archivo ya cargado se avisa por su SHA-256 en la auditoría y no se impide. Pide `Accounting.Vouchers.Import` además de `Create`, y sólo el
+administrador lo trae de fábrica. La búsqueda de terceros, centros y sucursales (`ReferenciasDePlano`) es común con la apertura, y escribir el
+borrador (`EscrituraDeBorrador`), con la digitación. Receta: `docs/manual/contabilidad-comprobante-desde-archivo.md`.
+
 ## Centavos en los informes contables (2026-12-21)
 
 Los balances, estados financieros, libros, terceros, impuestos, presupuesto, activos y la exportación de comprobantes mostraban pesos enteros:
