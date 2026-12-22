@@ -14,6 +14,7 @@
 @inject NavigationManager Navigation
 @inject DescargaDeArchivos Descargas
 @inject PermisosDelUsuario Permisos
+@inject PreferenciasClient Preferencias
 @inject IJSRuntime JS
 @implements IDisposable
 
@@ -36,9 +37,11 @@
    activa a la fecha, con lo que quedaría y el aviso de sobregiro (informativo); F7 abre los terceros con saldo y F8 los documentos cruce del
    tercero; F9 y F10 siguen como teclas pero salen de la barra de atajos porque ya son los botones principales.
    2026-12-03 (pedido del dueño): el panel «Saldos» es opcional y arranca oculto (ocupa espacio); el botón «Panel de saldos» lo muestra y el
-   equipo lo recuerda. Los saldos de la línea que se digita salen siempre en una segunda línea bajo ella (FilaDeSaldosDeLinea). *@
+   equipo lo recuerda. Los saldos de la línea que se digita salen siempre en una segunda línea bajo ella (FilaDeSaldosDeLinea).
+   2026-12-21 (pedido del dueño): sin desplazamiento horizontal. Lo que hay por corregir se dice en la franja sobre las líneas (FranjaDeAvisos), que también
+   trae «Columnas» y «Tamaño»; el detalle de la línea va con un botón (Ctrl+E). Lo elegido queda en las preferencias del usuario. *@
 <PermissionGate Required="Accounting.Vouchers.View" MostrarAviso="true">
-<div class="ventana-transaccional ventana-comprobante" data-zona-teclado>
+<div class="ventana-transaccional ventana-comprobante @_vista.Clases" data-zona-teclado>
     <div class="page-header">
         <h3>@_titulo</h3>
         <div class="toolbar">
@@ -108,15 +111,6 @@
                 </label>
             </div>
 
-            @if (AvisoDeFecha is { } avisoDeFecha)
-            {
-                <p class="aviso aviso-alerta">@avisoDeFecha</p>
-            }
-            @foreach (var e in _errores.Where(x => x.LineNumber == 0))
-            {
-                <p class="aviso @(e.Bloquea ? "aviso-error" : "aviso-alerta")">@e.Message</p>
-            }
-
             @* 2026-11-16: lo que ya no se digita se consulta con orden y filtro por columna (ConsultaDeLineas). *@
             @if (_soloLectura && _documento is not null)
             {
@@ -124,7 +118,8 @@
             }
             else
             {
-            <LineasDeComprobante @ref="_lineas" Lineas="@_m.Lineas" Errores="@_errores" Sucursales="@_sucursales" Centros="@_centros" TiposDeCruce="@_tiposDeCruce"
+            <FranjaDeAvisos Vista="@_vista" Avisos="@Avisos" Leido="@AvisoQueSeLee" ALaVista="@ColumnasALaVista" @bind-VerErrores="_mostrarErrores" OnIr="@IrAlAvisoAsync" AlCambiar="@(() => { })" />
+            <LineasDeComprobante @ref="_lineas" Lineas="@_m.Lineas" Errores="@ErroresALaVista" Columnas="@Columnas" Sucursales="@_sucursales" Centros="@_centros" TiposDeCruce="@_tiposDeCruce"
                                  SoloLectura="@_soloLectura" BuscaEnVentana="@_ajustes.BuscaEnVentana" SucursalPropuesta="@_ajustes.ProposedBranchPublicId"
                                  Fecha="@_m.Fecha" OnLineaActiva="@(() => { })"
                                  OnCambio="@Cambio" OnCampo="@(c => _campo = c)" />
@@ -162,30 +157,12 @@
     </IndicadorDeCarga>
 
     <div class="ventana-pie">
-        @if (_mostrarErrores && _errores.Count > 0)
-        {
-            <ul class="lista-de-errores ventana-pie-errores">
-                @foreach (var e in _errores.OrderBy(x => x.LineNumber))
-                {
-                    <li class="@(e.Bloquea ? "" : "texto-tenue")">
-                        @if (e.LineNumber > 0) { <button type="button" class="enlace" @onclick="() => _lineas!.IrALineaAsync(e.LineNumber)">Línea @e.LineNumber</button> <text>· </text> }
-                        @e.Message
-                    </li>
-                }
-            </ul>
-        }
         <div class="ventana-pie-fila">
             <div class="pie-de-totales">
                 <span>Débitos: @_m.TotalDebito.ToString("N2")</span>
                 <span>Créditos: @_m.TotalCredito.ToString("N2")</span>
                 <span class="@(_m.Diferencia == 0m ? "cuadrado" : "diferencia")">@(_m.Diferencia == 0m ? "Cuadrado" : $"Diferencia: {_m.Diferencia:N2}")</span>
                 <span class="texto-tenue">@_m.Lineas.Count @(_m.Lineas.Count == 1 ? "línea" : "líneas")@(_lineas?.Seleccionadas > 1 ? $" · {_lineas.Seleccionadas} seleccionadas" : "")</span>
-                @if (_errores.Count > 0)
-                {
-                    <button type="button" class="enlace @(_errores.Any(x => x.Bloquea) ? "texto-peligro" : "")" @onclick="@(() => _mostrarErrores = !_mostrarErrores)">
-                        @(_errores.Count(x => x.Bloquea)) por corregir · @(_errores.Count(x => !x.Bloquea)) avisos @(_mostrarErrores ? "▾" : "▸")
-                    </button>
-                }
                 @if (!_soloLectura)
                 {
                     <span class="estado-guardado @ClaseDeGuardado">@TextoDeGuardado</span>
@@ -272,7 +249,7 @@
     [SupplyParameterFromQuery(Name = "legalizar")] public Guid? Legalizar { get; set; }
 
     private static readonly string[] TeclasRegistradas =
-        ["F2", "F3", "F4", "Ctrl+D", "F6", "F7", "F8", "F9", "F10", "Ctrl+Delete", "Ctrl+P", "Ctrl+Alt+N", "Ctrl+Alt+D", "Ctrl+Alt+B"];
+        ["F2", "F3", "F4", "Ctrl+D", "F6", "F7", "F8", "F9", "F10", "Ctrl+E", "Ctrl+Delete", "Ctrl+P", "Ctrl+Alt+N", "Ctrl+Alt+D", "Ctrl+Alt+B"];
 
     private const string ClaveGuia = "ingenia.comprobante.guia";
     private const string ClaveTipo = "ingenia.comprobante.tipo";
@@ -293,6 +270,8 @@
     private bool _saving, _confirmarDescarte, _confirmarDescarteConSoportes, _mostrarReversion, _mostrarGuia, _mostrarErrores, _mostrarSoportes, _ventanaDeTipos;
     private bool _puedeCrear, _puedeContabilizar, _enfocarDescripcion, _tipoRecordado;
     private bool _mostrarSaldos;
+    private VistaDelComprobante _vista = default!;
+    private Guid? _lineaRevisada;
     private AttachmentList? _soportes;
     private int _soportesPorBorrar;
     private string _motivo = "", _campo = "VoucherType";
@@ -345,6 +324,56 @@
         }
     }
 
+    // ------------------------------------------------------------------------------ avisos y columnas (2026-12-21) --
+
+    /// <summary>
+    /// Lo que se señala. Que a la línea le falte el débito o el crédito no se dice mientras se está digitando en ella, sólo al salir, al guardar o al
+    /// contabilizar.
+    /// </summary>
+    private IReadOnlyList<ErrorDeLineaDto> ErroresALaVista => _lineas?.Activa is { Debito: 0m, Credito: 0m } activa && activa.Clave != _lineaRevisada
+        ? [.. _errores.Where(e => e.LineNumber != _lineas.NumeroActivo || e.Code != "Accounting.Line.AmountInvalid")]
+        : _errores;
+
+    /// <summary>Todo lo que hay que decir, en un solo sitio: la fecha, lo del comprobante y lo de cada línea.</summary>
+    private IReadOnlyList<AvisoDelComprobante> Avisos
+    {
+        get
+        {
+            var avisos = new List<AvisoDelComprobante>();
+            var fecha = AvisoDeFecha;
+            if (fecha is not null) avisos.Add(new(0, "Date", fecha, true));
+            avisos.AddRange(ErroresALaVista.Where(e => fecha is null || e.LineNumber > 0 || e.Field != "Date").OrderBy(e => e.LineNumber)
+                .Select(e => new AvisoDelComprobante(e.LineNumber, e.Field, e.Message, e.Bloquea)));
+            return avisos;
+        }
+    }
+
+    /// <summary>El aviso del campo donde está el cursor, si lo tiene; si no, el primero.</summary>
+    private AvisoDelComprobante? AvisoQueSeLee
+    {
+        get
+        {
+            var avisos = Avisos;
+            var linea = _campo is "VoucherType" or "Date" or "Description" ? 0 : _lineas?.NumeroActivo ?? 0;
+            return avisos.FirstOrDefault(a => a.Linea == linea && (a.Campo == _campo || (_campo == "Amount" && a.Campo is "Debit" or "Credit"))) ?? avisos.FirstOrDefault();
+        }
+    }
+
+    private Task IrAlAvisoAsync(AvisoDelComprobante aviso) => aviso switch
+    {
+        { Linea: > 0 } => _lineas?.IrAlCampoAsync(aviso.Linea, aviso.Campo) ?? Task.CompletedTask,
+        { Campo: "Date" } => LlamarAsync("ingeniaTeclado.enfocarPrimero", ".encabezado-comprobante .e-date-wrapper"),
+        { Campo: "Description" } => LlamarAsync("ingeniaTeclado.enfocar", "#comprobante-descripcion"),
+        _ => _lineas?.EnfocarPrimeraAsync() ?? Task.CompletedTask,
+    };
+
+    private VistaDeDigitacion.Contenido LoQueHay => new(_m.Lineas, ErroresALaVista, [.. _sucursales.Select(s => s.PublicId)], [.. _centros.Select(c => c.PublicId)],
+        _ajustes.ProposedBranchPublicId);
+
+    private IReadOnlySet<string> ColumnasALaVista => VistaDeDigitacion.Visibles(_vista.Elegidas, LoQueHay);
+
+    private ColumnasDeLaGrilla Columnas => ColumnasDeLaGrilla.De(ColumnasALaVista, VistaDeDigitacion.DetalleQueSeVe(_vista.Detalle, LoQueHay));
+
     private string TextoDeGuardado => _guardado switch
     {
         Guardado.Guardando => "Guardando…",
@@ -359,6 +388,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _vista = new VistaDelComprobante(Preferencias, Notification);
         _comandosDeEdicion = new TablaDeComandos(
         [
             new("F2", "buscar", BuscarAsync),
@@ -367,6 +397,7 @@
             new("F4", "tercero", () => _lineas?.BuscarTerceroAsync() ?? Task.CompletedTask, () => _lineas is not null),
             new("Ctrl+D", "duplicar", () => _lineas?.DuplicarAsync() ?? Task.CompletedTask, () => _lineas?.HayActiva == true, PorQueNo: () => "Elija primero una línea."),
             new("F6", "balancear", () => _lineas?.BalancearAsync() ?? Task.CompletedTask, () => _lineas?.HayActiva == true, PorQueNo: () => "Elija primero la línea que cuadra."),
+            new("Ctrl+E", "detalle", () => _lineas?.DetalleAsync() ?? Task.CompletedTask, () => _lineas?.HayActiva == true, PorQueNo: () => "Elija primero una línea."),
             new("Ctrl+Delete", "quitar líneas", () => _lineas?.QuitarSeleccionAsync() ?? Task.CompletedTask, () => _lineas?.HayActiva == true || _lineas?.Seleccionadas > 0,
                 TeclaVisible: "Ctrl+Supr", PorQueNo: () => "Elija primero las líneas: clic, Shift+clic o Ctrl+clic en el número."),
             // 2026-12-02: F7 y F8 abren las ventanas con saldo de la línea activa.
@@ -392,7 +423,7 @@
         var centros = Http.TryGetListAsync<ItemCrudo>("/api/core/cost-centers?PageNumber=1&PageSize=500");
         var crear = Permisos.TieneAsync("Accounting.Vouchers.Create");
         var contabilizar = Permisos.TieneAsync("Accounting.Vouchers.Post");
-        await Task.WhenAll(tipos, cruces, sucursales, centros, crear, contabilizar);
+        await Task.WhenAll(tipos, cruces, sucursales, centros, crear, contabilizar, _vista.LeerAsync());
         _puedeCrear = crear.Result;
         _puedeContabilizar = contabilizar.Result;
         if (_puedeCrear)
@@ -604,6 +635,7 @@
     private async Task<Guid?> GuardarAhoraAsync()
     {
         _debounce?.Cancel();
+        _lineaRevisada = _lineas?.Activa?.Clave;
         if (string.IsNullOrEmpty(_m.TipoCode)) { await Notification.WarningAsync("Elija el tipo de comprobante."); return null; }
         if (_m.LineasAGuardar.Count == 0) { await Notification.WarningAsync("Digite al menos una línea."); return null; }
         if (_m.LineaSinCuenta is { } n)

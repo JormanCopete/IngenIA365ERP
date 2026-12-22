@@ -1,0 +1,32 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@* 2026-12-21 (pedido del dueño): el menú «Columnas» de la franja. Lo que se marca se aplica y se guarda al instante. Una columna que hace falta (la exige una
+   cuenta, tiene un dato o un error) se ve aunque esté sin marcar. *@
+<div class="franja-del-comprobante-menu" role="group" aria-label="Columnas a la vista">
+    @foreach (var (codigo, nombre) in VistaDeDigitacion.Opcionales)
+    {
+        <label class="campo-check" @key="codigo"><input type="checkbox" checked="@Marcada(codigo)" @onchange="@(e => CambiarAsync(() => Vista.MostrarAsync(codigo, e.Value is true, ALaVista)))" /> @nombre</label>
+    }
+    <label class="campo">Detalle
+        <select class="e-input" value="@Vista.Detalle" @onchange="@(e => CambiarAsync(() => Vista.CambiarDetalleAsync(e.Value?.ToString())))">
+            @foreach (var (codigo, nombre) in VistaDeDigitacion.ModosDeDetalle) { <option value="@codigo">@nombre</option> }
+        </select>
+    </label>
+    <p class="texto-tenue">Cuenta, débito y crédito van siempre. Una columna oculta vuelve a salir si la línea la necesita.</p>
+    <SfButton type="button" CssClass="e-outline e-small" Disabled="@(Vista.Elegidas.Count == 0)" OnClick="@(() => CambiarAsync(Vista.ColumnasAutomaticasAsync))">Volver a lo automático</SfButton>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public VistaDelComprobante Vista { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlySet<string> ALaVista { get; set; } = new HashSet<string>();
+
+    [CascadingParameter(Name = "RedibujarElComprobante")] public EventCallback Redibujar { get; set; }
+
+    private bool Marcada(string codigo) => Vista.Elegidas.Count == 0 ? ALaVista.Contains(codigo) : Vista.Elegidas.Contains(codigo);
+
+    private async Task CambiarAsync(Func<Task> cambio)
+    {
+        var guardado = cambio();
+        await Redibujar.InvokeAsync();
+        await guardado;
+    }
+}

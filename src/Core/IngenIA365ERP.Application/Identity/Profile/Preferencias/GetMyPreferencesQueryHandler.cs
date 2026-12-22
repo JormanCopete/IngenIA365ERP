@@ -74,7 +74,14 @@ public sealed class GetMyPreferencesQueryHandler(
             VistasAuxiliarPorUsuario: LeerVistas(Valor(UserSettingKeys.VistasAuxiliarPorUsuario), centralUserId),
             // 2026-12-20: si el libro auxiliar abre con los movimientos de cada cuenta.
             LibroAuxiliarMovimientosPorCuenta: Valor(UserSettingKeys.LibroAuxiliarMovimientosPorCuenta) == "si",
-            LibroAuxiliarTamanoDeLetra: Valor(UserSettingKeys.LibroAuxiliarTamanoDeLetra) ?? "normal"));
+            LibroAuxiliarTamanoDeLetra: Valor(UserSettingKeys.LibroAuxiliarTamanoDeLetra) ?? "normal",
+            // 2026-12-21: la ventana del comprobante contable (sin filas = automático, detalle con botón, tamaños normales).
+            VistaDelComprobante: new VistaDelComprobanteDto(
+                LeerFavoritos(Valor(UserSettingKeys.ComprobanteColumnas), centralUserId),
+                Valor(UserSettingKeys.ComprobanteDetalle) ?? "boton",
+                Valor(UserSettingKeys.ComprobanteAnchoDeCampos) ?? "normal",
+                Valor(UserSettingKeys.ComprobanteTamanoDeLetra) ?? "normal",
+                Valor(UserSettingKeys.ComprobanteTamanoDeBotones) ?? "normal")));
     }
 
     private IReadOnlyList<VistaGuardadaDto> LeerVistas(string? json, Guid centralUserId)

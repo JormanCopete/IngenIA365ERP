@@ -448,6 +448,48 @@
             return document.activeElement === el;
         },
 
+        /**
+         * 2026-12-21 (pedido del dueño): la lista de un buscador, flotando sobre la pantalla (capa superior del navegador): ni la grilla ni un diálogo la
+         * recortan. Ocho opciones a la vista; si debajo no caben cinco y arriba hay más sitio, abre hacia arriba. Más ancha que la celda para leer el código y
+         * el nombre. Se llama cada vez que la lista se dibuja. Sin popover (navegador viejo) queda donde la pone la hoja de estilos.
+         */
+        flotar(objetivo) {
+            const lista = typeof objetivo === 'string' ? document.querySelector(objetivo) : objetivo;
+            if (!lista || typeof lista.showPopover !== 'function') return false;
+            const campo = lista.closest('.buscador-de-cuenta, .person-search-picker');
+            const ancla = campo && campo.querySelector('input');
+            if (!ancla) return false;
+            const poner = () => {
+                const r = ancla.getBoundingClientRect();
+                const primera = lista.querySelector('li');
+                const fila = (primera && primera.offsetHeight) || 28;
+                const abajo = window.innerHeight - r.bottom - 8, arriba = r.top - 8;
+                const haciaArriba = abajo < Math.min(fila * 5 + 10, lista.scrollHeight) && arriba > abajo;
+                const ancho = Math.min(Math.max(r.width, 460), window.innerWidth - 16);
+                const e = lista.style;
+                e.width = ancho + 'px';
+                e.left = Math.max(8, Math.min(r.left, window.innerWidth - ancho - 8)) + 'px';
+                e.maxHeight = Math.min(fila * 8 + 10, haciaArriba ? arriba : abajo) + 'px';
+                e.top = haciaArriba ? 'auto' : (r.bottom + 2) + 'px';
+                e.bottom = haciaArriba ? (window.innerHeight - r.top + 2) + 'px' : 'auto';
+            };
+            if (!lista.hasAttribute('popover')) {
+                lista.setAttribute('popover', 'manual');
+                lista.classList.add('lista-flotante');
+                lista.showPopover();
+                const seguir = (e) => {
+                    if (!lista.isConnected) {
+                        window.removeEventListener('scroll', seguir, true);
+                        window.removeEventListener('resize', seguir);
+                    } else if (e.target !== lista) poner();
+                };
+                window.addEventListener('scroll', seguir, true);
+                window.addEventListener('resize', seguir);
+            }
+            poner();
+            return true;
+        },
+
         /** Lleva a la vista la opción marcada (aria-selected="true") de una lista. */
         mostrarMarcado(lista) {
             const contenedor = typeof lista === 'string' ? document.querySelector(lista) : lista;

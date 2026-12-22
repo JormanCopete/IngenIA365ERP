@@ -27,7 +27,7 @@
 @using System.Net.Http.Json
 @implements IDisposable
 
-<div class="person-search-picker @(Compacto ? "picker-compacto" : "")">
+<div class="person-search-picker @(Compacto ? "picker-compacto" : "")" @onfocusout="AlSalir">
     @if (Selected is not null)
     {
         <div class="persona-chip">
@@ -177,8 +177,12 @@
 
     protected override void OnInitialized() => _enfocar = AutoEnfocar;
 
+    /// <summary>2026-12-21: en una celda la lista flota sobre la pantalla, así que al salir del campo se cierra (en las demás queda debajo).</summary>
+    private void AlSalir() { if (Compacto) { _debounce?.Cancel(); (_opciones, _mostrandoRecientes) = ([], false); } }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (Compacto && Abierta && Selected is null) await LlamarAsync("ingeniaTeclado.flotar", "#" + _idLista);
         if (_enfocar && Selected is null)
         {
             _enfocar = false;
@@ -275,13 +279,8 @@
                 if (!Abierta && Termino.Length == 0) { await RecientesAsync(); return; }
                 if (Abierta) { _marcado = Math.Min(_marcado + 1, _opciones.Count - 1); _verMarcado = true; }
                 return;
-            case "ArrowUp":
-                if (Abierta) { _marcado = Math.Max(_marcado - 1, 0); _verMarcado = true; }
-                return;
-            case "Escape":
-                _opciones = [];
-                _mostrandoRecientes = false;
-                return;
+            case "ArrowUp" when Abierta: (_marcado, _verMarcado) = (Math.Max(_marcado - 1, 0), true); return;
+            case "Escape": (_opciones, _mostrandoRecientes) = ([], false); return;
             case "Enter":
                 if (Abierta && _marcado >= 0 && _marcado < _opciones.Count) { await ElegirAsync(_opciones[_marcado]); return; }
                 if (Termino.Length < 2) return;

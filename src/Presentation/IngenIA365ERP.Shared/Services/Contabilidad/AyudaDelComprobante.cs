@@ -13,6 +13,13 @@ public static class AyudaDelComprobante
         "TaxBase" => "Base gravable", "Detail" => "Detalle", _ => campo,
     };
 
+    /// <summary>El título de la columna de la grilla; nulo si el campo no tiene una.</summary>
+    public static string? Columna(string campo) => campo switch
+    {
+        "Account" => "Cuenta", "Person" => "Tercero", "CrossDocument" => "Doc. cruce", "CostCenter" => "Centro", "Branch" => "Sucursal",
+        "Debit" => "Débito", "Credit" => "Crédito", "Amount" => "Débito / crédito", "TaxBase" => "Base", "Detail" => "Detalle", _ => null,
+    };
+
     public static string Texto(string campo) => campo switch
     {
         "VoucherType" => "Sólo los tipos de uso manual: los de módulo (nómina, cartera…) los genera cada módulo al aprobar su operación. F2 despliega la lista.",
@@ -25,7 +32,7 @@ public static class AyudaDelComprobante
         "Branch" => "Se propone la de su oficina (o la principal) y la línea nueva repite la anterior. Si la cuenta «exige sucursal», hay que elegirla. F2 busca.",
         "Amount" => "Una línea lleva débito o crédito, nunca ambos ni cero. F6 pone en la línea activa lo que falta para cuadrar.",
         "TaxBase" => "Base sobre la que se calcula el impuesto; el valor de la línea se compara con base × tarifa vigente, con la tolerancia configurada.",
-        "Detail" => "Detalle de la línea. Enter pasa a la línea siguiente; en la última abre una nueva que repite tercero, centro y sucursal.",
+        "Detail" => "Detalle de la línea, hasta 200 caracteres. Ctrl+E lo abre. Enter pasa a la línea siguiente; en la última abre una nueva que repite tercero, centro y sucursal.",
         _ => "Elija un campo para ver su ayuda.",
     };
 }

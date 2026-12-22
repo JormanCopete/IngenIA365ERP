@@ -1,0 +1,11 @@
+@* El botón que abre el detalle de una línea (2026-12-21): marcado cuando ya tiene texto, que se lee al pasar el ratón. *@
+<SfButton type="button" CssClass="@(HayTexto ? "e-outline e-small" : "e-flat e-small")" OnClick="@AlAbrir" title="@(HayTexto ? Texto : "Escribir el detalle (Ctrl+E)")"
+          aria-label="@(HayTexto ? $"Detalle de la línea {Numero}: {Texto}" : $"Escribir el detalle de la línea {Numero}")">@(HayTexto ? "✎" : "+")</SfButton>
+
+@code {
+    [Parameter] public int Numero { get; set; }
+    [Parameter] public string? Texto { get; set; }
+    [Parameter] public EventCallback AlAbrir { get; set; }
+
+    private bool HayTexto => !string.IsNullOrWhiteSpace(Texto);
+}
