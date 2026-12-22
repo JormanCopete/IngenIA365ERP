@@ -83,3 +83,69 @@ en enlaces ya enviados por correo.
 
 `com.ingenia365.cuenta365` es definitivo y se fija antes de la primera publicación. Al desplegar hay que actualizar
 `CANAL_ANDROID_PAQUETE`, `CANAL_IOS_APP_ID` y las apps de Firebase; mientras tanto la web no cambia.
+
+# M2 (2026-12-22)
+
+## R10 · Una sesión con dos niveles (FR-010)
+
+**Decisión**: una sola sesión con dos ventanas. La **completa** es la de la 021 (5 a 15 minutos sin uso, 8 horas en total). La **personal**
+dura hasta 30 días y sólo si la persona lo pidió en ese equipo. Cuando la completa vence, la sesión no termina: baja a personal, suelta la
+empresa y no puede volver a subir. Lo de la empresa y lo de seguridad piden la clave; al darla se cierra esa sesión y nace otra.
+**Porqué**: la persona no maneja dos sesiones ni dos cookies, y un token viejo nunca recupera el acceso a la empresa.
+**Por qué hay que pedirla**: el equipo queda de confianza con sólo escribir el código, y puede ser prestado. Por defecto la sesión termina como
+hoy; «Mantener abierta en este equipo» se ofrece al entrar a Mis finanzas y se quita desde el perfil.
+**Biometría**: en la app el token vive en el almacén seguro y se lee con huella o rostro cuando el teléfono los tiene. En el navegador
+protege el bloqueo del equipo: una página no puede exigir la huella para leer una cookie.
+**Descartado**: dos tokens (dos vencimientos, dos cierres y dos listas de sesiones); 30 días para todos (deja las finanzas abiertas en un café
+internet).
+
+## R11 · Ingresar con el correo (FR-006, FR-009)
+
+`accounts.login_email`, único y en minúsculas, sólo con un correo **confirmado con código**. Los correos de la 021 ya pasaron por un código:
+la migración los toma cuando ninguna otra cuenta tiene el mismo; los repetidos (una pareja con un solo correo) siguen entrando con documento.
+Al cambiar de correo, el nuevo queda para ingresar si está libre.
+El freno por intentos cuenta aparte el documento y el correo. Con una llave común, bloquear uno y mirar el otro diría que son de la misma persona.
+
+## R12 · Registro sin revelar cuentas (FR-005, FR-006)
+
+Pedir el código responde igual con un correo nuevo y con uno que ya tiene cuenta: en el segundo caso el desafío es un señuelo y al dueño del
+correo le llega «ya tienes una cuenta». El registro está **cerrado** mientras la plataforma no publique sus dos textos legales: sin ellos no
+habría a qué dar el consentimiento.
+
+## R13 · Quién responde por estos datos (FR-005)
+
+IngenIA365, no la empresa. Los textos los publica el maestro en el ERP, con versiones que no se editan, igual que los de cada empresa, y viajan
+en `GET /platform`. Quien ya tenía cuenta por la 021 los acepta la primera vez que entra a Mis finanzas y declara que es mayor de edad. Una
+versión nueva se vuelve a pedir. **Un abogado debe revisar esos textos antes de abrir el registro.**
+
+## R14 · Ligar el documento y unir cuentas (FR-007, FR-008)
+
+Ligar usa el mismo recorrido de la activación: señuelos, código al contacto que **la empresa** tiene y textos de la empresa. Si el documento ya
+tiene cuenta, se ofrece unir. Unir pide lo mismo que ingresar en la otra: su clave y un código. Sobrevive la que tiene documento; dos con
+documento no se unen, porque son dos personas. Las categorías iniciales se funden; lo demás pasa entero.
+
+## R15 · Eliminar la cuenta (FR-011)
+
+La clave confirma. Se cierran sesiones, equipos y avisos, y corre un plazo de 30 días (configurable, nunca más). En ese plazo ingresar sólo
+sirve para recuperarla o salir. Después un trabajo suprime: quedan los pagos, la auditoría y la constancia de los textos aceptados, sobre una
+cuenta sin nombre, documento ni contacto. El enlace que pide Google es `/cuenta/eliminar`, visible sin ingresar.
+
+## R16 · Mis finanzas (FR-022 a FR-030)
+
+- **Quién pone el identificador**: la app. `PUT /{recurso}/{id}` crea o cambia; repetirlo por mala señal no duplica. La llave es
+  `(cuenta, id)`, así que un identificador ajeno no choca ni se descubre.
+- **Una sola consulta para las cifras**: devuelve ingresos y gastos por categoría y los totales son la suma de esas filas. No pueden
+  contradecirse. No cuentan los traslados ni las cuentas que la persona sacó del balance.
+- **El período lo calcula la app** y el servidor recibe desde y hasta; el de los presupuestos lo calcula el servidor, porque decide avisos.
+- **Hoy** es el día en Colombia, no el del servidor.
+- **Recurrentes**: el día pedido se guarda y cada fecha se calcula desde el inicio, nunca desde la anterior: por eso el 31 vuelve al 31. El
+  movimiento nace con un identificador que sale del recurrente y la fecha: correr el trabajo dos veces no duplica.
+- **Quincenal**: dos veces al mes, el día pedido y quince después, con tope en el último día. Quien pone 15 recibe 15 y 30 (28 en febrero).
+- **Avisos sin contenido**: «Uno de tus presupuestos llegó al 80 %», sin nombre ni valor, porque se ven con el teléfono bloqueado.
+- **Hoja de cálculo**: un xlsx escrito a mano con la librería estándar (dos hojas simples); los textos van como texto, nunca como fórmula.
+- **Descartado**: borrar por estado (son anotaciones de la persona; la enmienda 2.2.0 lo permite); saldo guardado (se suma siempre).
+
+## R17 · La opción `finances` (FR-013, FR-018)
+
+El catálogo gana las opciones **de la plataforma**. El maestro agrega «Mis finanzas» a la zona personal (la enciende) y, si quiere, a la pública
+(la anuncia). Sin ella en la zona personal el canal niega sus rutas; exportar y eliminar la cuenta siguen, para que nadie quede atrapado.

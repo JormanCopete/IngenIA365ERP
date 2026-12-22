@@ -49,16 +49,46 @@ opciones: siempre están.
   logotipo de los impresos.
 - `platform_options`: una fila por zona (`public`, `personal`), `options jsonb`, `updated_at`.
 
-## M2 · Cuenta personal y Mis finanzas (canal)
+## M2 · ERP (base administrativa)
 
-- `accounts`: `document_type`, `document_number` y `validating_tenant_id` admiten nulo (los dos primeros, juntos); `login_email`
-  único en minúsculas cuando está confirmado. El correo de contacto de hoy puede repetirse y no sirve para ingresar hasta confirmarlo.
-- `sessions.scope` (`personal`, `tenant`): la personal dura hasta 30 días en equipo de confianza y nunca lleva empresa.
-- `account_deletions`: pedida, plazo, suprimida. Un trabajo suprime a los 30 días.
-- `fin_accounts`, `fin_categories`, `fin_entries` (gasto, ingreso, traslado; pesos enteros), `fin_budgets`, `fin_budget_alerts` (única por
-  presupuesto y período), `fin_recurrences` (`day_of_month` guarda el día pedido; se usa el último si el mes no lo tiene). Todas por
-  `account_id`.
-- Los totales salen de una sola consulta con las mismas exclusiones, para que las cifras del tablero no se contradigan.
+- `ADM_ChannelPlatformOptions` gana `Code` (nulo en enlaces y páginas) y el tipo `System`. Único por zona y código. Sólo códigos del catálogo
+  de la plataforma: `finances` («Mis finanzas»).
+- `ADM_ChannelPlatformLegalTexts`: `Kind` (`Terms`, `DataPolicy`), `Version`, `Content`, `PublishedAt`, `PublishedBy`. Único por tipo y
+  versión; no se edita ni se borra. Vigente es la última.
+
+## M2 · Cuenta (canal, `00009_cuenta_personal.sql`)
+
+- `accounts`: `document_type`, `document_number` y `validating_tenant_id` admiten nulo, los tres juntos. Nuevos: `login_email` (único,
+  minúsculas), `adult_declared_at`, `merged_into`. `status` suma `deleting`, `deleted` y `merged`; las dos últimas no tienen datos personales.
+  Una cuenta viva tiene documento o correo para ingresar.
+- `devices.keep_personal`: la persona pidió mantener abierta la zona personal en ese equipo.
+- `sessions`: `personal_expires_at` (nulo = sin nivel personal) y `reduced_at` (cuándo bajó; no vuelve a subir).
+- `otp_challenges`: propósitos `register`, `link_document` y `merge`; `requester_account_id` (quién pide unir).
+- `legal_acceptances.tenant_id` nulo = texto de la plataforma. `platform_legal_texts`: espejo del vigente, uno por tipo.
+- `account_deletions`: `account_id`, `requested_at`, `due_at` (máximo 30 días), `cancelled_at`, `completed_at`. Una abierta por cuenta.
+
+| Estado | Ingresa | Pasa a |
+|---|---|---|
+| `active` | sí | `locked`, `deleting`, `merged` |
+| `locked` | no | `active` |
+| `deleting` | sólo para recuperarla o salir | `active`, `deleted` |
+| `deleted`, `merged` | no | final |
+
+## M2 · Mis finanzas (canal, `00010_finanzas.sql`)
+
+Llave `(account_id, id)` en todas; las relaciones llevan las dos columnas, así que nada puede apuntar a lo de otra persona. Pesos enteros.
+
+| Tabla | Campos | Reglas |
+|---|---|---|
+| `fin_accounts` | nombre, tipo (`cash`, `bank`, `card`, `savings`, `other`), saldo inicial, suma en el balance, predeterminada, archivada | El saldo inicial puede ser negativo. Una predeterminada, que no se archiva. Hasta 30 |
+| `fin_categories` | tipo (`income`, `expense`), nombre, ícono, color, código inicial, archivada | Íconos y colores de una lista cerrada. Hasta 100 |
+| `fin_entries` | tipo (`income`, `expense`, `transfer`), valor, fecha, cuenta, cuenta destino, categoría, nota, recurrente | Valor mayor que cero. Fecha entre 2000 y hoy. Traslado: destino distinto y sin categoría |
+| `fin_budgets` | categoría o total de gastos, período (`weekly`, `biweekly`, `monthly`, `yearly`), valor, porcentaje de aviso | Uno por categoría y período. Hasta 50 |
+| `fin_budget_alerts` | presupuesto, inicio del período | Única: un aviso por período |
+| `fin_recurrences` | como un movimiento, más frecuencia, inicio, fin, modo (`auto`, `remind`), próxima, activa | Empieza hoy o después. Hasta 100 |
+
+Semana de lunes a domingo; quincena del 1 al 15 y del 16 al último día. Archivar conserva los movimientos; no se archiva lo que usa un
+recurrente activo ni se borra una cuenta o categoría con movimientos.
 
 ## M3 · Contenidos y campañas (ERP)
 

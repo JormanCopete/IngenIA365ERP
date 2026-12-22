@@ -54,4 +54,53 @@
 - [x] T028 Historia, manual, `canal/README.md` y guías de operación
 - [x] T029 Suites sin contenedores del ERP; `go test`, `vitest`, `lint` y `build` del canal
 - [x] T030 Integración del canal (Docker), una vez
-- [ ] T031 PR hacia `develop`, sin integrar, y demostración al dueño
+- [x] T031 PR hacia `develop`, sin integrar (<https://github.com/JormanCopete/IngenIA365ERP/pull/602>)
+
+# M2 · Cuenta personal y Mis finanzas
+
+Contratos en [contracts/cuenta-y-finanzas.md](contracts/cuenta-y-finanzas.md); decisiones R10 a R17.
+
+## Fase 1 · Reglas
+
+- [x] T032 Enmienda 2.2.0 de la constitución (reglas 4 y 6), pendiente del visto bueno del dueño en el PR
+- [x] T033 Research, modelo de datos y contratos de M2
+
+## Fase 2 · ERP
+
+- [ ] T034 Opción de la plataforma `finances`: `Code`, tipo `System`, comandos y validación
+- [ ] T035 `ADM_ChannelPlatformLegalTexts`: entidad, publicar, listar, `GET /platform`; migración Admin en par
+- [ ] T036 `/saas/cuenta365`: agregar «Mis finanzas» y publicar los textos legales
+- [ ] T037 [P] Pruebas de dominio, comandos y contrato de servicio
+
+## Fase 3 · Canal: la cuenta
+
+- [ ] T038 `00009_cuenta_personal.sql`, consultas, espejo de los textos y variables
+- [ ] T039 Cuenta sin documento e ingreso y recuperación con correo
+- [ ] T040 Registro gratuito
+- [ ] T041 Sesión con nivel personal, `unlock` y `PUT /session/personal`
+- [ ] T042 Textos de la plataforma y mayoría de edad
+- [ ] T043 Ligar documento y unir cuentas
+- [ ] T044 Eliminar, recuperar y trabajo de supresión
+- [ ] T045 [P] Pruebas: respuestas iguales, documento ajeno, sesión que no sube, supresión
+
+## Fase 4 · Canal: Mis finanzas
+
+- [ ] T046 `00010_finanzas.sql` y consultas
+- [ ] T047 Catálogo, movimientos, resumen y presupuestos con aviso único
+- [ ] T048 Recurrentes y su trabajo diario
+- [ ] T049 Exportar a hoja de cálculo
+- [ ] T050 [P] Pruebas: cifras a mano, fechas, aislamiento entre cuentas, repetición
+
+## Fase 5 · Web y app
+
+- [ ] T051 Registro e ingreso con correo; pedir la clave al pasar a la empresa
+- [ ] T052 Mis finanzas: tablero, movimientos, cuentas, categorías, presupuestos y recurrentes
+- [ ] T053 Perfil: correo para ingresar, ligar documento, unir, mantener abierta y eliminar; `/cuenta/eliminar`
+- [ ] T054 App: la sesión personal en el almacén seguro con biometría
+- [ ] T055 [P] Vitest y Playwright
+
+## Fase 6 · Cierre
+
+- [ ] T056 Historia, manual, `canal/README.md` y quickstart
+- [ ] T057 Suites del ERP y del canal; integración una vez
+- [ ] T058 Demostración al dueño y PR, si lo autoriza
