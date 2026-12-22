@@ -182,6 +182,12 @@ ven las decide `VistaDeDigitacion` (Shared, sin interfaz): nunca se oculta algo 
 de terceros **flotan** sobre la grilla (`ingeniaTeclado.flotar`). Los valores que admiten las cinco preferencias `contabilidad.comprobante.*`
 están en `Domain/Accounting/VistaDeDigitacion` y los compara `LaVistaDelComprobanteEsLaMisma`. Lo recorre `SinDesplazamientoHorizontalRecorrido`.
 
+## Los saldos de la línea, siempre a la vista (2026-12-22)
+
+Al pasar a la línea siguiente con la grilla ya llena, sólo bajaba lo necesario para ver los campos y los saldos quedaban escondidos. Ahora, al cambiar de
+línea, `FilaDeSaldosDeLinea` llama a `ingeniaTeclado.mostrarSaldos`: baja sólo la caja de las líneas y sólo lo que falte; en la última, hasta el final. Si la
+línea crece después (el tercero ocupa dos renglones), la sigue. Si quien digita se desplaza a mano, no se le deshace. Lo cuida `LineasDelComprobanteRecorrido`.
+
 ## Informes contables con presentación gerencial (2026-12-21)
 
 El dueño pidió los estados financieros y los informes contables configurables —en pesos, miles o millones, acumulados y comparables entre sí— y sus
