@@ -21,6 +21,8 @@ Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí só
   navegar del informe al libro.
 - **Los filtros de los informes** (`FiltrosDeInforme`) dicen el alcance de sucursal del usuario y, si queda vacío, por qué el
   informe sale vacío.
+- **«Cargar desde archivo»** (038) es una sola ventana, `CargarComprobanteDesdeArchivo`, para las dos versiones de la lista: deja un borrador
+  nuevo, y cualquier cambio después de revisar borra la revisión.
 - **Las cargas por plantilla** (auxiliares, apertura, formularios, exógena) son todo o nada: la pantalla muestra cada error con su
   fila y su columna.
 - **Las subcarpetas `Cartera/`, `Inventario/`, `Recaudo/` y `Tesoreria/`** son las matrices y la completitud de cada módulo: ese

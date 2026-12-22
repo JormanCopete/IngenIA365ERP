@@ -1183,6 +1183,9 @@ input[type="checkbox"], input[type="radio"] {
 .tabla-de-dialogo { max-height: 50vh; overflow: auto; }
 .tabla-de-dialogo tr.fila-elegida > td { background: var(--acento-suave); }
 .tabla-de-dialogo tbody tr { cursor: pointer; }
+/* Feature 038: los bloques de la ventana «Cargar desde archivo». */
+.carga-desde-archivo { display: flex; flex-direction: column; gap: var(--gap-md); }
+.carga-desde-archivo > * { margin: 0; }
 .guia-del-comprobante { display: flex; flex-direction: column; gap: var(--gap-sm); }
 @media (min-width: 900px) {
     .erp-layout .erp-main:has(.ventana-transaccional) { height: 100vh; height: 100dvh; min-height: 0; }
