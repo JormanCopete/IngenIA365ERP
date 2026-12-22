@@ -5,7 +5,8 @@
 @* 2026-12-02 (pedido del dueño, F7 en el comprobante): los terceros con saldo en la cuenta de la línea a la fecha del comprobante, de diez en
    diez y del mayor saldo al menor, con búsqueda por documento o nombre. Si el tercero no tiene saldo en la cuenta, «Otro tercero» lo busca entre
    todas las personas (y lo crea si hace falta). Elegir uno lo pone en la línea.
-   2026-12-09 (feature 035, entrega E): con Fuente, los saldos salen de quien la usa (las notas de ajuste de cartera, con su permiso). *@
+   2026-12-09 (feature 035, entrega E): con Fuente, los saldos salen de quien la usa (las notas de ajuste de cartera, con su permiso).
+   2026-12-22: data-prevenir en las filas: el Enter que elige no sigue hasta el campo siguiente (en «Doc. cruce» desplegaba la lista). *@
 <SfDialog Visible="@Visible" VisibleChanged="@VisibleChanged" Header="@Titulo" Width="760px" IsModal="true" ShowCloseIcon="true" CloseOnEscape="true">
     <DialogTemplates>
         <Content>
@@ -30,7 +31,7 @@
                                     @foreach (var t in p.Items)
                                     {
                                         var tercero = t;
-                                        <tr class="fila-elegible" tabindex="0" data-enter="propio" @onclick="@(() => ElegirAsync(tercero))" @onkeydown="@(e => e.Key == "Enter" ? ElegirAsync(tercero) : Task.CompletedTask)">
+                                        <tr class="fila-elegible" tabindex="0" data-enter="propio" data-prevenir="Enter" @onclick="@(() => ElegirAsync(tercero))" @onkeydown="@(e => e.Key == "Enter" ? ElegirAsync(tercero) : Task.CompletedTask)">
                                             <td>@t.TaxId</td>
                                             <td>@t.Name</td>
                                             <td class="numero @(t.Balance < 0 ? "texto-peligro" : null)">@t.Balance.ToString("N2")</td>
