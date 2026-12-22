@@ -376,6 +376,9 @@ public static class DependencyInjection
         services.AddScoped<Common.Integration.Treasury.IOrdenesDePagoDeTesoreria, Treasury.Orders.OrdenesDePagoDeTesoreria>();
         // 2026-12-07 (SOAT financiado): Cartera pregunta antes de anular un giro a tercero que quedó como cuenta por pagar.
         services.AddScoped<Common.Integration.Treasury.ICuentasPorPagarEnTesoreria, Treasury.Payables.CuentasPorPagarEnTesoreria>();
+        // Feature 039: el saldo a favor de los proveedores: lo que se debe por documento cruce y la pregunta de Comercial antes de anular.
+        services.AddScoped<Treasury.Payables.DeudaPorCruce>();
+        services.AddScoped<Common.Integration.Treasury.ISaldosAFavorDeProveedor, Treasury.Payables.SaldosAFavorDeProveedor>();
         services.AddScoped<Common.Integration.Receipts.IResultadoDeOrdenesDeRecaudo, Receipts.CreditBalances.ResultadoDeOrdenesDeRecaudo>();
         // Feature 015 (decisión del dueño del 2026-10-24, T0113): la búsqueda de una obligación por su número que Cartera y Captaciones ofrecen a la caja.
         services.AddScoped<Common.Integration.Lending.IBusquedaDeObligaciones, Lending.Integration.BusquedaDeObligaciones>();
@@ -577,6 +580,8 @@ public static class DependencyInjection
         services.AddScoped<Inventory.Purchasing.Common.CalculoTributarioDeCompra>();
         services.AddScoped<Inventory.Purchasing.Common.ReglasDeConfirmacionDeCompra>();
         services.AddScoped<Inventory.Purchasing.Common.VinculosDeCompra>();
+        // Feature 039: lo que las devoluciones y las notas consumen de las facturas anteriores del proveedor.
+        services.AddScoped<Inventory.Purchasing.ConsumoDeFacturasAnteriores>();
         services.AddScoped<Inventory.Purchasing.Common.DiferenciasDePrecioDeCompra>();
         // I5 (T799, T800): los costos adicionales (flete, seguro) y su estrategia.
         services.AddScoped<Inventory.Purchasing.Common.CostosAdicionalesDeCompra>();

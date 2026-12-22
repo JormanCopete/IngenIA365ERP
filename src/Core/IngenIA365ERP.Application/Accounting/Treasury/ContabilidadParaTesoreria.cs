@@ -158,6 +158,36 @@ public sealed class ContabilidadParaTesoreria(IApplicationDbContext db, IDateTim
             .Where(c => c.Pending > 0m && (filtro.DueUntil == null || c.DueDate <= filtro.DueUntil)).OrderBy(c => c.DueDate).ToList();
     }
 
+    /// <summary>
+    /// Feature 039: lo pendiente de un tercero y un documento cruce en las cuentas por pagar contables y en las del rol <c>CuentasPorPagarProveedores</c>, sin los
+    /// comprobantes de los orígenes dados (los recibos <c>ACC_InventoryPostings</c> y <c>ACC_TreasuryPostings</c> dicen cuáles son).
+    /// </summary>
+    public async Task<decimal> PendienteDelCruceAsync(Guid personPublicId, string cruce, IReadOnlyCollection<Guid> sinOrigenes, CancellationToken ct)
+    {
+        const string proveedores = IngenIA365ERP.Application.Common.Integration.Contracts.Treasury.RolesDeTesoreriaT2.CuentasPorPagarProveedores;
+        var cuentas = (await CuentasPorPagarContables.IdsAsync(db, ct))
+            .Union(await db.TreasuryPostingRules.AsNoTracking().Where(r => r.Role == proveedores).Select(r => r.AccountId).Distinct().ToListAsync(ct)).ToList();
+        var persona = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => p.PublicId == personPublicId).Select(p => (int?)p.Id).FirstOrDefaultAsync(ct);
+        if (cuentas.Count == 0 || persona is null) return 0m;
+        var origenes = sinOrigenes.ToList();
+        var excluidos = await db.InventoryPostings.AsNoTracking().Where(p => origenes.Contains(p.SourcePublicId) && p.AccountingDocumentId != null)
+            .Select(p => p.AccountingDocumentId!.Value).ToListAsync(ct);
+        excluidos.AddRange(await db.TreasuryPostings.AsNoTracking().Where(p => origenes.Contains(p.SourcePublicId) && p.AccountingDocumentId != null)
+            .Select(p => p.AccountingDocumentId!.Value).ToListAsync(ct));
+        var lineas = db.JournalEntries.AsNoTracking()
+            .Where(l => l.IsPosted && l.PersonId == persona && l.CrossDocumentNumber == cruce && cuentas.Contains(l.AccountId) && !excluidos.Contains(l.DocumentId));
+        // Feature 030: la causada en Contabilidad sin cruce tiene por clave su comprobante.
+        if (ClaveDeCuentaPorPagar.TryLeer(cruce, out var tipo, out var numero))
+            lineas = lineas.Concat(
+                from l in db.JournalEntries.AsNoTracking()
+                join d in db.AccountingDocuments.AsNoTracking() on l.DocumentId equals d.Id
+                join v in db.VoucherTypes.AsNoTracking().IgnoreQueryFilters() on d.VoucherTypeId equals v.Id
+                where l.IsPosted && l.PersonId == persona && l.CrossDocumentNumber == null && cuentas.Contains(l.AccountId) && v.Code == tipo && d.Number == numero
+                      && d.OriginModule == AccountingDocument.ModuloContabilidad && d.ReversedByDocumentId == null && d.ReversesDocumentId == null
+                select l);
+        return await lineas.SumAsync(l => (decimal?)(l.Credit - l.Debit), ct) ?? 0m;
+    }
+
     /// <summary>El rol de la matriz de Tesorería de las cuentas por pagar contables (contabilidad.md §5, T2).</summary>
     /// <remarks>2026-12-01: las cuentas que Tesorería paga como cuentas por pagar contables las dice <see cref="CuentasPorPagarContables"/>.</remarks>
     public const string RolCuentaPorPagarContable = IngenIA365ERP.Application.Common.Integration.Contracts.Treasury.RolesDeTesoreriaT2.CuentaPorPagarContable;
