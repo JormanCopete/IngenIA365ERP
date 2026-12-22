@@ -28,6 +28,9 @@ public sealed record VentaRecibida(
     string? ReservedLoanNumber,
     Guid? ReservationPublicId)
 {
+    /// <summary>2026-12-21 (feature 039, B1): el texto con que se reconoce la obligación; nulo en la v1 y en lo que no lo trae.</summary>
+    public string? DisplayReference { get; init; }
+
     /// <summary>La fecha de la venta (la del sobre): la de origen del crédito (FR-050) y la de su evaluación (FR-051).</summary>
     public DateOnly Fecha => Mensaje.Envelope.Origin.OperationDate;
 
@@ -39,7 +42,7 @@ public sealed record VentaRecibida(
     public static VentaRecibida? De(MensajeEntrante m) => m.Payload switch
     {
         VentaACreditoRegistradaV2 v when m.Version == 2 => new(m, v.ThirdPartyKind, v.CreditPayment, v.Terms, v.CreditLineCode, v.SuggestedCreditLineCode,
-            v.PendingValidation, v.AccountsReceivableRecordedBy, v.ConsultationEvidence, v.ReservedLoanNumber, v.ReservationPublicId),
+            v.PendingValidation, v.AccountsReceivableRecordedBy, v.ConsultationEvidence, v.ReservedLoanNumber, v.ReservationPublicId) { DisplayReference = v.DisplayReference },
         VentaACreditoRegistradaV1 v when m.Version == 1 => new(m, v.ThirdPartyKind, v.CreditPayment, v.Terms, v.CreditLineCode, v.SuggestedCreditLineCode,
             v.PendingValidation, v.AccountsReceivableRecordedBy, v.ConsultationEvidence, null, null),
         _ => null,

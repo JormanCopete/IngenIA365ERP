@@ -85,6 +85,9 @@ public sealed record CreditoDto(
     /// <summary>US6 (T0603): la validación fallida de la venta que lo originó (código, motivo y confirmación por excepción); nula si no la tuvo.</summary>
     public ValidacionFallidaDelCreditoDto? ValidationFailure { get; init; }
 
+    /// <summary>2026-12-21 (feature 039): con qué se reconoce la obligación («ABC123 · 045 · DIC-2026»); nula si nació sin referencia.</summary>
+    public string? DisplayReference { get; init; }
+
     /// <summary>2026-11-27 (feature 028, T054): los créditos nuevos que lo recogieron con su desembolso («Recogido por el crédito … el …»).</summary>
     public IReadOnlyList<VinculoDeRecogidaDto> PaidOffBy { get; init; } = [];
 

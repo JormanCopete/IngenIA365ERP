@@ -41,6 +41,12 @@ public sealed record ObligacionPagableDto(Guid ObligationPublicId, string Number
     decimal CycleInstallment, decimal PastDue, decimal PayoffAmount, IReadOnlyList<int> AdmittedModalities, IReadOnlyList<string> BlockReasons,
     decimal Advance = 0m, decimal CreditBalance = 0m)
 {
+    /// <summary>2026-12-21 (feature 039): con qué se reconoce la obligación («ABC123 · 045 · DIC-2026»); nula si no tiene.</summary>
+    public string? DisplayReference { get; init; }
+
+    /// <summary>El crédito como se nombra en la caja: su número y, si la tiene, su referencia.</summary>
+    public string NumeroConReferencia => DisplayReference is null ? Number : $"{Number} · {DisplayReference}";
+
     /// <summary>2026-11-16: tiene algo causado o vencido por pagar (lo exigible a hoy).</summary>
     public bool ConExigible => DueToday > 0m;
 
@@ -149,6 +155,9 @@ public sealed record DetalleDeObligacionDto(Guid ObligationPublicId, string Numb
     IReadOnlyList<SaldoPorConceptoDto> Balances, IReadOnlyList<CuotaDeObligacionDto> Installments, IReadOnlyList<int> AdmittedModalities,
     bool AllowsSpecificInstallmentOutOfOrder, IReadOnlyList<string> Notices)
 {
+    /// <summary>2026-12-21 (feature 039): con qué se reconoce la obligación; nula si no tiene.</summary>
+    public string? DisplayReference { get; init; }
+
     /// <summary>2026-11-16 (pedido del dueño; feature 024, fase 4): lo reconocido al inicio del ciclo y todavía no causado de la cuota del ciclo.</summary>
     public decimal RecognizedPending { get; init; }
 

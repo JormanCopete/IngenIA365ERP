@@ -35,7 +35,14 @@ public sealed record DocumentPaymentInput(
 /// plazo sale de las cuotas (<see cref="CreditoEnLaVenta.Condiciones"/>).
 /// </summary>
 public sealed record PaymentCreditInput(short Installments, short? TermDays, short? PeriodicityDays, DateOnly? FirstDueDate = null, string? SuggestedLineCode = null,
-    int? ArrearsAcknowledgedDays = null, Guid? ArrearsApprovalPublicId = null);
+    int? ArrearsAcknowledgedDays = null, Guid? ArrearsApprovalPublicId = null)
+{
+    /// <summary>
+    /// 2026-12-21 (feature 039, B1): cómo se reconoce la obligación que nazca de este pago (<see cref="IngenIA365ERP.Domain.Common.ReferenciaParaMostrar"/>);
+    /// puede llevar la marca del número del documento, que se pone al confirmar. Opcional: Comercial la transporta sin interpretarla.
+    /// </summary>
+    public string? ObligationReference { get; init; }
+}
 
 /// <summary>Dónde se cobra: el punto, el canal, la caja (su datáfono propuesto) y la sesión que pone el servidor en el POS. (nuevo)</summary>
 public sealed record LugarDeCobro(int? PointOfSaleId, int? SalesChannelId, int? CashSessionId, int? DefaultCardTerminalId, bool EsConsumidorFinal);

@@ -31,7 +31,9 @@ public sealed class NombresDeProductosDeRecaudo(IConsultaDeObligaciones obligaci
                 var r = await obligaciones.ObligacionesAsync(new ConsultaDeObligaciones(creditos.Select(p => p.PersonPublicId).Distinct().ToList(), fecha,
                     IncludeAsCoDebtor: true, IncludeClosed: true), ct);
                 foreach (var o in r.People.SelectMany(p => p.Obligations))
-                    if (!string.IsNullOrWhiteSpace(o.CreditLineName)) nombres.TryAdd(o.ObligationPublicId, Recortar(o.CreditLineName));
+                    if (!string.IsNullOrWhiteSpace(o.CreditLineName)) 
+                        // 2026-12-21 (feature 039): con su referencia, para saber en el recibo qué obligación se pagó.
+                        nombres.TryAdd(o.ObligationPublicId, Recortar(o.DisplayReference is { } referencia ? $"{o.CreditLineName.Trim()} · {referencia}" : o.CreditLineName));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

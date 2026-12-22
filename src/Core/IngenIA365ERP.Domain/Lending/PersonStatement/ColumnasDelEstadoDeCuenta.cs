@@ -10,10 +10,14 @@ public static class ColumnasDelEstadoDeCuenta
 {
     public sealed record Columna(string Codigo, string Nombre, bool PorDefecto);
 
+    public const string Referencia = "referencia";
+
     public static readonly IReadOnlyList<Columna> Todas =
     [
         new("producto", "Producto", true),
         new("numero", "Número", true),
+        // 2026-12-21 (feature 039): con qué se reconoce la obligación («ABC123 · 045 · DIC-2026»). Sin esta columna va junto al producto.
+        new(Referencia, "Referencia", false),
         new("rol", "Rol", false),
         new("estado", "Estado", true),
         new("fecha", "Fecha del crédito o apertura", true),
@@ -81,7 +85,7 @@ public static class HojaDelEstadoDeCuenta
     /// <summary>El ancho de cada columna, en milímetros.</summary>
     public static readonly IReadOnlyDictionary<string, int> Anchos = new Dictionary<string, int>(StringComparer.Ordinal)
     {
-        ["producto"] = 42, ["numero"] = 26, ["rol"] = 16, ["estado"] = 17, ["fecha"] = 20, ["valorInicial"] = 21, ["saldo"] = 21,
+        ["producto"] = 42, ["numero"] = 26, ["referencia"] = 34, ["rol"] = 16, ["estado"] = 17, ["fecha"] = 20, ["valorInicial"] = 21, ["saldo"] = 21,
         ["paraCancelar"] = 21, ["cuota"] = 21, ["periodicidad"] = 18, ["plazo"] = 13, ["plazoMeses"] = 13, ["tasa"] = 15, ["tipoDeCuota"] = 20,
         ["primerVencimiento"] = 20, ["proximoVencimiento"] = 20, ["valorProximaCuota"] = 21, ["ultimoVencimiento"] = 20, ["cuotasPagadas"] = 15,
         ["cuotasPendientes"] = 17, ["cuotasVencidas"] = 15, ["cuotasAnticipadas"] = 17, ["cuotasExtras"] = 13, ["diasDeMora"] = 13,

@@ -235,9 +235,9 @@ public class ContratosDeMensajesTests
     [Fact]
     public void La_v2_es_la_v1_con_el_numero_reservado_y_la_reserva_al_final()
     {
-        // La forma fijada (T18, R113): los mismos campos de la v1, en su orden, y los dos nuevos al final.
+        // La forma fijada (T18, R113): los mismos campos de la v1, en su orden, y los nuevos al final (2026-12-21, feature 039: la referencia, opcional).
         var nombresV1 = typeof(VentaACreditoRegistradaV1).GetProperties().Select(p => p.Name).ToList();
-        typeof(VentaACreditoRegistradaV2).GetProperties().Select(p => p.Name).Should().Equal([.. nombresV1, "ReservedLoanNumber", "ReservationPublicId"]);
+        typeof(VentaACreditoRegistradaV2).GetProperties().Select(p => p.Name).Should().Equal([.. nombresV1, "ReservedLoanNumber", "ReservationPublicId", "DisplayReference"]);
 
         var v1 = CreditoDelPos();
         var reserva = Guid.Parse("f1e2d3c4-b5a6-4978-8a9b-0c1d2e3f4a5b");
@@ -251,9 +251,9 @@ public class ContratosDeMensajesTests
         };
 
         var textoV1 = Texto(v1);
-        Texto(v2).Should().Be(textoV1[..^1] + ",\"reservedLoanNumber\":\"CR-0002001\",\"reservationPublicId\":\"f1e2d3c4-b5a6-4978-8a9b-0c1d2e3f4a5b\"}");
+        Texto(v2).Should().Be(textoV1[..^1] + ",\"reservedLoanNumber\":\"CR-0002001\",\"reservationPublicId\":\"f1e2d3c4-b5a6-4978-8a9b-0c1d2e3f4a5b\",\"displayReference\":null}");
         Texto(v2 with { ReservedLoanNumber = null, ReservationPublicId = null })
-            .Should().Be(textoV1[..^1] + ",\"reservedLoanNumber\":null,\"reservationPublicId\":null}", "sin reserva la venta sale sin número (D26)");
+            .Should().Be(textoV1[..^1] + ",\"reservedLoanNumber\":null,\"reservationPublicId\":null,\"displayReference\":null}", "sin reserva la venta sale sin número (D26)");
     }
 
     // ------------------------------------------------------------------------- feature 022: VentaFacturada v2 --

@@ -558,6 +558,8 @@ public sealed class EmisionDeInventario(
                 SalesChannelCode = canal,
                 ReservedLoanNumber = p.ReservedLoanNumber,
                 ReservationPublicId = p.ReservationPublicId,
+                DisplayReference = IngenIA365ERP.Domain.Common.ReferenciaParaMostrar.ConNumero(p.ObligationReference,
+                    VistaDeDocumentos.NumeroVisible(documento.Prefix, documento.Number)),
             });
         }
         return lista;

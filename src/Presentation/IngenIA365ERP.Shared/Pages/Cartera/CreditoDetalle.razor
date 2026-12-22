@@ -102,7 +102,7 @@
                     <p><strong>Deudor:</strong> @c.Debtor.Name
                         @if (c.CoDebtors.Count > 0) { <span> · <strong>Codeudores:</strong> @string.Join(", ", c.CoDebtors.Select(x => x.Name))</span> }</p>
                     <p><strong>Línea:</strong> @c.Line.Code · @c.Line.Name · <strong>Oficina:</strong> @c.Office.Name · <strong>Modalidad:</strong> @c.Modality@(c.Subsegment is { } s ? $" ({s})" : "")</p>
-                    <p><strong>Origen:</strong> @TextosDeCreditos.Origen(c.Origin)@(c.InvoiceReference is { } factura ? $" · factura de origen {factura}" : "")</p>
+                    <p><strong>Origen:</strong> @TextosDeCreditos.Origen(c.Origin)@(c.InvoiceReference is { } factura ? $" · factura de origen {factura}" : "")@(c.DisplayReference is { } referencia ? $" · referencia {referencia}" : "")</p>
                     @if (c.Terms is { } t)
                     {
                         <p><strong>Tasa:</strong> @TextosDeCreditos.ClaseDeTasa(t.RateKind) @(t.MonthlyRate is { } mv ? TasaMensualVencida.Texto(t.EffectiveAnnual, mv) : $"{TextosDeCreditos.Porcentaje(t.EffectiveAnnual)} EA")

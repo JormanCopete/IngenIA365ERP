@@ -82,7 +82,7 @@ public static class ImpresosDelEstadoDeCuenta
     public static string Detalle(EstadoDeCuentaDeLaPersonaDto e, ProductoDelEstadoDeCuentaDto p, DetalleDelProductoElegido detalle, bool decimales)
     {
         string V(decimal? valor) => FormatoDelEstadoDeCuenta.Valor(valor, decimales);
-        var html = new StringBuilder(Encabezado(e, $"{detalle.Titulo} · {p.Producto} {p.Numero}"));
+        var html = new StringBuilder(Encabezado(e, $"{detalle.Titulo} · {p.ProductoConReferencia} {p.Numero}"));
         html.Append("<table>");
         switch (detalle.Ver)
         {

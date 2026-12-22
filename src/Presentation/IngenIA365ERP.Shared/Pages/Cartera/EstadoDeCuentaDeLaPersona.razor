@@ -98,7 +98,7 @@
 <SfDialog Visible="@(_estado.Detalle.Ver != VistaDelDetalle.Ninguno)" VisibleChanged="@(v => { if (!v) _estado.Detalle.Cerrar(); })" Width="@_estado.Detalle.Ancho" IsModal="true"
           ShowCloseIcon="true" CssClass="popup-de-consulta">
     <DialogTemplates>
-        <Header>@_estado.Detalle.Titulo · @_estado.Elegido?.Producto @_estado.Elegido?.Numero</Header>
+        <Header>@_estado.Detalle.Titulo · @_estado.Elegido?.ProductoConReferencia @_estado.Elegido?.Numero</Header>
         <Content>
             <div class="@FormatoDelEstadoDeCuenta.ClaseDeTamano(_estado.Tamano)">
                 <IndicadorDeCarga Cargando="@_estado.Detalle.Carga.Activa">
@@ -304,7 +304,7 @@
 <SfDialog Visible="@(_estado.ProductoAbierto is not null)" VisibleChanged="@(v => { if (!v) _estado.ProductoAbierto = null; })" Width="96vw" Height="92vh"
           IsModal="true" ShowCloseIcon="true" CssClass="popup-de-consulta">
     <DialogTemplates>
-        <Header>@_estado.ProductoAbierto?.Producto @_estado.ProductoAbierto?.Numero</Header>
+        <Header>@_estado.ProductoAbierto?.ProductoConReferencia @_estado.ProductoAbierto?.Numero</Header>
         <Content>
             @if (_estado.ProductoAbierto is { } abierto)
             {
@@ -340,7 +340,7 @@
                             var credito = p;
                             <tr>
                                 <td><input type="checkbox" checked="@_estado.Simulacion.Elegidos.Contains(credito.PublicId)" @onchange="@(e => _estado.Simulacion.Marcar(credito.PublicId, e.Value is true))" aria-label="@($"Simular {credito.Numero}")" /></td>
-                                <td>@credito.Numero</td><td>@credito.Producto</td><td class="numero">@_estado.V(credito.Saldo)</td><td class="numero">@_estado.V(credito.ParaCancelar)</td>
+                                <td>@credito.Numero</td><td>@credito.ProductoConReferencia</td><td class="numero">@_estado.V(credito.Saldo)</td><td class="numero">@_estado.V(credito.ParaCancelar)</td>
                                 <td class="numero @((credito.DiasDeMora ?? 0) > 0 ? "texto-alerta" : null)">@(credito.DiasDeMora ?? 0)</td>
                             </tr>
                         }

@@ -28,6 +28,8 @@ public class LoanConfiguration : IEntityTypeConfiguration<Loan>
         builder.Property(e => e.ApprovedAmount).Monto().IsRequired();
         builder.Property(e => e.OpenedOn).IsRequired();
         builder.Property(e => e.SourceInvoiceNumber).HasMaxLength(30);
+        // Feature 039 (B1): el texto con que se reconoce la obligación; se busca por él en la caja.
+        builder.Property(e => e.DisplayReference).HasMaxLength(80);
         builder.Property(e => e.AccountsReceivableRecordedBy).HasMaxLength(20);
         builder.Property(e => e.SaleObligationStatus).HasConversion<int?>();
         builder.Property(e => e.ValidationFailureCode).HasMaxLength(80);
@@ -55,6 +57,7 @@ public class LoanConfiguration : IEntityTypeConfiguration<Loan>
         builder.HasIndex(e => new { e.BranchId, e.Status }).HasDatabaseName("IX_LND_Loans_Branch_Status");
         builder.HasIndex(e => new { e.CreditLineId, e.Status }).HasDatabaseName("IX_LND_Loans_Line_Status");
         builder.HasIndex(e => e.SourceInvoiceNumber).HasDatabaseName("IX_LND_Loans_SourceInvoiceNumber");
+        builder.HasIndex(e => e.DisplayReference).HasDatabaseName("IX_LND_Loans_DisplayReference").HasFilter("[DisplayReference] IS NOT NULL");
         builder.HasIndex(e => e.BulkChargeLineId).HasDatabaseName("IX_LND_Loans_BulkChargeLineId");
     }
 }
