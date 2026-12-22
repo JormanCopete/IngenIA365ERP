@@ -28,6 +28,30 @@ public sealed class PartesYExencionTests : IDisposable
 
     // -------------------------------------------------------------------------------------------------------- partes --
 
+    /// <summary>Feature 039: el cambio de partes sigue la misma política que la apertura.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Un_cotitular_sin_autorizacion_bloquea_o_advierte_segun_el_parametro(bool advierte)
+    {
+        var linea = await _c.LineaDeCaptacionAsync();
+        var cuenta = await _c.AbiertaAsync(_c.Apertura(linea, _c.Ana));
+        if (advierte)
+            _c.Parametro(IngenIA365ERP.Domain.Lending.Parameters.ParametrosDeCartera.AutorizacionesCuentaSinAutorizacion,
+                IngenIA365ERP.Domain.Lending.Parameters.ParametrosDeCartera.CuentaSinAutorizacionAdvertir);
+        _c.SinAutorizacion(_c.Beto);
+
+        var r = await _c.CambiarPartes().Handle(new SetMemberAccountPartiesCommand(cuenta.PublicId, HandlingMode.Joint,
+            [new MemberAccountPartyInput { PersonPublicId = _c.Beto.PublicId, Role = MemberAccountPartyRole.CoHolder }], [], null, "Entra un cotitular"), default);
+
+        r.IsSuccess.Should().Be(advierte, r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : string.Empty);
+        if (advierte)
+            r.Value.Warnings.Should().ContainSingle().Which.Should().Match<MemberAccountWarningDto>(w =>
+                w.Code == "Lending.Authorization.Missing" && w.PersonPublicId == _c.Beto.PublicId);
+        else
+            r.Error.Code.Should().Be("Lending.Authorization.Missing");
+    }
+
     [Fact]
     public async Task Cambiar_los_beneficiarios_cierra_el_conjunto_vigente_y_abre_el_siguiente_con_la_constancia()
     {

@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Compliance.HabeasData.Authorizations;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Configuration;
 using IngenIA365ERP.Domain.Entities.Lending.Origination;
@@ -173,13 +174,21 @@ public static class ErroresDeOriginacion
     public static Error FueraDeRango(string campo, object? minimo, object? maximo, string mensaje) => new ErrorConDatos(CodigoFueraDeRango, mensaje,
         new { field = campo, min = minimo, max = maximo, errors = new[] { new ErrorDeCampo(campo, CodigoFueraDeRango, mensaje) } });
 
+    /// <summary>
+    /// Falta la autorización del titular para la finalidad (422). Feature 039: sólo pide el soporte firmado cuando la finalidad lo exige siempre
+    /// (<see cref="AutorizacionGeneral.ExigeEvidenciaSiempre"/>); antes lo pedía para todas, también para las que se registran sin él.
+    /// </summary>
     public static Error SinAutorizacion(Guid persona, string nombre, DataAuthorizationPurpose finalidad) => new ErrorConDatos(CodigoSinAutorizacion,
-        $"Falta la autorización de {nombre} para {Finalidad(finalidad)}. Regístrela con su evidencia.",
+        $"Falta la autorización de {nombre} para {Finalidad(finalidad)}. "
+        + (AutorizacionGeneral.ExigeEvidenciaSiempre(finalidad) ? "Regístrela con el soporte firmado." : "Regístrela y vuelva a intentarlo."),
         new
         {
             personPublicId = persona,
             purpose = finalidad.ToString(),
-            howToFix = "Registre la autorización en la solicitud (con su evidencia firmada) o en Cumplimiento › Habeas data.",
+            requiresEvidence = AutorizacionGeneral.ExigeEvidenciaSiempre(finalidad),
+            howToFix = AutorizacionGeneral.ExigeEvidenciaSiempre(finalidad)
+                ? "Registre la autorización con su soporte firmado en Cartera › Autorizaciones del titular."
+                : "Registre la autorización ahí mismo o en Cartera › Autorizaciones del titular.",
         });
 
     public static Error SinCorreo(Guid persona, string nombre) => new ErrorConDatos(CodigoSinCorreo,

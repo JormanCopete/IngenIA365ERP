@@ -1,4 +1,5 @@
 using FluentAssertions;
+using IngenIA365ERP.Application.Common.Audit;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Lending.Deposits.Accounts;
 using IngenIA365ERP.Application.Tests.Lending.Sessions;
@@ -318,6 +319,42 @@ public sealed class AperturaDeCuentasTests : IDisposable
 
         r.Error.Code.Should().Be("Lending.Authorization.Missing");
         GobiernoDePrueba.Datos(r.Error).GetProperty("personPublicId").GetGuid().Should().Be(_c.Beto.PublicId);
+        // Feature 039: el tratamiento general no exige soporte; el mensaje no lo pide.
+        r.Error.Message.Should().NotContain("evidencia").And.NotContain("soporte");
+        GobiernoDePrueba.Datos(r.Error).GetProperty("requiresEvidence").GetBoolean().Should().BeFalse();
+        (await _c.G.Db.MemberAccounts.CountAsync()).Should().Be(0);
+    }
+
+    /// <summary>Feature 039: con «Advertir» la cuenta se abre, la respuesta dice de quién falta y queda en la auditoría, sin nombres.</summary>
+    [Fact]
+    public async Task Con_Advertir_se_abre_sin_autorizacion_con_el_aviso_y_la_constancia()
+    {
+        var linea = await _c.LineaDeCaptacionAsync();
+        _c.Parametro(ParametrosDeCartera.AutorizacionesCuentaSinAutorizacion, ParametrosDeCartera.CuentaSinAutorizacionAdvertir);
+        _c.SinAutorizacion(_c.Ana);
+        _c.SinAutorizacion(_c.Beto);
+
+        var cuenta = await _c.AbiertaAsync(_c.Apertura(linea, _c.Ana, [Cotitular(_c.Beto)]));
+
+        cuenta.Status.Should().Be(MemberAccountStatus.Active, "la falta de autorización avisa, no retiene");
+        cuenta.Warnings.Should().OnlyContain(w => w.Code == "Lending.Authorization.Missing");
+        cuenta.Warnings.Select(w => w.PersonPublicId).Should().BeEquivalentTo(new Guid?[] { _c.Ana.PublicId, _c.Beto.PublicId });
+        (await _c.G.Db.AuditOutbox.AsNoTracking().ToListAsync())
+            .Select(f => AuditoriaEncadenada.LeerCarga(f.PayloadJson!)).Should().ContainSingle(e => e.Action == AuditEventTypes.LendingAccountWithoutAuthorization)
+            .Which.EntityPublicId.Should().Be(cuenta.PublicId.ToString());
+    }
+
+    [Fact]
+    public async Task Con_Advertir_y_todos_autorizados_no_hay_aviso_ni_constancia()
+    {
+        var linea = await _c.LineaDeCaptacionAsync();
+        _c.Parametro(ParametrosDeCartera.AutorizacionesCuentaSinAutorizacion, ParametrosDeCartera.CuentaSinAutorizacionAdvertir);
+
+        var cuenta = await _c.AbiertaAsync(_c.Apertura(linea, _c.Ana));
+
+        cuenta.Warnings.Should().BeEmpty();
+        (await _c.G.Db.AuditOutbox.AsNoTracking().ToListAsync())
+            .Select(f => AuditoriaEncadenada.LeerCarga(f.PayloadJson!).Action).Should().NotContain(AuditEventTypes.LendingAccountWithoutAuthorization);
     }
 
     [Fact]

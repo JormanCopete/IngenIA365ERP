@@ -187,6 +187,10 @@ public sealed class PlataformaParaCarteraTests(CentralIdentityApiFixture fx)
         {
             title = "Política de tratamiento de datos", contentMarkdown = "Texto de la política para las e2e.", effectiveFrom = DateTime.UtcNow,
         })).IsSuccessStatusCode.Should().BeTrue("hace falta una política vigente para registrar la autorización");
+        // Feature 039: el estado por finalidad dice que falta y que la cooperativa exige el soporte; después de registrarla, que está vigente.
+        var antes = await EstadoDelTratamientoAsync(http, admin, titular);
+        antes.GetProperty("status").GetString().Should().Be("Missing");
+        antes.GetProperty("requiresEvidence").GetBoolean().Should().BeTrue();
         var evidencia = await SubirEvidenciaAsync(http, admin, titular);
         var sinEvidencia = await InventarioE2E.MandarAsync(http, admin, HttpMethod.Post, Autorizaciones, new
         {
@@ -198,6 +202,9 @@ public sealed class PlataformaParaCarteraTests(CentralIdentityApiFixture fx)
             personPublicId = titular, purpose = "GeneralTreatment", evidenceAttachmentPublicId = evidencia, grantedAt = DateTime.UtcNow,
         });
         autorizada.StatusCode.Should().Be(HttpStatusCode.Created, await autorizada.Content.ReadAsStringAsync());
+        var despues = await EstadoDelTratamientoAsync(http, admin, titular);
+        despues.GetProperty("status").GetString().Should().Be("Active");
+        despues.GetProperty("hasEvidence").GetBoolean().Should().BeTrue();
         var historial = await InventarioE2E.ExitoAsync(http, admin, HttpMethod.Get, $"{Autorizaciones}?personPublicId={titular}");
         historial.ToString().Should().Contain(evidencia.ToString(), "la autorización cita su evidencia");
 
@@ -211,6 +218,11 @@ public sealed class PlataformaParaCarteraTests(CentralIdentityApiFixture fx)
     }
 
     // ------------------------------------------------------------------------------------------ ayudantes --
+
+    /// <summary>Feature 039: el tratamiento general (finalidad 1) en <c>GET …/authorizations/status</c>.</summary>
+    private static async Task<JsonElement> EstadoDelTratamientoAsync(HttpClient http, string token, Guid persona) =>
+        (await InventarioE2E.ExitoAsync(http, token, HttpMethod.Get, $"{Autorizaciones}/status?personPublicId={persona}"))
+            .GetProperty("items").EnumerateArray().Single(i => i.GetProperty("purpose").GetInt32() == 1);
 
     private static bool EsRepeticion(HttpResponseMessage resp) =>
         resp.Headers.TryGetValues(Repetida, out var valores) && valores.Any(v => string.Equals(v, "true", StringComparison.OrdinalIgnoreCase));

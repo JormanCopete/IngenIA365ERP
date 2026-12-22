@@ -217,7 +217,9 @@ public sealed class ConstituteTermDepositCommandHandler(
         }, ct);
         if (abierta.IsFailure) return Falla(abierta.Error);
         var cuentaCreada = await db.MemberAccounts.AsNoTracking().FirstAsync(a => a.Id == abierta.Value.Cuenta.Id, ct);
-        return Result.Success(await RespuestasDeCdat.DtoAsync(db, lector, cuentaCreada, hoy, ct));
+        var dto = await RespuestasDeCdat.DtoAsync(db, lector, cuentaCreada, hoy, ct);
+        // Feature 039: los avisos de la apertura (una parte sin autorización de tratamiento de datos, una coincidencia en listas) llegan a la pantalla.
+        return Result.Success(abierta.Value.Avisos.Count == 0 ? dto : dto with { Account = dto.Account with { Warnings = abierta.Value.Avisos } });
     }
 
     /// <summary>
