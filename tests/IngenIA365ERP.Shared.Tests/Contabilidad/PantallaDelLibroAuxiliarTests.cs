@@ -85,6 +85,16 @@ public sealed class PantallaDelLibroAuxiliarTests : PruebaDelKit
         c.WaitForAssertion(() => Formatos().Should().Equal("Exportar"));
     }
 
+    /// <summary>2026-12-21: con «Mostrar movimientos de cada cuenta» recordado, entrar al libro mostraba un error; ahora dice qué elegir.</summary>
+    [Fact]
+    public void Entrar_sin_cuenta_no_consulta_ni_da_error()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/contabilidad/libro-auxiliar?from=2026-01-01&to=2026-12-31&showEntries=true");
+        var c = Render<LibroAuxiliar>();
+        c.WaitForAssertion(() => c.Markup.Should().Contain("una cuenta, un rango de cuentas o una rama y pulse"));
+        Consultas.Should().Be(0);
+    }
+
     private static HttpResponseMessage Responder(HttpRequestMessage req)
     {
         var ruta = req.RequestUri!.AbsolutePath;
@@ -115,6 +125,7 @@ public sealed class PantallaDelLibroAuxiliarTests : PruebaDelKit
         servicios.AddSingleton(auth);
         servicios.AddSingleton<INotificationService>(avisos);
         servicios.AddSingleton(new ContabilidadClient(http, auth));
+        servicios.AddSingleton(new IngenIA365ERP.Shared.Services.Core.PersonasClient(http, auth));
         servicios.AddSingleton(new PermisosDelUsuario(http, auth, estado, avisos));
         servicios.AddScoped(sp => new PreferenciasClient(http, auth, sp.GetRequiredService<IJSRuntime>(), NullLogger<PreferenciasClient>.Instance));
         servicios.AddScoped(sp => new DescargaDeArchivos(sp.GetRequiredService<IJSRuntime>()));

@@ -23,6 +23,8 @@ Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí só
   navegar del informe al libro.
 - **Los filtros de los informes** (`FiltrosDeInforme`) dicen el alcance de sucursal del usuario y, si queda vacío, por qué el
   informe sale vacío.
+- **Cómo se lee un informe** (pesos, miles o millones; acumulado; comparado) va en `PresentacionDelInforme`, igual en Estados financieros e Informes;
+  lo resuelve el servidor (`PresentedReportQuery`) y qué ofrece cada informe lo dice `FiltrosPorVista`. Al libro auxiliar se va en pesos.
 - **Las cargas por plantilla** (auxiliares, apertura, formularios, exógena) son todo o nada: la pantalla muestra cada error con su
   fila y su columna.
 - **Las subcarpetas `Cartera/`, `Inventario/`, `Recaudo/` y `Tesoreria/`** son las matrices y la completitud de cada módulo: ese
