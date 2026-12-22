@@ -15,7 +15,7 @@
             @switch (Tipo)
             {
                 case TipoDeBusqueda.Cuenta:
-                    <BuscadorDeCuenta Modulo="CNT" AutoEnfocar="true" TerminoInicial="@TerminoInicial" CuentaChanged="@CuentaElegidaAsync" />
+                    <BuscadorDeCuenta Modulo="CNT" AutoEnfocar="true" ListaFija="true" TerminoInicial="@TerminoInicial" CuentaChanged="@CuentaElegidaAsync" />
                     <p class="texto-tenue">Código o nombre: sólo cuentas de movimiento, activas y habilitadas para Contabilidad. ↑ ↓ recorren, Enter elige, Esc cierra.</p>
                     break;
                 case TipoDeBusqueda.Tercero:

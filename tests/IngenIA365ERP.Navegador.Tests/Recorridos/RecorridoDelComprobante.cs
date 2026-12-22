@@ -41,9 +41,20 @@ public abstract class RecorridoDelComprobante(ProductoCompleto producto, ITestOu
     {
         ConElKit = conElKit;
         await VentanasDelUsuarioAsync(token, conElKit ? "[\"comprobante-contable\"]" : "[]");
+        // Con todas las columnas a la vista y el detalle en la línea, para llamar a las celdas por su posición. Lo automático lo recorre SinDesplazamientoHorizontalRecorrido.
+        await VistaDelUsuarioAsync(token, "[\"cuenta\",\"tercero\",\"cruce\",\"centro\",\"sucursal\",\"base\"]", "linea");
         try { await recorrer(); }
         finally { if (conElKit) await VentanasDelUsuarioAsync(token, "[]"); }
     }
+
+    /// <summary>2026-12-21: las columnas y el detalle que eligió el usuario; nulos, lo automático. Los tamaños quedan normales.</summary>
+    protected Task VistaDelUsuarioAsync(string token, string? columnas, string? detalle, string? tamano = null) => PreferenciasAsync(token, new()
+    {
+        ["contabilidad.comprobante.columnas"] = columnas!, ["contabilidad.comprobante.detalle"] = detalle!,
+        ["contabilidad.comprobante.ancho-de-campos"] = tamano!, ["contabilidad.comprobante.tamano-de-letra"] = tamano!, ["contabilidad.comprobante.tamano-de-botones"] = tamano!,
+    });
+
+    protected ILocator Franja => Contenido.Locator(".franja-del-comprobante");
 
     protected async Task FotoAsync(string nombreDeLaFoto, params ILocator[] mascaras)
     {
@@ -128,6 +139,18 @@ public abstract class RecorridoDelComprobante(ProductoCompleto producto, ITestOu
         await Celda(linea, columna).Locator("input").FocusAsync();
         await CursorEnCeldaAsync(linea, columna, "foco en el importe");
         await DigitarValorAsync(cifras, $"importe de la línea {linea}");
+    }
+
+    /// <summary>
+    /// El cursor que ya llegó a su campo sigue ahí pasado un segundo. El diálogo de Syncfusion termina de cerrarse 400 ms después y se lo quitaba: con F7 y
+    /// F8 quedaba en la página y con F2 volvía al campo desde el que se abrió.
+    /// </summary>
+    protected async Task ElCursorSigueAsync(string ventana)
+    {
+        await Pagina.EvaluateAsync("() => { window.__cursor = document.activeElement; }");
+        await Task.Delay(1100);
+        (await Pagina.EvaluateAsync<bool>("() => document.activeElement === window.__cursor")).Should()
+            .BeTrue($"un segundo después de cerrar la ventana de {ventana} el cursor sigue en su campo, y está en «{await Teclado.FocoAsync(Pagina)}»");
     }
 
     /// <summary>Lo que cambia con el día o la hora: las fechas y el «Borrador guardado 10:20:30».</summary>

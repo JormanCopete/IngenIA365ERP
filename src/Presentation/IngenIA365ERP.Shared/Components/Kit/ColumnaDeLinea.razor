@@ -45,6 +45,9 @@
 
     [Parameter] public bool Visible { get; set; } = true;
 
+    /// <summary>Una clase para su título (la grilla de ancho fijo del comprobante toma de él el ancho de la columna).</summary>
+    [Parameter] public string? ClaseDelTitulo { get; set; }
+
     /// <summary>Un contenido propio en vez del valor.</summary>
     [Parameter] public RenderFragment<TLinea>? ChildContent { get; set; }
 
@@ -65,6 +68,8 @@
     internal string LoQueSeVeDe(TLinea linea) => $"{Valor?.Invoke(linea)}|{SiVacia?.Invoke(linea)}|{Bloqueada?.Invoke(linea)}";
 
     private string ClaveDeCelda => Clave ?? Titulo.ToLowerInvariant().Replace(' ', '-');
+
+    internal string? ClaseDeSuTitulo => ClaseDelTitulo is null ? Clase : $"{Clase} {ClaseDelTitulo}".Trim();
 
     internal string? Clase => MedidasDelKit.EsNumerica(Formato) ? "numero" : null;
 

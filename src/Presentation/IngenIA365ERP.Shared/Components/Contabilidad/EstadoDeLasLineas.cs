@@ -23,6 +23,9 @@ public interface IPantallaDeLineas
     bool BuscaEnVentana { get; }
     Guid? SucursalPropuesta { get; }
 
+    /// <summary>El detalle se digita en la línea; si no, con un botón que abre su ventana (2026-12-21).</summary>
+    bool DetalleEnLaLinea => true;
+
     /// <summary>Algo cambió: quien usa la grilla revalida y guarda.</summary>
     Task AvisarCambioAsync();
 
@@ -69,6 +72,47 @@ public sealed class EstadoDeLasLineas
         Seleccion.Marcar(numero - 1);
         Foco.ALaLinea(numero - 1);
     }
+
+    /// <summary>Al campo de un aviso; si no tiene celda propia o no se digita, al primer campo de su línea.</summary>
+    public void IrAlCampo(int numero, string campo)
+    {
+        if (numero < 1 || numero > Lineas.Count) return;
+        Seleccion.Marcar(numero - 1);
+        campo = campo == "Amount" ? "Debit" : campo;
+        if (CamposConCelda.Contains(campo) && (campo != "Detail" || pantalla.DetalleEnLaLinea)) Foco.AlCampo(numero - 1, campo);
+        else Foco.ALaLinea(numero - 1);
+    }
+
+    // ------------------------------------------------------------------------- el detalle en su ventana --
+
+    public bool VerDetalle { get; set; }
+    private int _lineaDelDetalle;
+    public int NumeroDelDetalle => _lineaDelDetalle + 1;
+    public string? TextoDelDetalle => _lineaDelDetalle < Lineas.Count ? Lineas[_lineaDelDetalle].Detalle : null;
+
+    /// <summary>El detalle de la línea: en su campo si está en la línea; si no, en la ventana.</summary>
+    public void AbrirDetalle(int i)
+    {
+        if (pantalla.SoloLectura || i < 0 || i >= Lineas.Count) return;
+        Seleccion.Marcar(i);
+        if (pantalla.DetalleEnLaLinea) Foco.AlCampo(i, "Detail");
+        else { _lineaDelDetalle = i; VerDetalle = true; }
+        pantalla.Redibujar();
+    }
+
+    public Task DetalleEscritoAsync(string? texto) =>
+        _lineaDelDetalle < Lineas.Count ? CambiarAsync(() => Lineas[_lineaDelDetalle].Detalle = texto) : Task.CompletedTask;
+
+    /// <summary>Al cerrar la ventana el cursor vuelve a la línea, al valor: de ahí Enter sigue a la siguiente.</summary>
+    public void DetalleCerrado()
+    {
+        VerDetalle = false;
+        if (_lineaDelDetalle < Lineas.Count) Foco.AlCampo(_lineaDelDetalle, Lineas[_lineaDelDetalle].Debito > 0 ? "Debit" : "Credit");
+    }
+
+    /// <summary>El último campo que se digita en la línea cuando el detalle no está en ella: su Enter lleva a la línea siguiente.</summary>
+    public bool EsElUltimo(LineaDeComprobanteModelo l, string campo) =>
+        !pantalla.DetalleEnLaLinea && campo == (l.Cuenta is { RequiresTaxBase: true } ? "TaxBase" : "Credit");
 
     /// <summary>Lleva el cursor a la primera línea (la crea si no hay).</summary>
     public async Task EnfocarPrimeraAsync()
@@ -201,7 +245,11 @@ public sealed class EstadoDeLasLineas
         await pantalla.AvisarCambioAsync();
     }
 
-    /// <summary>Enter en «Detalle»: a la línea siguiente o, en la última, una línea nueva que repite tercero, centro y sucursal.</summary>
+    /// <summary>Enter en un valor cuando es lo último que se digita en la línea; si no lo es, no hace nada y Enter avanza solo.</summary>
+    public Task EnterEnElValorAsync(KeyboardEventArgs e, int i, string campo) =>
+        i < Lineas.Count && EsElUltimo(Lineas[i], campo) ? UltimaCeldaAsync(e, i) : Task.CompletedTask;
+
+    /// <summary>Enter en el último campo («Detalle», o el valor si el detalle va aparte): a la línea siguiente o, en la última, una línea nueva que repite tercero, centro y sucursal.</summary>
     public async Task UltimaCeldaAsync(KeyboardEventArgs e, int i)
     {
         if (e.Key != "Enter" || e.ShiftKey || e.CtrlKey || e.AltKey) return;
@@ -214,12 +262,19 @@ public sealed class EstadoDeLasLineas
     public ErrorDeLineaDto? Error(int n, string campo) =>
         pantalla.Errores.FirstOrDefault(x => x.LineNumber == n && string.Equals(x.Field, campo, StringComparison.OrdinalIgnoreCase));
 
-    public string Clase(int n, string campo) => Error(n, campo) switch { null => "", { Bloquea: true } => "celda-error", _ => "celda-aviso" };
+    public string Clase(int n, params string[] campos) =>
+        campos.Select(c => Error(n, c)).Where(e => e is not null).ToList() switch { [] => "", var hay when hay.Any(e => e!.Bloquea) => "celda-error", _ => "celda-aviso" };
 
     /// <summary>Los errores y avisos de la línea en un solo texto, para saber si cambiaron (la línea del kit, que sólo se redibuja si cambió).</summary>
     public string ErroresDe(int n) => string.Join('|', pantalla.Errores.Where(x => x.LineNumber == n).Select(x => $"{x.Field}:{x.Bloquea}:{x.Message}"));
 
-    /// <summary>Los de la línea que no tienen una celda propia: van bajo el detalle.</summary>
-    public IEnumerable<ErrorDeLineaDto> Sueltos(int n) =>
-        pantalla.Errores.Where(x => x.LineNumber == n && !CamposConCelda.Contains(x.Field, StringComparer.OrdinalIgnoreCase));
+    /// <summary>Por qué está señalada la celda (al pasar el ratón); la franja de avisos lo dice completo.</summary>
+    public string? Motivo(int n, params string[] campos) =>
+        campos.Select(c => Error(n, c)?.Message).Where(m => m is not null).ToList() is { Count: > 0 } motivos ? string.Join(" ", motivos) : null;
+
+    /// <summary>Lo de la línea que no tiene una celda propia: se señala en su número.</summary>
+    public ErrorDeLineaDto? Suelto(int n) =>
+        pantalla.Errores.FirstOrDefault(x => x.LineNumber == n && !CamposConCelda.Contains(x.Field, StringComparer.OrdinalIgnoreCase));
+
+    public string ClaseDelNumero(int n) => Suelto(n) switch { null => "", { Bloquea: true } => "celda-error", _ => "celda-aviso" };
 }

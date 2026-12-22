@@ -11,7 +11,8 @@
 @* Líneas de un comprobante (feature 009, US3, FR-025..FR-027, U3): una fila por línea con la
    cuenta (buscador), tercero (PersonSearchPicker compacto), documento cruce, centro, sucursal,
    débito, crédito, base y detalle. Los campos que la cuenta no exige quedan deshabilitados; los
-   errores llegan de /validate y se pintan en la celda con su mensaje; los avisos no bloquean.
+   errores llegan de /validate y se señalan en la celda; el motivo se lee en la franja de avisos. Los avisos no bloquean.
+   2026-12-21 (pedido del dueño): sin desplazamiento horizontal. Se dibujan sólo las columnas a la vista (Columnas) y el detalle va con un botón.
    Feature 008, fase 2: si el tercero no existe y el usuario tiene Core.People.Create, el buscador ofrece crearlo en el
    diálogo compartido de personas con la marca «Tercero» premarcada; al guardar queda elegido en la línea.
    2026-11-16 (pedido del dueño, ventana transaccional como Comercial y Recaudo): las teclas las registra la página en teclado.js y
@@ -20,22 +21,22 @@
    foco sigue al campo siguiente. La línea activa se marca con una barra y se seleccionan varias como en Excel: clic, Shift+clic (rango),
    Ctrl+clic (suelta), Shift+↑/↓ (extiende). La sucursal arranca con la propuesta; centro y tipo de cruce se ponen solos si hay uno.
    036 (T435): la lógica vive en EstadoDeLasLineas y sus piezas (esta carpeta); aquí sólo se dibuja. *@
-<div class="lineas-del-comprobante">
+<div class="lineas-del-comprobante grilla-del-comprobante">
 <div class="tabla-desplazable" data-enter="avanza" @onkeydown="@(e => _estado.Seleccion.AlTeclear(e, _estado.Campo))" @onclick="_estado.Seleccion.AlSoltar">
     <table class="grilla-lineas">
         <thead>
             <tr>
                 <th class="numero numero-de-linea" title="Clic: seleccionar todas o ninguna" @onclick="_estado.Seleccion.AlternarTodas">#</th>
-                <th>Cuenta</th>
-                <th>Tercero</th>
-                <th>Doc. cruce</th>
-                <th>Centro</th>
-                <th>Sucursal</th>
-                <th class="numero">Débito</th>
-                <th class="numero">Crédito</th>
-                <th class="numero">Base</th>
-                <th>Detalle</th>
-                @if (!SoloLectura) { <th></th> }
+                <th class="col-cuenta">Cuenta</th>
+                @if (Columnas.Tercero) { <th class="col-tercero">Tercero</th> }
+                @if (Columnas.Cruce) { <th class="col-cruce">Doc. cruce</th> }
+                @if (Columnas.Centro) { <th class="col-centro">Centro</th> }
+                @if (Columnas.Sucursal) { <th class="col-sucursal">Sucursal</th> }
+                <th class="numero col-debito">Débito</th>
+                <th class="numero col-credito">Crédito</th>
+                @if (Columnas.Base) { <th class="numero col-base">Base</th> }
+                @if (Columnas.ConDetalle) { <th class="@(Columnas.DetalleEnLinea ? "col-detalle" : "col-boton-detalle")">@(Columnas.DetalleEnLinea ? "Detalle" : "Det.")</th> }
+                <th class="col-acciones"><span class="visualmente-oculto">Acciones</span></th>
             </tr>
         </thead>
         <tbody>
@@ -46,14 +47,16 @@
                 var l = Lineas[i];
                 var c = l.Cuenta;
                 <tr @key="l.Clave" id="@_estado.Foco.Fila(indice)" class="@_estado.Seleccion.ClaseDeFila(indice, l)" @onmousedown="@(e => _estado.Seleccion.AlPresionar(e, indice))" @onfocusin="() => _estado.Seleccion.AlEnfocar(indice)">
-                    <td class="numero numero-de-linea" data-etiqueta="Línea" title="Clic selecciona · Shift+clic rango · Ctrl+clic suma o quita">@n</td>
-                    <td id="@_estado.Foco.Celda(indice, "Account")" data-etiqueta="Cuenta" class="@_estado.Clase(n, "Account")" data-ayuda="@AyudaDelComprobante.Texto("Account")" @onfocusin='() => Campo("Account")'>
+                    <td class="numero numero-de-linea @_estado.ClaseDelNumero(n)" data-etiqueta="Línea" title="@(_estado.Suelto(n)?.Message ?? "Clic selecciona · Shift+clic rango · Ctrl+clic suma o quita")">@n</td>
+                    <td id="@_estado.Foco.Celda(indice, "Account")" data-etiqueta="Cuenta" class="@_estado.Clase(n, "Account")" title="@_estado.Motivo(n, "Account")" data-ayuda="@AyudaDelComprobante.Texto("Account")" @onfocusin='() => Campo("Account")'>
                         <BuscadorDeCuenta @ref="_estado.Foco.Cuentas[l.Clave]" Modulo="CNT" Compacto="true" MinimoParaListar="4" Deshabilitado="@SoloLectura" Cuenta="@c" SoloCodigo="@BuscaEnVentana"
                                           Ayuda="@AyudaDelComprobante.Texto("Account")" CuentaChanged="@(v => _estado.CuentaElegidaAsync(indice, v))"
                                           OnBuscarEnVentana="@(t => _estado.Busqueda.AbrirVentana(indice, "Account", t))" />
-                        @Hint(n, "Account")
+                        @Motivo(n, "Account")
                     </td>
-                    <td id="@_estado.Foco.Celda(indice, "Person")" data-etiqueta="Tercero" class="@_estado.Clase(n, "Person")" data-ayuda="@AyudaDelComprobante.Texto("Person")" @onfocusin='() => Campo("Person")'>
+                    @if (Columnas.Tercero)
+                    {
+                    <td id="@_estado.Foco.Celda(indice, "Person")" data-etiqueta="Tercero" class="@_estado.Clase(n, "Person")" title="@_estado.Motivo(n, "Person")" data-ayuda="@AyudaDelComprobante.Texto("Person")" @onfocusin='() => Campo("Person")'>
                         @if (SoloLectura)
                         {
                             <span>@(l.Tercero is null ? "" : $"{l.Tercero.IdentificationNumber} {l.Tercero.FullName}")</span>
@@ -73,9 +76,12 @@
                         {
                             <span class="texto-tenue" title="La cuenta no exige tercero">—</span>
                         }
-                        @Hint(n, "Person")
+                        @Motivo(n, "Person")
                     </td>
-                    <td id="@_estado.Foco.Celda(indice, "CrossDocument")" data-etiqueta="Doc. cruce" class="@_estado.Clase(n, "CrossDocument")" data-ayuda="@AyudaDelComprobante.Texto("CrossDocument")" @onfocusin='() => Campo("CrossDocument")'>
+                    }
+                    @if (Columnas.Cruce)
+                    {
+                    <td id="@_estado.Foco.Celda(indice, "CrossDocument")" data-etiqueta="Doc. cruce" class="@_estado.Clase(n, "CrossDocument")" title="@_estado.Motivo(n, "CrossDocument")" data-ayuda="@AyudaDelComprobante.Texto("CrossDocument")" @onfocusin='() => Campo("CrossDocument")'>
                         @if (SoloLectura)
                         {
                             <span>@l.TipoCruce @l.NumeroCruce</span>
@@ -95,9 +101,12 @@
                                 }
                             </div>
                         }
-                        @Hint(n, "CrossDocument")
+                        @Motivo(n, "CrossDocument")
                     </td>
-                    <td id="@_estado.Foco.Celda(indice, "CostCenter")" data-etiqueta="Centro" class="@_estado.Clase(n, "CostCenter")" data-ayuda="@AyudaDelComprobante.Texto("CostCenter")" @onfocusin='() => Campo("CostCenter")'>
+                    }
+                    @if (Columnas.Centro)
+                    {
+                    <td id="@_estado.Foco.Celda(indice, "CostCenter")" data-etiqueta="Centro" class="@_estado.Clase(n, "CostCenter")" title="@_estado.Motivo(n, "CostCenter")" data-ayuda="@AyudaDelComprobante.Texto("CostCenter")" @onfocusin='() => Campo("CostCenter")'>
                         @if (SoloLectura)
                         {
                             <span>@Nombre(Centros, l.CentroPublicId)</span>
@@ -109,9 +118,12 @@
                                 @foreach (var cc in Centros) { <option value="@cc.PublicId">@cc.Name</option> }
                             </select>
                         }
-                        @Hint(n, "CostCenter")
+                        @Motivo(n, "CostCenter")
                     </td>
-                    <td id="@_estado.Foco.Celda(indice, "Branch")" data-etiqueta="Sucursal" class="@_estado.Clase(n, "Branch")" data-ayuda="@AyudaDelComprobante.Texto("Branch")" @onfocusin='() => Campo("Branch")'>
+                    }
+                    @if (Columnas.Sucursal)
+                    {
+                    <td id="@_estado.Foco.Celda(indice, "Branch")" data-etiqueta="Sucursal" class="@_estado.Clase(n, "Branch")" title="@_estado.Motivo(n, "Branch")" data-ayuda="@AyudaDelComprobante.Texto("Branch")" @onfocusin='() => Campo("Branch")'>
                         @if (SoloLectura)
                         {
                             <span>@Nombre(Sucursales, l.SucursalPublicId)</span>
@@ -126,29 +138,42 @@
                                 @foreach (var s in Sucursales) { <option value="@s.PublicId">@s.Name</option> }
                             </select>
                         }
-                        @Hint(n, "Branch")
+                        @Motivo(n, "Branch")
                     </td>
-                    <td id="@_estado.Foco.Celda(indice, "Debit")" data-etiqueta="Débito" class="numero @_estado.Clase(n, "Debit")" data-ayuda="@AyudaDelComprobante.Texto("Amount")" @onfocusin='() => Campo("Amount")'>
+                    }
+                    <td id="@_estado.Foco.Celda(indice, "Debit")" data-etiqueta="Débito" class="numero @_estado.Clase(n, "Debit", "Amount")" title="@_estado.Motivo(n, "Debit", "Amount")" data-enter="@EnterPropio(l, "Debit")" data-prevenir="@(EnterPropio(l, "Debit") is null ? null : "Enter")" @onkeydown="@(e => _estado.EnterEnElValorAsync(e, indice, "Debit"))" data-ayuda="@AyudaDelComprobante.Texto("Amount")" @onfocusin='() => Campo("Amount")'>
                         @if (SoloLectura) { <span>@(l.Debito > 0 ? l.Debito.ToString("N2") : "")</span> }
                         else { <CampoDeValor Valor="@(l.Debito == 0 ? null : l.Debito)" Decimales="2" DecimalesSoloSiHay="true" Ayuda="@AyudaDelComprobante.Texto("Amount")" ValorChanged="@(v => _estado.CambiarAsync(() => { l.Debito = v ?? 0m; if (l.Debito > 0) l.Credito = 0; }))" /> }
-                        @Hint(n, "Debit")@Hint(n, "Amount")
+                        @Motivo(n, "Debit", "Amount")
                     </td>
-                    <td id="@_estado.Foco.Celda(indice, "Credit")" data-etiqueta="Crédito" class="numero @_estado.Clase(n, "Credit")" data-ayuda="@AyudaDelComprobante.Texto("Amount")" @onfocusin='() => Campo("Amount")'>
+                    <td id="@_estado.Foco.Celda(indice, "Credit")" data-etiqueta="Crédito" class="numero @_estado.Clase(n, "Credit", "Amount")" title="@_estado.Motivo(n, "Credit", "Amount")" data-enter="@EnterPropio(l, "Credit")" data-prevenir="@(EnterPropio(l, "Credit") is null ? null : "Enter")" @onkeydown="@(e => _estado.EnterEnElValorAsync(e, indice, "Credit"))" data-ayuda="@AyudaDelComprobante.Texto("Amount")" @onfocusin='() => Campo("Amount")'>
                         @if (SoloLectura) { <span>@(l.Credito > 0 ? l.Credito.ToString("N2") : "")</span> }
                         else { <CampoDeValor Valor="@(l.Credito == 0 ? null : l.Credito)" Decimales="2" DecimalesSoloSiHay="true" Ayuda="@AyudaDelComprobante.Texto("Amount")" ValorChanged="@(v => _estado.CambiarAsync(() => { l.Credito = v ?? 0m; if (l.Credito > 0) l.Debito = 0; }))" /> }
-                        @Hint(n, "Credit")
+                        @Motivo(n, "Credit")
                     </td>
-                    <td id="@_estado.Foco.Celda(indice, "TaxBase")" data-etiqueta="Base" class="numero @_estado.Clase(n, "TaxBase")" data-ayuda="@AyudaDelComprobante.Texto("TaxBase")" @onfocusin='() => Campo("TaxBase")'>
+                    @if (Columnas.Base)
+                    {
+                    <td id="@_estado.Foco.Celda(indice, "TaxBase")" data-etiqueta="Base" class="numero @_estado.Clase(n, "TaxBase")" title="@_estado.Motivo(n, "TaxBase")" data-enter="@EnterPropio(l, "TaxBase")" data-prevenir="@(EnterPropio(l, "TaxBase") is null ? null : "Enter")" @onkeydown="@(e => _estado.EnterEnElValorAsync(e, indice, "TaxBase"))" data-ayuda="@AyudaDelComprobante.Texto("TaxBase")" @onfocusin='() => Campo("TaxBase")'>
                         @if (SoloLectura) { <span>@(l.Base is { } b ? b.ToString("N2") : "")</span> }
                         else { <CampoDeValor Valor="@l.Base" Decimales="2" DecimalesSoloSiHay="true" Deshabilitado="@(c is not { RequiresTaxBase: true })" Ayuda="@AyudaDelComprobante.Texto("TaxBase")" ValorChanged="@(v => _estado.CambiarAsync(() => l.Base = v))" /> }
-                        @Hint(n, "TaxBase")
+                        @Motivo(n, "TaxBase")
                     </td>
-                    <td id="@_estado.Foco.Celda(indice, "Detail")" data-etiqueta="Detalle" class="@_estado.Clase(n, "Detail")" data-ayuda="@AyudaDelComprobante.Texto("Detail")" @onfocusin='() => Campo("Detail")'>
+                    }
+                    @if (Columnas.DetalleEnLinea)
+                    {
+                    <td id="@_estado.Foco.Celda(indice, "Detail")" data-etiqueta="Detalle" class="@_estado.Clase(n, "Detail")" title="@_estado.Motivo(n, "Detail")" data-ayuda="@AyudaDelComprobante.Texto("Detail")" @onfocusin='() => Campo("Detail")'>
                         @if (SoloLectura) { <span>@l.Detalle</span> }
                         else { <input class="e-input" value="@l.Detalle" maxlength="200" placeholder="Detalle de la línea" @onchange="@(e => _estado.CambiarAsync(() => l.Detalle = Texto(e)))" data-enter="propio" @onkeydown="@(e => _estado.UltimaCeldaAsync(e, indice))" /> }
-                        @Hint(n, "Detail")
-                        @foreach (var otro in _estado.Sueltos(n)) { <span class="hint @(otro.Bloquea ? "texto-peligro" : "texto-alerta")">@otro.Message</span> }
+                        @Motivo(n, "Detail")
                     </td>
+                    }
+                    else if (Columnas.ConDetalle)
+                    {
+                    <td id="@_estado.Foco.Celda(indice, "Detail")" data-etiqueta="Detalle" class="@_estado.Clase(n, "Detail")" title="@_estado.Motivo(n, "Detail")">
+                        <BotonDelDetalle Numero="@n" Texto="@l.Detalle" AlAbrir="@(() => _estado.AbrirDetalle(indice))" />
+                        @Motivo(n, "Detail")
+                    </td>
+                    }
                     @if (!SoloLectura)
                     {
                         <td class="linea-acciones">
@@ -161,7 +186,7 @@
                 @* 2026-12-03 (pedido del dueño): bajo la línea que se está digitando, una segunda de sólo lectura con el saldo de cada campo. *@
                 @if (!SoloLectura && _estado.Seleccion.MuestraSaldos(indice))
                 {
-                    <FilaDeSaldosDeLinea @key="@("saldos")" Linea="@l" Lineas="@Lineas" Fecha="@Fecha" Columnas="11" />
+                    <FilaDeSaldosDeLinea @key="@("saldos")" Linea="@l" Lineas="@Lineas" Fecha="@Fecha" Columnas="@Columnas" />
                 }
             }
         </tbody>
@@ -182,6 +207,7 @@
                                OnTercero="@(p => _estado.TerceroElegidoAsync(_estado.Saldos.Indice, p))" OnCrearTercero="@(t => _estado.AbrirAlta(_estado.Saldos.Indice, t))" />
     <VentanaDeDocumentosCruce @bind-Visible="_estado.Saldos.VerCruces" Cuenta="@_estado.Saldos.Linea?.Cuenta" Tercero="@_estado.Saldos.Linea?.Tercero" Fecha="@Fecha"
                               TiposDeCruce="@TiposDeCruce" TipoPropuesto="@_estado.Saldos.Linea?.TipoCruce" OnElegido="@_estado.Saldos.CruceElegidoAsync" />
+    <DetalleDeLinea Visible="_estado.VerDetalle" VisibleChanged="@(v => { if (!v) _estado.DetalleCerrado(); })" Numero="@_estado.NumeroDelDetalle" Texto="@_estado.TextoDelDetalle" OnAceptar="@_estado.DetalleEscritoAsync" />
     <ConfirmDialog @bind-Visible="_estado.ConfirmarQuitar" Title="Quitar líneas" ConfirmText="Quitar" OnConfirm="@(() => _estado.QuitarAsync(_estado.PorQuitar))"
                    Message="@($"Se quitan las {_estado.PorQuitar.Count} líneas seleccionadas. ¿Continuar?")" />
 }
@@ -206,6 +232,9 @@
     /// <summary>2026-12-02: la línea activa cambió (para el panel de saldos). Se avisa después de pintar.</summary>
     [Parameter] public EventCallback OnLineaActiva { get; set; }
 
+    /// <summary>2026-12-21: las columnas a la vista y cómo se digita el detalle; las decide la ventana (EstadoDelComprobante.Columnas).</summary>
+    [Parameter] public ColumnasDeLaGrilla Columnas { get; set; } = ColumnasDeLaGrilla.Todas;
+
     // 036 (etapa 4, T435): la lógica vive en EstadoDeLasLineas (esta carpeta); estos métodos son los que llama la página del comprobante.
     private EstadoDeLasLineas _estado = default!;
     private bool _puedeCrearPersona;
@@ -228,6 +257,18 @@
         return InvokeAsync(StateHasChanged);
     }
 
+    public Task IrAlCampoAsync(int numero, string campo)
+    {
+        _estado.IrAlCampo(numero, campo);
+        return InvokeAsync(StateHasChanged);
+    }
+
+    public Task DetalleAsync()
+    {
+        if (HayActiva) _estado.AbrirDetalle(_estado.Seleccion.Indice);
+        return Task.CompletedTask;
+    }
+
     public Task EnfocarPrimeraAsync() => _estado.EnfocarPrimeraAsync();
     public Task NuevaLineaAsync() => _estado.NuevaAsync();
     public Task DuplicarAsync() => HayActiva ? _estado.DuplicarAsync(_estado.Seleccion.Indice) : Task.CompletedTask;
@@ -239,6 +280,7 @@
     public Task DocumentosCruceAsync() => _estado.Saldos.CrucesAsync();
 
     Task IPantallaDeLineas.AvisarCambioAsync() => OnCambio.InvokeAsync();
+    bool IPantallaDeLineas.DetalleEnLaLinea => Columnas.DetalleEnLinea;
     void IPantallaDeLineas.Redibujar() => StateHasChanged();
 
     protected override void OnInitialized() => _estado = new EstadoDeLasLineas(this, Personas, Notification, JS);
@@ -261,7 +303,10 @@
         return OnCampo.InvokeAsync(campo);
     }
 
-    private RenderFragment? Hint(int n, string campo) => _estado.Error(n, campo) is { } e ? @<span class="hint">@e.Message</span> : null;
+    // El motivo se lee en la franja de avisos y al pasar el ratón: escrito bajo el campo ensanchaba la columna. Aquí queda para el lector de pantalla.
+    private RenderFragment? Motivo(int n, params string[] campos) => _estado.Motivo(n, campos) is { } texto ? @<span class="visualmente-oculto">@texto</span> : null;
+
+    private string? EnterPropio(LineaDeComprobanteModelo l, string campo) => _estado.EsElUltimo(l, campo) ? "propio" : null;
 
     private static string? Texto(Microsoft.AspNetCore.Components.ChangeEventArgs e) => string.IsNullOrWhiteSpace(e.Value?.ToString()) ? null : e.Value!.ToString();
     private static Guid? Guid(Microsoft.AspNetCore.Components.ChangeEventArgs e) => System.Guid.TryParse(e.Value?.ToString(), out var g) ? g : null;

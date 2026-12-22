@@ -11,6 +11,8 @@ Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí só
   `EstadoDeLaListaDeComprobantes`). Un cambio de comportamiento va en ellas; uno de dibujo, en las dos versiones. Los recorridos corren con las dos.
 - **Nada que mueva las filas se dibuja entre presionar y soltar el ratón**: el navegador no daría el clic (`SeleccionDeLineas`). Lo que se dice
   de todo el comprobante va, en la versión con el kit, en el pie.
+- **Ningún aviso va dentro de una celda** (2026-12-21): ensanchaba la grilla. La celda se marca y el texto va en `FranjaDeAvisos`, de alto fijo. Las
+  columnas van en porcentaje y las que se ven las decide `VistaDeDigitacion`; lo que hace falta corregir nunca queda oculto.
 - **Los saldos de la línea activa** (tercero, documento cruce, centro, sucursal) los leen `FilaDeSaldosDeLinea`,
   `VentanaDeTercerosConSaldo` y `VentanaDeDocumentosCruce` de una `IFuenteDeSaldosContables`. Las notas de ajuste de Cartera usan
   estos mismos componentes con su propia fuente: un cambio aquí se prueba allá.
