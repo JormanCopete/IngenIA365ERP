@@ -143,4 +143,7 @@ along with its companion artifacts:
 The 036 makes Syncfusion the UI standard in stages: a measured trial (0), a browser safety net with Playwright (1), agent context and
 architecture tests with shrink-only pending lists (2), a component kit over Syncfusion (3) and the 10 most used windows moved to the kit
 behind a per-cooperative and per-user switch (4). It changes no database, API or business rule.
+
+In parallel, `canal/` and the ERP `Channel` module follow [specs/039-cuenta365-multiempresa/plan.md](specs/039-cuenta365-multiempresa/plan.md)
+(Cuenta365: per-company options, public zone, personal finances, content, payments, voting and events, in six deliveries).
 <!-- SPECKIT END -->

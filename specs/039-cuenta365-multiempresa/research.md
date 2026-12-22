@@ -31,3 +31,55 @@ Google Play, además, con un **enlace web** declarado en la ficha de seguridad d
 
 Fuentes: <https://developer.apple.com/support/offering-account-deletion-in-your-app>,
 <https://support.google.com/googleplay/android-developer/answer/13327111>.
+
+## R3 · Dónde vive el catálogo (D1, D2, D4)
+
+**Decisión**: en el código del ERP (`CatalogoDeOpciones`), como `ModulosHabilitables`. La disponibilidad, en la base administrativa; lo que
+enciende la empresa, en su base. El ERP publica la lista resuelta en `GET /tenants`.
+**Porqué**: una opción necesita una pantalla y rutas que la atiendan, y eso es una versión. Con la lista resuelta en un solo lugar no hay
+dos copias de las reglas. Es el mismo patrón que ya administra el maestro.
+**Descartado**: catálogo en tabla (permitiría encender lo que no existe); configurar en el canal (el canal no tiene administración y las
+empresas ya trabajan en el ERP).
+
+## R4 · Requisitos (FR-016)
+
+| Opción | Requisito |
+|---|---|
+| Mis productos | Algún concepto publicado que no sea servicio del vehículo |
+| Pagar en línea | Algún concepto, que no sea servicio, con destino de pago activo |
+| Servicios del vehículo | El concepto publicado con destino activo |
+| Extractos y certificados | Algún concepto que publique extracto o certificado |
+| Solicitar un crédito | Alguna línea de crédito activa publicada |
+| Mis pagos | Ninguno: el historial se ve aunque ya no se pueda pagar |
+
+Son las condiciones con que esas pantallas ya deciden si tienen algo que mostrar. No se exige credencial verificada: hoy tampoco, y en
+desarrollo no se puede verificar.
+
+## R5 · Orden de despliegue (D5)
+
+`tenants.options` nace nula. Nula es «el ERP todavía no manda opciones» y se lee como las seis de hoy, encendidas. Una lista vacía es otra
+cosa: la empresa apagó todo. Si el ERP no conoce `GET /platform` (404), el canal conserva lo que tenga y lo dice en el log.
+
+## R6 · Comprobación en el servidor (FR-015, D6)
+
+El acotamiento ya vuelve a leer la habilitación en cada petición; esa misma consulta trae ahora las opciones, así que comprobar no cuesta
+otra. Cada ruta declara qué opciones la abren. Sin opciones en el contexto la ruta **se niega**: olvidar el acotamiento no abre nada.
+
+Quedan abiertas a propósito: consultar un pago por su identificador y descargar su comprobante (un pago en curso termina aunque apaguen la
+opción), los textos legales, el perfil y los avisos.
+
+## R7 · Texto con formato (D7, FR-043)
+
+La app convierte un Markdown corto (títulos, párrafos, listas, negrita, enlaces https) en elementos, sin interpretar HTML: lo que no
+reconoce sale como texto. No hace falta una librería de limpieza porque nunca hay HTML. M3 usa el mismo componente.
+
+## R8 · Nombre visible (D9, D10)
+
+«Entidad» sirve para cooperativas, fondos y cualquier otra, y es la palabra que ya usaba el selector. No se renombra lo que rompería la
+integración sin que nadie lo note: carpeta, base, variables `CANAL_*`, emisores, permisos `Channel.*` y rutas `/cooperativa`, que están
+en enlaces ya enviados por correo.
+
+## R9 · Identificador de la app
+
+`com.ingenia365.cuenta365` es definitivo y se fija antes de la primera publicación. Al desplegar hay que actualizar
+`CANAL_ANDROID_PAQUETE`, `CANAL_IOS_APP_ID` y las apps de Firebase; mientras tanto la web no cambia.

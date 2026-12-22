@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Draft
+**Status**: Aprobada para planear y construir M1 (dueño, 2026-12-21)
 
 **Input**: «Mi aplicación móvil y web debe permitir la separación por cliente y por usuarios: si un asociado está vinculado a
 distintas entidades, que éstas alimenten la aplicación de forma automática y, después de autenticarse, si está en más de una elija
@@ -56,6 +56,12 @@ enmienda de forma expresa (sección «Enmiendas a la 021»).
   votaciones; eventos.
 - Q: ¿Qué medios de pago, además de PSE? → A: Tarjeta por la pasarela actual, Bre-B o código QR, otra pasarela y pago en caja con
   código. Todos habilitables por empresa.
+- Q: ¿Cuál es la segunda pasarela? → A: Se decide después. El sistema queda listo para varias y la segunda se conecta cuando el dueño
+  la escoja.
+- Q: Ninguna pasarela revisada documenta cobros con Bre-B con aviso automático; ¿qué se hace? → A: El medio queda listo y **apagado**;
+  se enciende cuando un proveedor lo confirme. No habrá confirmación manual.
+- Q: ¿Cómo se avanza? → A: Plan, tareas y construcción de M1 en una rama aparte, sin tocar calidad ni producción; el dueño revisa M1
+  antes de seguir con M2.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -569,7 +575,7 @@ La persona usa las mismas funciones en el navegador, instalando la web en su equ
 - **SC-005**: El registro gratuito se completa en menos de 2 minutos en 9 de cada 10 intentos de prueba.
 - **SC-006**: Registrar un gasto toma menos de 15 segundos, y los totales del tablero coinciden al peso con una suma hecha a mano.
 - **SC-007**: Una campaña o un contenido publicado se ve en máximo 15 minutos y deja de verse en máximo 15 minutos después de vencer.
-- **SC-008**: El mismo recorrido de pago funciona con al menos dos pasarelas y con el código de caja, con cero pagos aplicados dos veces
+- **SC-008**: El mismo recorrido de pago funciona con al menos dos pasarelas (una puede ser la simulada mientras se escoge la segunda) y con el código de caja, con cero pagos aplicados dos veces
   y cero pagos aprobados sin aplicar o sin quedar en revisión.
 - **SC-009**: Cobrar con código de caja toma menos de la mitad del tiempo que buscar a la persona y armar el recibo a mano.
 - **SC-010**: En una votación secreta de prueba, un revisor con acceso completo a los datos no logra relacionar ningún voto con su autor.
@@ -586,7 +592,7 @@ las siguientes usan.
 | **M1 · Base configurable** | Catálogo de opciones por empresa, menú y accesos rápidos, zona pública, nombre y marca Cuenta365 en la app y la web | US1, US2, US12 |
 | **M2 · Cuenta personal y Mis finanzas** | Registro gratuito, unión y eliminación de cuentas, «Mis finanzas» completo | US3, US4 |
 | **M3 · Contenidos y campañas** | Noticias, convenios, auxilios, promociones, campañas de la plataforma y de la empresa | US5, US6 |
-| **M4 · Medios de pago** | Código de caja, tarjeta, segunda pasarela, Bre-B o QR | US7, US8 |
+| **M4 · Medios de pago** | Código de caja, tarjeta, varias pasarelas por empresa, Bre-B listo y apagado | US7, US8 |
 | **M5 · Votaciones** | Convocatoria, censo, voto, escrutinio | US9 |
 | **M6 · Eventos y puerta** | Eventos, inscripción, pase y puerta sin señal | US10, US11 |
 
@@ -607,8 +613,8 @@ las siguientes usan.
 
 - **Cierre de las pruebas de la 021** en el ambiente de calidad, que siguen en curso. Esta feature se construye aparte y no las toca.
 - **Tarjeta**: que la pasarela actual active ese medio en el sitio de la empresa.
-- **Segunda pasarela**: elegir cuál y tener su ambiente de pruebas.
-- **Bre-B o QR**: un proveedor que avise solo cuando el dinero llega. Sin ese aviso el medio no se ofrece (FR-047).
+- **Segunda pasarela**: el dueño la escoge después; hasta entonces M4 deja la selección por destino y la prueba con la simulada.
+- **Bre-B o QR**: un proveedor que avise solo cuando el dinero llega. Sin ese aviso el medio no se puede encender (FR-047).
 - **Textos legales de la plataforma**: términos y política de datos propios de Cuenta365, porque IngenIA365 pasa a ser responsable de los
   datos de las cuentas gratuitas. Los redacta o revisa un abogado.
 - **Constitución**: la regla de baja lógica convive con la supresión de datos personales a pedido del titular (FR-011); el plan debe
