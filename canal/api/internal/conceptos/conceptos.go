@@ -24,10 +24,10 @@ import (
 var (
 	// ErrEntidadNoDisponible: el ERP de la cooperativa no respondió o apagó el canal (FR-031).
 	ErrEntidadNoDisponible = sobre.Nuevo(http.StatusServiceUnavailable, "Canal.Entidad.NoDisponible",
-		"La información de tu cooperativa no está disponible en este momento. Intenta de nuevo en unos minutos.")
+		"La información de tu entidad no está disponible en este momento. Intenta de nuevo en unos minutos.")
 	// ErrCooperativaNoDisponible: la cooperativa inhabilitó a la persona y el espejo todavía no lo sabía (FR-026).
 	ErrCooperativaNoDisponible = sobre.Nuevo(http.StatusForbidden, "Canal.Cooperativa.NoDisponible",
-		"Esta cooperativa ya no está disponible para ti en el canal. Comunícate con ella si crees que es un error.")
+		"Esta entidad ya no está disponible para ti en Cuenta365. Comunícate con ella si crees que es un error.")
 	ErrPedidoInvalido = sobre.Nuevo(http.StatusBadRequest, "Canal.Pedido.Invalido", "La solicitud no tiene la forma esperada.")
 	ErrValorInvalido  = sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Concepto.ValorInvalido",
 		"El valor debe ser un número entero de pesos mayor que cero.")

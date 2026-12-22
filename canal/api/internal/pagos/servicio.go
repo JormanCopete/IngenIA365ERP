@@ -144,13 +144,13 @@ var (
 	ErrPedidoInvalido    = sobre.Nuevo(http.StatusBadRequest, "Canal.Pedido.Invalido", "La solicitud no tiene la forma esperada.")
 	ErrSinLlave          = sobre.Nuevo(http.StatusBadRequest, "Canal.Pago.SinLlave", "Falta la cabecera Idempotency-Key.")
 	ErrNoExiste          = sobre.Nuevo(http.StatusNotFound, "Canal.Pago.NoExiste", "No encontramos ese pago.")
-	ErrEntidadNoDisp     = sobre.Nuevo(http.StatusServiceUnavailable, "Canal.Entidad.NoDisponible", "La información de tu cooperativa no está disponible en este momento. Intenta de nuevo en unos minutos.")
-	ErrCoopNoDisponible  = sobre.Nuevo(http.StatusForbidden, "Canal.Cooperativa.NoDisponible", "Esta cooperativa ya no está disponible para ti en el canal. Comunícate con ella si crees que es un error.")
+	ErrEntidadNoDisp     = sobre.Nuevo(http.StatusServiceUnavailable, "Canal.Entidad.NoDisponible", "La información de tu entidad no está disponible en este momento. Intenta de nuevo en unos minutos.")
+	ErrCoopNoDisponible  = sobre.Nuevo(http.StatusForbidden, "Canal.Cooperativa.NoDisponible", "Esta entidad ya no está disponible para ti en Cuenta365. Comunícate con ella si crees que es un error.")
 	ErrPasarelaNoDisp    = sobre.Nuevo(http.StatusServiceUnavailable, "Canal.Pago.PasarelaNoDisponible", "El pago en línea no está disponible en este momento. Intenta de nuevo más tarde.")
 	ErrDestinosDistintos = sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Pago.DestinosDistintos",
 		"Estos productos se pagan por separado: arma un pago para cada grupo.")
 	ErrTextosPorAceptar = sobre.Nuevo(http.StatusConflict, "Canal.Pago.TextosPorAceptar",
-		"Tu cooperativa actualizó sus términos o su política de datos. Léelos y acéptalos para continuar.")
+		"Tu entidad actualizó sus términos o su política de datos. Léelos y acéptalos para continuar.")
 )
 
 func errConcepto(codigo, mensaje, clave string, datos map[string]any) *sobre.Error {

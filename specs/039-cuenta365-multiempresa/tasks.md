@@ -40,8 +40,8 @@
 
 ## Fase 5 · Marca
 
-- [ ] T023 Nombre, ícono, colores y textos en la web, los correos y las notificaciones
-- [ ] T024 Nombre, identificador e ícono en `canal/app`
+- [x] T023 Nombre, ícono, colores y textos en la web, los correos y las notificaciones
+- [x] T024 Nombre, identificador e ícono en `canal/app`
 
 ## Fase 6 · Pantallas del ERP
 

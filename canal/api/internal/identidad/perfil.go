@@ -24,7 +24,7 @@ import (
 
 var (
 	ErrCooperativaNoDisponible = sobre.Nuevo(http.StatusForbidden, "Canal.Cooperativa.NoDisponible",
-		"Esta cooperativa ya no está disponible para ti en el canal. Elige otra o comunícate con ella.")
+		"Esta entidad ya no está disponible para ti en Cuenta365. Elige otra o comunícate con ella.")
 	ErrClaveActualIncorrecta = sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Clave.ActualIncorrecta", "La clave actual no es correcta.")
 	ErrContactoInvalido      = sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Contacto.Invalido",
 		"Revisa el dato: el correo debe tener forma de correo y el celular, diez dígitos que empiecen por 3.")
