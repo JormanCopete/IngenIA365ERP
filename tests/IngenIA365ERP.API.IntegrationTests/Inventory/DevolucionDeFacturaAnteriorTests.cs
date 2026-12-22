@@ -1,4 +1,9 @@
 using FluentAssertions;
+using IngenIA365ERP.Application.Common.Integration;
+using IngenIA365ERP.Application.Treasury.Activation;
+using IngenIA365ERP.Domain.Entities.Integration;
+using IngenIA365ERP.Domain.Enums.Integration;
+using Microsoft.EntityFrameworkCore;
 using IngenIA365ERP.API.IntegrationTests.Identity;
 
 namespace IngenIA365ERP.API.IntegrationTests.Inventory;
@@ -13,11 +18,30 @@ public class DevolucionDeFacturaAnteriorTests(CentralIdentityApiFixture fx)
 {
     private const string Compras = "/api/inventory/purchases";
 
+    /// <summary>Tesorería activada, sin el cuadre de su puesta en marcha (que tiene sus propias pruebas): sin activar, sus mensajes esperan.</summary>
+    private Task<int> ConTesoreriaAsync(Guid cooperativa) => Lending.CausacionE2E.EnLaBaseAsync(fx, cooperativa, async db =>
+    {
+        var setup = await db.TreasurySetups.SingleAsync();
+        (setup.Status, setup.ActivatedOn) = (Domain.Enums.Treasury.TreasuryModuleStatus.Active, InventarioE2E.HoyEnColombia.AddDays(-90));
+        (await db.IntegrationParticipants.AnyAsync(p => p.Code == "TES" && p.ValidTo == null)).Should().BeFalse("la cooperativa nace sin Tesorería activada");
+        var desde = InventarioE2E.HoyEnColombia.AddDays(-90);
+        var destino = new IntegrationParticipant
+        {
+            Code = "TES", Class = IntegrationParticipantClass.Treasury, Role = IntegrationParticipantRole.MessageDestination, Destination = IntegrationDestinations.Treasury,
+            IsEnabled = true, IsTestDouble = false, ValidFrom = desde, Reason = "Prueba", RegisteredByKind = ActorKind.Process, RegisteredByName = "Prueba",
+        };
+        foreach (var v in ActivateTreasuryCommandHandler.VersionesDelDestino)
+            destino.Adoptions.Add(new IntegrationParticipantAdoption { Participant = destino, ContractName = v.Contrato, Version = (short)v.Version, ValidFrom = desde, Reason = "Prueba" });
+        db.IntegrationParticipants.Add(destino);
+        return await db.SaveChangesAsync();
+    });
+
     [Fact]
     public async Task Se_devuelve_contra_una_factura_anterior_y_su_nota_la_cubre()
     {
         var esc = await EscenarioDeInventario.PrepararAsync(fx, "compras");
         using var http = fx.CreateClient();
+        await ConTesoreriaAsync(esc.Coop.TenantPublicId);
         var proveedor = await Accounting.ContabilidadE2E.CrearPersonaAsync(http, esc.Admin, "ProveedorAnterior");
         await esc.AjusteConfirmadoAsync(http, esc.Admin, "AJP", "PRIN", [new("P1", 20, 8_000m)]);
 
@@ -38,7 +62,7 @@ public class DevolucionDeFacturaAnteriorTests(CentralIdentityApiFixture fx)
             documentTypePublicId = esc.Tipos["DVP"], warehousePublicId = esc.Bodega("PRIN"), supplierPersonPublicId = proveedor, reason = "Mercancía averiada",
             lines = new[] { new { quantity = cantidad, priorInvoiceLinePublicId = linea } },
         };
-        await InventarioE2E.FallaAsync(await InventarioE2E.MandarAsync(http, esc.Admin, HttpMethod.Post, $"{Compras}/returns", Devolucion(9m)), "Inventory.Return.ExceedsPurchased");
+        await NoCabeAsync(9m);
 
         var borrador = (await InventarioE2E.BorradorAsync(http, esc.Admin, $"{Compras}/returns", Devolucion(8m))).GetProperty("publicId").GetGuid();
         await InventarioE2E.ConfirmarAsync(http, esc.Admin, $"{Compras}/returns", borrador);
@@ -49,7 +73,7 @@ public class DevolucionDeFacturaAnteriorTests(CentralIdentityApiFixture fx)
         (await EstadoDeLaNotaAsync()).Should().Be("Pending");
 
         // Otra devolución ya no cabe: se devolvió todo.
-        await InventarioE2E.FallaAsync(await InventarioE2E.MandarAsync(http, esc.Admin, HttpMethod.Post, $"{Compras}/returns", Devolucion(1m)), "Inventory.Return.ExceedsPurchased");
+        await NoCabeAsync(1m);
 
         var nota = await InventarioE2E.BorradorAsync(http, esc.Admin, $"{Compras}/supplier-notes", new
         {
@@ -109,6 +133,12 @@ public class DevolucionDeFacturaAnteriorTests(CentralIdentityApiFixture fx)
         async Task<System.Text.Json.JsonElement> OrdenAsync() => (await InventarioE2E.GetAsync(http, esc.Admin, "/api/treasury/payment-orders")).EnumerateArray()
             .Single(o => o.GetProperty("beneficiaryPersonPublicId").GetGuid() == proveedor).Clone();
 
+        // El borrador se guarda (se puede corregir); lo que no deja pasar de lo comprado es confirmar.
+        async Task NoCabeAsync(decimal cantidad)
+        {
+            var id = (await InventarioE2E.BorradorAsync(http, esc.Admin, $"{Compras}/returns", Devolucion(cantidad))).GetProperty("publicId").GetGuid();
+            await InventarioE2E.FallaAsync(await InventarioE2E.PedirConfirmarAsync(http, esc.Admin, $"{Compras}/returns", id), "Inventory.Return.ExceedsPurchased");
+        }
         async Task<string?> EstadoDeLaNotaAsync() =>
             (await InventarioE2E.GetAsync(http, esc.Admin, $"{Compras}/returns/credit-status?ids={borrador}"))[0].GetProperty("status").GetString();
         async Task<string?> ReferenciaAsync() =>
