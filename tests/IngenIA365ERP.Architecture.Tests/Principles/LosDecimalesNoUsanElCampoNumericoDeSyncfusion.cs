@@ -22,19 +22,11 @@ public class LosDecimalesNoUsanElCampoNumericoDeSyncfusion
     private static readonly Regex Tipo = new(@"\bTValue\s*=\s*""([^""]+)""", RegexOptions.Compiled);
     private static readonly HashSet<string> Enteros = ["int", "int?", "short", "short?", "long", "long?", "byte", "byte?"];
 
-    private const string EsMuestra = "es el catálogo del kit: no guarda nada";
-    private const string SinGuarda = "con un valor sin entender la detiene valores.js; le falta la pregunta propia antes de guardar";
 
     /// <summary>Archivos con campos del kit fuera de <c>ValoresDelFormulario</c>, y por qué.</summary>
     private static readonly (string Archivo, string PorQue)[] Sueltos =
     [
-        ("Components/CatalogoDelKit/CatalogoDeCampos.razor", EsMuestra),
-        ("Components/CatalogoDelKit/CatalogoDeDialogos.razor", EsMuestra),
         ("Components/Nomina/TablaDeRangos.razor", "la envuelve quien la usa, ParametrosLegales"),
-        ("Components/Cartera/SimuladorDeCredito.razor", SinGuarda),
-        ("Components/Inventario/ProductosConElKit/PestanaDeComponentes.razor", SinGuarda),
-        ("Components/Inventario/ProductosConElKit/PestanaDeDatos.razor", SinGuarda),
-        ("Components/Inventario/ProductosConElKit/PestanaDeUnidades.razor", SinGuarda),
     ];
 
     private static readonly Regex DelKit = new(@"<(?:CampoDinero|CampoCantidad)\b", RegexOptions.Compiled);
