@@ -33,7 +33,7 @@ public sealed class ServiceInvoicesReportQueryHandler(IApplicationDbContext db, 
     private static readonly IReadOnlyList<ColumnaExportable> Columnas =
     [
         new("Número"), new("Documento"), new("Estado"), new("Proveedor"), new("Identificación"), new("Emisión", TipoDeColumna.Fecha), new("Vence", TipoDeColumna.Fecha), new("Forma de pago"),
-        new("Subtotal", TipoDeColumna.Moneda), new("Impuestos", TipoDeColumna.Moneda), new("Total", TipoDeColumna.Moneda), new("Retenciones", TipoDeColumna.Moneda), new("Por pagar", TipoDeColumna.Moneda),
+        new("Subtotal", TipoDeColumna.MontoContable), new("Impuestos", TipoDeColumna.MontoContable), new("Total", TipoDeColumna.MontoContable), new("Retenciones", TipoDeColumna.MontoContable), new("Por pagar", TipoDeColumna.MontoContable),
         new("Comprobante"), new("DIAN (documento soporte)"), new("Acuse 030"), new("Recibo 032"), new("Pendiente"), new("Factura", Clave: "_factura"),
     ];
 

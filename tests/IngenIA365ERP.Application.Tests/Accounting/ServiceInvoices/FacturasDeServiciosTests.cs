@@ -2,6 +2,7 @@ using FluentAssertions;
 using IngenIA365ERP.Application.Accounting.Documents;
 using IngenIA365ERP.Application.Accounting.ServiceInvoices;
 using IngenIA365ERP.Application.Accounting.Treasury;
+using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Persistence.Seeding.Parametric;
 using IngenIA365ERP.Application.Tests.Accounting.Common;
 using IngenIA365ERP.Domain.Accounting.ServiceInvoices;
@@ -246,10 +247,19 @@ public class FacturasDeServiciosTests
     {
         await _m.ConfirmadaAsync(_m.DeSoftware());
         await _m.GuardarAsync(_m.DeSoftware("78"));
-        async Task<IReadOnlyList<ServiceInvoiceRowDto>> Lista(ListServiceInvoicesQuery q) => (await new ListServiceInvoicesQueryHandler(_m.Db).Handle(q, default)).Value.Items;
+        async Task<IReadOnlyList<ServiceInvoiceRowDto>> Lista(ListServiceInvoicesQuery q) => (await new ListServiceInvoicesQueryHandler(_m.Db, _m.C.Alcance).Handle(q, default)).Value.Items;
         (await Lista(new())).Should().HaveCount(2);
         (await Lista(new(Text: "sw78"))).Should().ContainSingle(f => f.Status == "Draft" && !f.Posted);
         (await Lista(new(Status: ServiceInvoiceStatus.Confirmed))).Should().ContainSingle(f => f.Posted && f.Voucher == "CG-1");
         (await Lista(new(OnlyUnposted: true))).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Quien_solo_ve_otra_sucursal_no_ve_la_factura_ni_en_la_lista_ni_abriendola()
+    {
+        var id = await _m.ConfirmadaAsync(_m.DeSoftware());
+        _m.C.Alcance.ObtenerAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(AlcanceDeSucursales.Limitado([999_999], 999_999)));
+        (await new ListServiceInvoicesQueryHandler(_m.Db, _m.C.Alcance).Handle(new(), default)).Value.Items.Should().BeEmpty();
+        (await new GetServiceInvoiceQueryHandler(_m.Db, _m.Saldo(), _m.C.Alcance).Handle(new(id), default)).Error.Code.Should().Be(ErroresDeFacturaDeServicios.NotFound.Code);
     }
 }

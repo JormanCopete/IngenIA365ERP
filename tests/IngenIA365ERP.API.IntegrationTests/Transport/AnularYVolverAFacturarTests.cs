@@ -75,6 +75,12 @@ public sealed class AnularYVolverAFacturarTests(CentralIdentityApiFixture fx)
         await VentasConCarteraE2E.DespacharAsync(fx, esc);
         (await SaldoDeCreditosAsync(http, t, esc.Ximena)).Should().Be(2 * Cuota, "cada factura de servicios es una obligación de Cartera");
         var facturaDeA = await FacturaVivaAsync(esc, a);
+        // 2026-12-21 (feature 039, B1): cada obligación dice su placa y su período, no sólo el nombre del servicio.
+        var referencias = await VentasConCarteraE2E.EnLaBaseAsync(fx, esc, db => db.Loans.AsNoTracking()
+            .Where(l => l.DisplayReference != null && db.People.Any(p => p.Id == l.DebtorPersonId && p.PublicId == esc.Ximena)).Select(l => l.DisplayReference!).ToListAsync());
+        referencias.Should().HaveCount(2);
+        referencias.Should().ContainSingle(r => r.Contains("ANU101")).And.ContainSingle(r => r.Contains("ANU102"));
+        (await InventarioE2E.GetAsync(http, t, $"/api/lending/person-statement?personPublicId={esc.Ximena}")).ToString().Should().Contain("ANU101", "el estado de cuenta la muestra");
 
         // 3. Nota crédito total sobre la factura de A, hecha en Comercial: llega a Transporte y anula su cargo.
         var nota = await InventarioE2E.BorradorAsync(http, t, "/api/inventory/sales/credit-notes", new

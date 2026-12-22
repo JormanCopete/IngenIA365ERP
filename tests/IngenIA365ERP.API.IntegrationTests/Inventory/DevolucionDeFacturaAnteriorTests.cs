@@ -5,8 +5,8 @@ namespace IngenIA365ERP.API.IntegrationTests.Inventory;
 
 /// <summary>
 /// Feature 039, por HTTP y en el motor de <c>DB_PROVIDER</c>: una factura del sistema anterior se digita, se devuelve contra ella sin pasar de lo comprado, sale del
-/// inventario a su precio neto, queda «pendiente de nota», y la nota crédito la cubre con su IVA y su retención en proporción. Escrita para la corrida de
-/// cierre de la 039; sin correr. (nuevo)
+/// inventario a su precio neto, queda «pendiente de nota», y la nota crédito la cubre con su IVA y su retención en proporción. Lo acreditado
+/// queda a favor en Tesorería y paga parte de otra factura del mismo proveedor. (nuevo)
 /// </summary>
 [Collection(InventarioCollection.Nombre)]
 public class DevolucionDeFacturaAnteriorTests(CentralIdentityApiFixture fx)
@@ -60,6 +60,54 @@ public class DevolucionDeFacturaAnteriorTests(CentralIdentityApiFixture fx)
         nota.GetProperty("totals").GetProperty("taxTotal").GetDecimal().Should().Be(12_175.20m);
         await InventarioE2E.ConfirmarAsync(http, esc.Admin, $"{Compras}/supplier-notes", nota.GetProperty("publicId").GetGuid());
         (await EstadoDeLaNotaAsync()).Should().Be("Covered");
+
+        // De la factura anterior no se debe nada: la nota entera queda a favor en Tesorería (71.200 − 7.120 + 12.175,20).
+        await fx.Despachador.PasadasAsync(esc.Coop.TenantPublicId, 3);
+        var credito = await CreditoAsync();
+        credito.GetProperty("available").GetDecimal().Should().Be(76_255.20m);
+
+        // Paga una parte de otra factura del mismo proveedor, a crédito: la orden baja en lo aplicado y el saldo también.
+        var recepcion = (await InventarioE2E.BorradorAsync(http, esc.Admin, $"{Compras}/receipts", new
+        {
+            documentTypePublicId = esc.Tipos["REC"], warehousePublicId = esc.Bodega("PRIN"), supplierPersonPublicId = proveedor,
+            lines = new[] { new { productPublicId = esc.P("P1").Id, unitPublicId = esc.P("P1").Unidad, quantity = 10m, unitPrice = 9_000m } },
+        })).GetProperty("publicId").GetGuid();
+        await InventarioE2E.ConfirmarAsync(http, esc.Admin, $"{Compras}/receipts", recepcion);
+        var recibida = (await InventarioE2E.GetAsync(http, esc.Admin, $"{Compras}/receipts/{recepcion}")).GetProperty("document").GetProperty("lines")[0].GetProperty("linePublicId").GetGuid();
+        var otra = (await InventarioE2E.BorradorAsync(http, esc.Admin, $"{Compras}/supplier-invoices", new
+        {
+            documentTypePublicId = esc.Tipos["FCP"], supplierPersonPublicId = proveedor,
+            supplier = new { prefix = "FA", number = "777", issueDate = hoy, dueDate = InventarioE2E.HoyEnColombia.AddDays(30).ToString("yyyy-MM-dd"), paymentForm = "Credit", isElectronic = false },
+            lines = new[] { new { receiptLinePublicId = recibida, productPublicId = esc.P("P1").Id, unitPublicId = esc.P("P1").Unidad, quantity = 10m, unitPrice = 9_000m } },
+        })).GetProperty("publicId").GetGuid();
+        await InventarioE2E.ConfirmarAsync(http, esc.Admin, $"{Compras}/supplier-invoices", otra);
+        await fx.Despachador.PasadasAsync(esc.Coop.TenantPublicId, 3);
+        var orden = await OrdenAsync();
+        var debia = orden.GetProperty("netAmount").GetDecimal();
+        debia.Should().BeGreaterThanOrEqualTo(90_000m);
+
+        var usos = $"/api/treasury/supplier-credits/{credito.GetProperty("publicId").GetGuid()}/applications";
+        var ordenId = orden.GetProperty("publicId").GetGuid();
+        await InventarioE2E.FallaAsync(await InventarioE2E.MandarAsync(http, esc.Admin, HttpMethod.Post, usos, new { amount = 76_255.21m, paymentOrderPublicId = ordenId }),
+            "Treasury.SupplierCredit.OverAvailable");
+        await InventarioE2E.ExitoAsync(http, esc.Admin, HttpMethod.Post, usos, new { amount = 50_000m, paymentOrderPublicId = ordenId });
+        (await OrdenAsync()).GetProperty("netAmount").GetDecimal().Should().Be(debia - 50_000m);
+        var usado = await CreditoAsync();
+        usado.GetProperty("available").GetDecimal().Should().Be(26_255.20m);
+
+        // Con el saldo usado, la nota no se anula; retirado el uso, la orden y el saldo vuelven a su valor.
+        var notaId = nota.GetProperty("publicId").GetGuid();
+        await InventarioE2E.FallaAsync(await InventarioE2E.MandarAsync(http, esc.Admin, HttpMethod.Post, $"{Compras}/supplier-notes/{notaId}/void", new { reason = "Se registró por error" }),
+            "Treasury.SupplierCredit.InUse");
+        await InventarioE2E.ExitoAsync(http, esc.Admin, HttpMethod.Post,
+            $"/api/treasury/supplier-credits/applications/{usado.GetProperty("applications")[0].GetProperty("publicId").GetGuid()}/reversal", new { reason = "Se aplicó a la que no era" });
+        (await OrdenAsync()).GetProperty("netAmount").GetDecimal().Should().Be(debia);
+        (await CreditoAsync()).GetProperty("available").GetDecimal().Should().Be(76_255.20m);
+
+        async Task<System.Text.Json.JsonElement> CreditoAsync() =>
+            (await InventarioE2E.GetAsync(http, esc.Admin, $"/api/treasury/supplier-credits?person={proveedor}")).GetProperty("items").EnumerateArray().Single().Clone();
+        async Task<System.Text.Json.JsonElement> OrdenAsync() => (await InventarioE2E.GetAsync(http, esc.Admin, "/api/treasury/payment-orders")).EnumerateArray()
+            .Single(o => o.GetProperty("beneficiaryPersonPublicId").GetGuid() == proveedor).Clone();
 
         async Task<string?> EstadoDeLaNotaAsync() =>
             (await InventarioE2E.GetAsync(http, esc.Admin, $"{Compras}/returns/credit-status?ids={borrador}"))[0].GetProperty("status").GetString();

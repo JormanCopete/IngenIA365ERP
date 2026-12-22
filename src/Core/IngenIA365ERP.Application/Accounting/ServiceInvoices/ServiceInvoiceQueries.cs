@@ -1,6 +1,7 @@
 using FluentValidation;
 using IngenIA365ERP.Application.Accounting.Posting;
 using IngenIA365ERP.Application.Common.Interfaces;
+using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.ElectronicInvoicing.Catalogs;
@@ -32,11 +33,11 @@ public sealed class ListServiceInvoicesQueryValidator : AbstractValidator<ListSe
     }
 }
 
-public sealed class ListServiceInvoicesQueryHandler(IApplicationDbContext db) : IRequestHandler<ListServiceInvoicesQuery, Result<PagedList<ServiceInvoiceRowDto>>>
+public sealed class ListServiceInvoicesQueryHandler(IApplicationDbContext db, IUserBranchScope scope) : IRequestHandler<ListServiceInvoicesQuery, Result<PagedList<ServiceInvoiceRowDto>>>
 {
     public async Task<Result<PagedList<ServiceInvoiceRowDto>>> Handle(ListServiceInvoicesQuery q, CancellationToken ct)
     {
-        var consulta = db.ServiceInvoices.AsNoTracking();
+        var consulta = EnAlcance(db.ServiceInvoices.AsNoTracking(), await scope.ObtenerAsync(ct));
         consulta = q.Status is { } estado ? consulta.Where(f => f.Status == estado) : consulta.Where(f => f.Status != ServiceInvoiceStatus.Discarded);
         if (q.Kind is { } clase) consulta = consulta.Where(f => f.Kind == clase);
         if (q.From is { } desde) consulta = consulta.Where(f => f.IssueDate >= desde);
@@ -63,6 +64,14 @@ public sealed class ListServiceInvoicesQueryHandler(IApplicationDbContext db) : 
             { ElectronicStatus = electronicos.GetValueOrDefault(x.F.PublicId) }).ToList(), total, q.Page, q.PageSize));
     }
 
+    /// <summary>Sólo las facturas de las sucursales que la persona puede ver, como en Comprobantes (FR-035).</summary>
+    internal static IQueryable<ServiceInvoice> EnAlcance(IQueryable<ServiceInvoice> facturas, AlcanceDeSucursales alcance)
+    {
+        if (!alcance.Restringido) return facturas;
+        var sucursales = alcance.Sucursales.ToList();
+        return facturas.Where(f => sucursales.Contains(f.BranchId));
+    }
+
     /// <summary>El estado del documento electrónico de cada documento soporte o nota de ajuste.</summary>
     internal static async Task<Dictionary<Guid, string>> EstadosAsync(IApplicationDbContext db, List<Guid> documentos, CancellationToken ct) => documentos.Count == 0 ? []
         : (await db.ElectronicDocuments.AsNoTracking().Where(e => e.SourceModule == ParametrosDeFacturasDeServicios.Modulo && documentos.Contains(e.SourceDocumentPublicId)
@@ -79,11 +88,11 @@ public sealed class GetServiceInvoiceQueryValidator : AbstractValidator<GetServi
     public GetServiceInvoiceQueryValidator() => RuleFor(x => x.PublicId).NotEmpty();
 }
 
-public sealed class GetServiceInvoiceQueryHandler(IApplicationDbContext db, SaldoDeLaFactura saldo) : IRequestHandler<GetServiceInvoiceQuery, Result<ServiceInvoiceDetailDto>>
+public sealed class GetServiceInvoiceQueryHandler(IApplicationDbContext db, SaldoDeLaFactura saldo, IUserBranchScope scope) : IRequestHandler<GetServiceInvoiceQuery, Result<ServiceInvoiceDetailDto>>
 {
     public async Task<Result<ServiceInvoiceDetailDto>> Handle(GetServiceInvoiceQuery request, CancellationToken ct)
     {
-        var f = await db.ServiceInvoices.AsNoTracking().Include(x => x.Supplier).Include(x => x.Branch).Include(x => x.AccountingDocument!.VoucherType).Include(x => x.CorrectsInvoice)
+        var f = await ListServiceInvoicesQueryHandler.EnAlcance(db.ServiceInvoices.AsNoTracking(), await scope.ObtenerAsync(ct)).Include(x => x.Supplier).Include(x => x.Branch).Include(x => x.AccountingDocument!.VoucherType).Include(x => x.CorrectsInvoice)
             .Include(x => x.Lines).ThenInclude(l => l.Account).Include(x => x.Lines).ThenInclude(l => l.CostCenter).Include(x => x.Taxes).ThenInclude(t => t.Account)
             .FirstOrDefaultAsync(x => x.PublicId == request.PublicId, ct);
         if (f is null) return Result.Failure<ServiceInvoiceDetailDto>(ErroresDeFacturaDeServicios.NotFound);

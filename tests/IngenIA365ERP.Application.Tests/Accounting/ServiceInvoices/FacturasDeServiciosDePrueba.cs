@@ -157,7 +157,7 @@ public sealed class FacturasDeServiciosDePrueba
     public Task<Result<ServiceInvoiceConfirmedDto>> AnularAsync(Guid id, string motivo = "Se digitó mal") =>
         new VoidServiceInvoiceCommandHandler(Db, C.Clock, C.User, Anulacion(), Confirmacion()).Handle(new VoidServiceInvoiceCommand(id, motivo), default);
 
-    public async Task<ServiceInvoiceDetailDto> DetalleAsync(Guid id) => (await new GetServiceInvoiceQueryHandler(Db, Saldo()).Handle(new GetServiceInvoiceQuery(id), default)).Value;
+    public async Task<ServiceInvoiceDetailDto> DetalleAsync(Guid id) => (await new GetServiceInvoiceQueryHandler(Db, Saldo(), C.Alcance).Handle(new GetServiceInvoiceQuery(id), default)).Value;
 
     public async Task<Guid> ConfirmadaAsync(ServiceInvoiceInput e)
     {
