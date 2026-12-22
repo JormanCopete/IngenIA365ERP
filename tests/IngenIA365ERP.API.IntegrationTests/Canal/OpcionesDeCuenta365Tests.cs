@@ -49,8 +49,10 @@ public sealed class OpcionesDeCuenta365Tests(CentralIdentityApiFixture fx)
         // La plataforma la quita del plan: el asociado deja de verla y la empresa no pierde lo que había puesto.
         var maestro = await InventarioE2E.TokenMaestroAsync(fx, http);
         var ruta = $"/api/saas/tenants/{coop.TenantPublicId}/channel-options";
-        (await InventarioE2E.EnviarAsync(http, t, HttpMethod.Put, $"{ruta}/payments", new { available = false, reason = "No es suyo" })).StatusCode
-            .Should().Be(HttpStatusCode.Forbidden, "el administrador de la cooperativa no decide su plan");
+        var ajeno = await InventarioE2E.EnviarAsync(http, t, HttpMethod.Put, $"{ruta}/payments", new { available = false, reason = "No es suyo" });
+        ajeno.IsSuccessStatusCode.Should().BeFalse("el administrador de la cooperativa no decide su plan");
+        (await InventarioE2E.CodigoDeErrorAsync(ajeno)).Should().Be("Saas.NotMasterAdmin");
+        (await PublicadasAsync(http, coop.TenantPublicId)).Select(Codigo).Should().Contain("payments", "el rechazo no cambió nada");
         (await InventarioE2E.EnviarAsync(http, maestro, HttpMethod.Put, $"{ruta}/payments", new { available = false, reason = "Cambio de plan" })).StatusCode
             .Should().Be(HttpStatusCode.NoContent);
         (await PublicadasAsync(http, coop.TenantPublicId)).Select(Codigo).Should().Equal($"c-{enlace:D}");

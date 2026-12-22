@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using IngenIA365ERP.API.IntegrationTests.Accounting;
 using IngenIA365ERP.API.IntegrationTests.Identity;
 using IngenIA365ERP.API.IntegrationTests.Inventory;
@@ -95,7 +96,9 @@ public sealed class OpcionesDeCuenta365Recorrido(ProductoCompleto producto, ITes
         await FotoAsync("maestro-zonas");
     }
 
-    private ILocator Boton(string texto) => Pagina.Locator(".erp-content").GetByRole(AriaRole.Button, new() { Name = texto, Exact = true });
+    /// <summary>Por su texto completo y no por su nombre accesible: el símbolo del ícono entra en ese nombre y «Exact» no lo encuentra.</summary>
+    private ILocator Boton(string texto) =>
+        Pagina.Locator(".erp-content").GetByRole(AriaRole.Button).Filter(new() { HasTextRegex = new Regex($@"^\s*{Regex.Escape(texto)}\s*$") });
 
     private async Task FotoAsync(string nombre)
     {
