@@ -576,4 +576,22 @@ public class LedgerQueryTests
             t.Columnas.Count(c => c.Tipo == TipoDeColumna.MontoContable).Should().BeGreaterThanOrEqualTo(3);
         }
     }
+
+    [Fact]
+    public async Task El_resumen_trae_los_saldos_solo_donde_se_pueden_sumar()
+    {
+        var e = new Escenario();
+        static (string, object?)[] Datos(TablaExportable t) => [.. t.Resumen.Select(d => (d.Etiqueta, d.Valor))];
+
+        Datos(await e.Consultar(null)).Should().Equal([("Débitos", 650m), ("Créditos", 650m)], "las clases mezclan naturalezas");
+        Datos(await e.Consultar("account:1")).Should().Equal(("Saldo inicial", 1500m), ("Débitos", 650m), ("Créditos", 0m), ("Saldo final", 2150m));
+        Datos(await e.Consultar($"document:11050501|{e.D.Tercero.PublicId}|FV|001")).Should()
+            .Equal([("Saldo inicial", 500m), ("Débitos", 100m), ("Créditos", 0m), ("Saldo final", 600m)], "son los corridos, no su suma");
+
+        var lineas = await e.Consultar("entries:11050501", e.Filtros() with { OnlyMovement = true });
+        Datos(lineas).Should().Equal(("Saldo inicial", 1500m), ("Débitos", 650m), ("Créditos", 0m), ("Saldo final", 2150m));
+        lineas.Resumen.Should().OnlyContain(d => d.Tipo == TipoDeColumna.MontoContable);
+        (await e.Consultar(null, e.Filtros() with { ShowEntries = true, AccountFrom = "1105" })).Resumen.Select(d => d.Etiqueta).Should().Equal("Débitos", "Créditos");
+        lineas.Encabezado.Should().BeEmpty("los archivos no cambian");
+    }
 }

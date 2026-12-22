@@ -129,7 +129,7 @@ public sealed class LedgerQueryHandler(
         var tabla = new TablaExportable(
             string.Join(" · ", new[] { "Libro auxiliar" }.Concat(n.Camino)),
             $"{n.Descripcion} · {c.PeriodoTexto}",
-            n.Columnas ?? Columnas, n.Filas, n.Total ?? Totales(n), notas) { Camino = n.Pasos };
+            n.Columnas ?? Columnas, n.Filas, n.Total ?? Totales(n), notas) { Camino = n.Pasos, Resumen = Resumen(n) };
 
         if (request.Filtros.EsExportacion)
             await audit.EmitirExportacionAsync(Informe, new { filtros = request.Filtros, node = NodoAuditado(request) }, request.Filtros.FormatoNormalizado, tabla.Filas.Count, ct);
@@ -689,6 +689,30 @@ public sealed class LedgerQueryHandler(
             _ => (null, null),
         };
         return new FilaExportable(["Total", string.Empty, inicial, Suma(3), Suma(4), final, null, null, null, null], Resaltada: true);
+    }
+
+    /// <summary>
+    /// 2026-12-21: las cifras del nivel para la pantalla, las mismas de su fila de totales. Los saldos sólo van donde el nivel los totaliza:
+    /// si las cuentas mezclan naturalezas quedan débitos y créditos.
+    /// </summary>
+    private static IReadOnlyList<DatoDeEncabezado> Resumen(Nivel n)
+    {
+        if ((n.Total ?? Totales(n)) is not { } total) return [];
+        // Las columnas fijas llevan el saldo inicial, los débitos, los créditos y el saldo final; las de líneas, débito, crédito y saldo.
+        var columnas = (n.Columnas ?? Columnas).ToList();
+        var debitos = columnas.FindIndex(c => c.Nombre is "Débitos" or "Débito");
+        var (inicial, final) = n.Saldos switch
+        {
+            SaldosDelTotal.Corridos => ((decimal?)n.SaldoInicial, (decimal?)n.SaldoFinal),
+            SaldosDelTotal.Sumables => (total.Valores[debitos - 1] as decimal?, total.Valores[debitos + 2] as decimal?),
+            _ => (null, null),
+        };
+        var datos = new List<DatoDeEncabezado>();
+        if (inicial is not null) datos.Add(new("Saldo inicial", inicial, TipoDeColumna.MontoContable));
+        datos.Add(new("Débitos", total.Valores[debitos], TipoDeColumna.MontoContable));
+        datos.Add(new("Créditos", total.Valores[debitos + 1], TipoDeColumna.MontoContable));
+        if (final is not null) datos.Add(new("Saldo final", final, TipoDeColumna.MontoContable, Destacado: true));
+        return datos;
     }
 
     private static string Etiqueta(JerarquiaDelPlan.Cuenta cuenta) => $"{cuenta.Code} {cuenta.Name}";

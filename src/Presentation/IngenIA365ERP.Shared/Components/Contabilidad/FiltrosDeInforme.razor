@@ -6,7 +6,8 @@
    van siempre a la vista; lo demás se pliega bajo «Filtros (n)» para que la pantalla no arranque
    con quince controles. Los catálogos (sucursales, centros, tipos de comprobante y de cruce) se
    cargan una vez, y se comparten entre las pantallas por ser el mismo componente. «Aplicar»
-   entrega una COPIA del modelo: la pantalla consulta con esa y la persona sigue editando ésta. *@
+   entrega una COPIA del modelo: la pantalla consulta con esa y la persona sigue editando ésta.
+   2026-12-21 (libro auxiliar): con Aplicados el panel se pliega al consultar y debajo se leen los filtros con que se consultó. *@
 <div class="filtros-de-informe">
     @if (_alcance?.Aviso is { } aviso)
     {
@@ -33,6 +34,15 @@
         <SfButton CssClass="e-primary" IconCss="e-icons e-search" Disabled="@Ocupado" OnClick="@AplicarAsync">@TextoAplicar</SfButton>
     </div>
 
+    @if (!_abierto && Aplicados is { Cantidad: > 0 } aplicados)
+    {
+        <div class="filtros-aplicados" aria-label="Filtros aplicados">
+            @foreach (var texto in FiltrosAplicados.Textos(aplicados, id => Nombre(_sucursales, id), id => Nombre(_centros, id), NombreDeModulo))
+            {
+                <span class="badge">@texto</span>
+            }
+        </div>
+    }
     @if (_abierto)
     {
         <div class="info-card filtros-plegados">
@@ -178,7 +188,14 @@
     /// <summary>Empieza abierto (cuando llegó con filtros desde otra pantalla conviene verlos).</summary>
     [Parameter] public bool Abierto { get; set; }
 
+    /// <summary>
+    /// Los filtros con que se consultó (otra instancia cada vez que cambian). Con ellos el panel se pliega al consultar y se leen debajo; sin
+    /// ellos se porta como siempre.
+    /// </summary>
+    [Parameter] public FiltrosDeInformeModelo? Aplicados { get; set; }
+
     private bool _abierto;
+    private FiltrosDeInformeModelo? _aplicadosVistos;
     private CuentaBuscadaDto? _cuenta;
     private PersonSearchPicker.PersonSearchItem? _tercero;
     private List<ItemCrudo> _sucursales = [], _centros = [];
@@ -187,10 +204,15 @@
     private bool _catalogosCargados;
     private MiAlcanceDeSucursalDto? _alcance;
 
-    protected override void OnInitialized() => _abierto = Abierto || Modelo.Cantidad > 0;
+    protected override void OnInitialized() => _abierto = Abierto || (Aplicados is null && Modelo.Cantidad > 0);
 
     protected override async Task OnParametersSetAsync()
     {
+        if (Aplicados is not null && !ReferenceEquals(Aplicados, _aplicadosVistos))
+        {
+            _aplicadosVistos = Aplicados;
+            _abierto = Abierto || FiltrosAplicados.FaltaLaCuenta(Aplicados);
+        }
         // La cuenta y el tercero llegan del modelo como PublicId (desde otra pantalla): el buscador
         // los muestra con el texto que el modelo trae, sin volver a consultar.
         if (Modelo.AccountPublicId is { } c && _cuenta?.PublicId != c)
@@ -229,7 +251,14 @@
         Modelo.PersonTexto = p is null ? null : $"{p.FullName} · {p.IdentificationNumber}";
     }
 
-    private Task AplicarAsync() => Aplicar.InvokeAsync(Modelo.Copia());
+    private Task AplicarAsync()
+    {
+        if (Aplicados is not null) _abierto = FiltrosAplicados.FaltaLaCuenta(Modelo);
+        return Aplicar.InvokeAsync(Modelo.Copia());
+    }
+
+    private static string? Nombre(List<ItemCrudo> items, Guid id) => items.FirstOrDefault(i => i.PublicId == id)?.Name;
+    private static string? NombreDeModulo(string codigo) => Modulos.FirstOrDefault(m => m.Item1 == codigo).Item2;
 
     private Task LimpiarAsync()
     {

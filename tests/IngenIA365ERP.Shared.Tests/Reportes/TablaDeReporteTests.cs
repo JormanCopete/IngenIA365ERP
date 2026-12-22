@@ -132,4 +132,33 @@ public class TablaDeReporteTests
         TablaReporteDto.EsTipoNumerico("MontoContable").Should().BeTrue();
         Texto("1234567.89", "Moneda").Should().Be("1.234.568", "los demás informes no cambian");
     }
+
+    /// <summary>2026-12-21: al subir en el libro auxiliar la tabla abre en la página de la fila por la que se había entrado.</summary>
+    [Theory]
+    [InlineData(0, 20, 1)]
+    [InlineData(19, 20, 1)]
+    [InlineData(20, 20, 2)]
+    [InlineData(44, 10, 5)]
+    [InlineData(44, 100, 1)]
+    public void La_fila_marcada_dice_en_que_pagina_se_abre(int indice, int tamano, int pagina)
+    {
+        var filas = Enumerable.Range(1, 45).Select(_ => new FilaReporteDto([], null, false)).ToList();
+        var tabla = new TablaReporteDto("T", "", [], filas, null, []);
+
+        IngenIA365ERP.Shared.Components.Reportes.TablaDeReporte.PaginaDe(tabla, filas[indice], tamano).Should().Be(pagina);
+        IngenIA365ERP.Shared.Components.Reportes.TablaDeReporte.PaginaDe(tabla, null, tamano).Should().Be(1);
+        IngenIA365ERP.Shared.Components.Reportes.TablaDeReporte.PaginaDe(tabla, new FilaReporteDto([], null, false), tamano).Should().Be(1);
+    }
+
+    /// <summary>2026-12-21: los saldos de arriba del libro auxiliar llegan en el json, con centavos.</summary>
+    [Fact]
+    public void El_resumen_del_libro_se_lee_del_json_del_servidor()
+    {
+        const string json = """{"titulo":"L","subtitulo":"","columnas":[],"filas":[],"totales":null,"notas":[],"resumen":[{"etiqueta":"Saldo final","valor":1234567.8,"tipo":"MontoContable","destacado":true}]}""";
+
+        var t = JsonSerializer.Deserialize<TablaReporteDto>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+        t.Resumen.Should().ContainSingle().Which.Texto.Should().Be("1,234,567.80");
+        t.EsCompuesta.Should().BeFalse("el resumen no cambia cómo se pinta la tabla");
+    }
 }
