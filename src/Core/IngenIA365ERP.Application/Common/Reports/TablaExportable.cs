@@ -30,7 +30,7 @@ public enum TipoDeColumna
     /// <summary>Pesos con centavos y sin el signo (<c>#,##0.00</c>): los valores del estado de cuenta, que no llevan «$» (2026-12-17).</summary>
     Importe = 9,
     /// <summary>
-    /// Pesos con centavos, coma de miles y punto decimal, sin el signo (<c>1,234,567.89</c>): los valores del libro auxiliar
+    /// Pesos con centavos, coma de miles y punto decimal, sin el signo (<c>1,234,567.89</c>): los valores de los informes contables
     /// (2026-12-21, pedido del dueño). En pantalla, PDF y Word sale siempre así; en Excel es un número con dos decimales y los
     /// separadores los pone el equipo de quien lo abre.
     /// </summary>
