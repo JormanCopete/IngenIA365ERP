@@ -6,7 +6,13 @@ using System.Text.Json;
 namespace IngenIA365ERP.Application.Assistant.Conocimiento;
 
 /// <summary>Una guía del manual, o una receta marcada para el usuario final.</summary>
-public sealed record GuiaDelAsistente(string Id, string Titulo, string Modulo, string? Ruta, string Resumen, string Texto, IReadOnlyList<string> Claves);
+public sealed record GuiaDelAsistente(string Id, string Titulo, string Modulo, string? Ruta, string Resumen, string Texto, IReadOnlyList<string> Claves)
+{
+    public const string PrefijoDeReceta = "receta-";
+
+    /// <summary>La página del manual que la muestra; nula en una receta, que no tiene página en la aplicación.</summary>
+    public string? Pagina => Id.StartsWith(PrefijoDeReceta, StringComparison.Ordinal) ? null : $"/manual/{Id}";
+}
 
 /// <summary>Una opción del menú con los permisos que la abren (copia de <c>MapaDelMenu</c>).</summary>
 public sealed record OpcionDelMenu(string Camino, string Ruta, IReadOnlyList<string> PermisosDelMenu, IReadOnlyList<string> PermisosDeAcceso)
@@ -103,7 +109,7 @@ public sealed class BaseDeConocimiento
         "si", "no", "le", "donde", "cual", "cuando", "hago", "hacer", "hace", "puedo", "quiero", "esta", "este", "ese", "eso", "hay", "ser", "sin", "ya",
     };
 
-    /// <summary>Palabras sin tildes, en minúscula y en una raíz burda (sin plural), para que «comprobantes» encuentre «comprobante».</summary>
+    /// <summary>Palabras sin tildes, en minúscula y en una raíz burda (sin plural ni terminación de verbo), para que «comprobantes» encuentre «comprobante».</summary>
     internal static IEnumerable<string> Palabras(string? texto)
     {
         if (string.IsNullOrWhiteSpace(texto)) yield break;
@@ -118,7 +124,9 @@ public sealed class BaseDeConocimiento
             if (p.Length < 2 || Vacias.Contains(p)) continue;
             if (p.Length > 5 && p.EndsWith("es", StringComparison.Ordinal)) p = p[..^2];
             else if (p.Length > 4 && (p[^1] is 's' or 'e')) p = p[..^1];
-            yield return p.Length > 5 && p[^1] is 'a' or 'o' ? p[..^1] : p;
+            // «anulo», «anular» y «anula» son la misma palabra para buscar.
+            if (p.Length > 5 && (p.EndsWith("ar", StringComparison.Ordinal) || p.EndsWith("er", StringComparison.Ordinal) || p.EndsWith("ir", StringComparison.Ordinal))) p = p[..^2];
+            yield return p.Length > 4 && p[^1] is 'a' or 'o' ? p[..^1] : p;
         }
     }
 }

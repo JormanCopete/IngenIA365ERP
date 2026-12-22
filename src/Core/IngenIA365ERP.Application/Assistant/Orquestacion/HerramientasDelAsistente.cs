@@ -46,7 +46,7 @@ public sealed class TrabajoDeRespuesta(int nivel, PantallaDelUsuario pantalla, I
 public sealed class HerramientasDelAsistente(BaseDeConocimiento conocimiento, IEjecutorDeLecturasDelUsuario lecturas)
 {
     public const int MaximoDeLecturas = 6;
-    private const int LargoDeGuia = 9_000;
+    private const int LargoDeGuia = 10_000;
 
     /// <summary>Lo que el panel muestra mientras tanto.</summary>
     public static string EstadoDe(string herramienta) => herramienta switch
@@ -99,8 +99,8 @@ public sealed class HerramientasDelAsistente(BaseDeConocimiento conocimiento, IE
     private BloqueDeResultado Abrir(BloqueDeHerramienta pedido, JsonElement entrada, TrabajoDeRespuesta trabajo)
     {
         if (conocimiento.Abrir(Texto(entrada, "id")) is not { } guia) return Error(pedido, "No existe esa guía. Use buscar_guias.");
-        trabajo.AgregarFuente(new FuenteDelAsistente("guia", guia.Titulo, $"/manual/{guia.Id}"));
-        var s = new StringBuilder("Guía: ").AppendLine(guia.Titulo).Append("Enlace: /manual/").AppendLine(guia.Id);
+        trabajo.AgregarFuente(new FuenteDelAsistente("guia", guia.Titulo, guia.Pagina));
+        var s = new StringBuilder("Guía: ").AppendLine(guia.Titulo).AppendLine(guia.Pagina is { } pagina ? "Enlace: " + pagina : "Esta guía no tiene página: no la enlaces.");
         if (guia.Ruta is { Length: > 0 } && conocimiento.OpcionDe(guia.Ruta) is { } opcion)
         {
             s.Append("Pantalla: ").Append(opcion.Camino).Append(" → ").AppendLine(opcion.Ruta);

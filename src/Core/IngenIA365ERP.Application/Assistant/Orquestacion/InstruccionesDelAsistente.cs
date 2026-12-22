@@ -9,7 +9,7 @@ namespace IngenIA365ERP.Application.Assistant.Orquestacion;
 /// <summary>
 /// El prefijo fijo de toda petición (feature 041, plan §3.1 y §5): instrucciones, índice del manual, mapa del menú y herramientas. <b>Idéntico
 /// para todas las cooperativas</b>: así comparten la caché del proveedor. Aquí no entra ni fecha, ni nombre, ni usuario
-/// (<c>ElPrefijoDelAsistenteEsFijo</c>). Singleton.
+/// (<c>ElAsistenteRespetaSusLimites</c>). Singleton.
 /// </summary>
 public sealed class InstruccionesDelAsistente
 {
@@ -29,7 +29,8 @@ public sealed class InstruccionesDelAsistente
         - Un «cómo se hace» va en pasos numerados cortos, con el nombre exacto de la opción del menú.
         - Usa sólo párrafos, listas, **negrita** y enlaces internos con esta forma: [Nombre de la opción](/ruta). Nada de tablas, títulos, código,
           imágenes ni direcciones de internet.
-        - Enlaza sólo rutas que aparezcan en el MAPA DEL MENÚ o guías con [Título](/manual/id). No inventes rutas, botones, nombres ni pasos.
+        - Enlaza sólo rutas que aparezcan en el MAPA DEL MENÚ o guías con [Título](/manual/id); las que empiezan por
+          «receta-» no se enlazan. No inventes rutas, botones, nombres ni pasos.
         - No anuncies lo que vas a consultar: consulta y responde.
 
         DE DÓNDE SACAS LO QUE DICES

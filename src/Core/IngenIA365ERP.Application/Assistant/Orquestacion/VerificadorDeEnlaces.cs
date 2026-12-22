@@ -22,7 +22,7 @@ public sealed partial class VerificadorDeEnlaces(BaseDeConocimiento conocimiento
         var d = destino?.Trim() ?? string.Empty;
         if (d.Length < 2 || d[0] != '/' || d[1] is '/' or '\\') return null;
         var ruta = d.Split('?', '#')[0].TrimEnd('/');
-        if (ruta.StartsWith("/manual/", StringComparison.OrdinalIgnoreCase)) return conocimiento.Abrir(ruta["/manual/".Length..]) is null ? null : ruta;
+        if (ruta.StartsWith("/manual/", StringComparison.OrdinalIgnoreCase)) return conocimiento.Abrir(ruta["/manual/".Length..])?.Pagina;
         // Con consulta, sólo la que el menú trae escrita: el modelo no arma filtros.
         if (conocimiento.Menu.FirstOrDefault(o => string.Equals(o.Ruta, d, StringComparison.OrdinalIgnoreCase)) is { } exacta)
             return exacta.PuedeVer(permisos) ? exacta.Ruta : null;

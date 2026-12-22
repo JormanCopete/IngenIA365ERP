@@ -1,3 +1,4 @@
+using IngenIA365ERP.Domain.Assistant;
 using IngenIA365ERP.Domain.Common;
 
 namespace IngenIA365ERP.Domain.Entities.Assistant;
@@ -115,11 +116,6 @@ public class AssistantMessage : AuditableEntity
 
     public void DepurarTexto() => Text = null;
 }
-
-/// <summary>Lo que se guarda de una respuesta terminada.</summary>
-public sealed record DatosDeRespuesta(
-    string? Texto, int Nivel, string? FuentesJson, string? LecturasJson, string Modelo, AssistantStopReason Motivo, bool Dudosa,
-    IngenIA365ERP.Domain.Assistant.ConsumoDelModelo Consumo, decimal CostoUsd, int DuracionMs, int? PrimerTextoMs);
 
 /// <summary>La calificación de una respuesta (<c>COR_AssistantFeedback</c>); una por mensaje, la última vale.</summary>
 [SinDiffDeAuditoria]

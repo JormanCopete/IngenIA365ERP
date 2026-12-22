@@ -91,6 +91,12 @@ public sealed class AnswerQuestionStreamHandler(
         var guardada = await db.AssistantMessages.AsNoTracking().FirstOrDefaultAsync(m => m.ReplyToMessageId == pregunta.Id, ct);
         if (guardada is not null)
         {
+            if (guardada.StopReason == AssistantStopReason.Failed)
+            {
+                var fallo = ErroresDelAsistente.NoDisponible();
+                salida.TryWrite(new EventoError(fallo.Code, fallo.Message));
+                return;
+            }
             salida.TryWrite(new EventoFin(guardada.PublicId, guardada.Text ?? "Esa respuesta ya se entregó y su texto no se guarda.", guardada.IsDoubtful,
                 guardada.StopReason == AssistantStopReason.Cancelled, Fuentes(guardada.SourcesJson), request.Aviso));
             return;
@@ -157,6 +163,8 @@ public sealed class AnswerQuestionStreamHandler(
     {
         try
         {
+            // Primero el gasto: el tope de la plataforma depende de él y un fallo de la auditoría no puede dejarlo sin contar.
+            await consolidador.ConsolidarAsync(reloj.HoyLocal, CancellationToken.None);
             await AuditoriaEncadenada.RegistrarAsync(servicios, new AuditLogCommand
             {
                 Action = "Assistant.Answered", EntityType = nameof(AssistantMessage), EntityId = respuesta.PublicId.ToString(), Module = ModuloDeAuditoria.Assistant,
@@ -169,8 +177,6 @@ public sealed class AnswerQuestionStreamHandler(
                     Action = "Assistant.DataRead", EntityType = "Lectura", EntityId = respuesta.PublicId.ToString(), Module = ModuloDeAuditoria.Assistant,
                     NewValues = new { view = lectura.Clave, filters = lectura.Filtros, status = lectura.Estado },
                 }, CancellationToken.None);
-
-            await consolidador.ConsolidarAsync(reloj.HoyLocal, CancellationToken.None);
 
             var antes = s.Uso.GastoDelMes;
             var ahora = antes + r.CostoUsd;

@@ -21,11 +21,18 @@ public sealed class ModeloSimulado : IModeloDeLenguaje
         {
             var pregunta = ultimo.Bloques.OfType<BloqueDeTexto>().LastOrDefault()?.Texto ?? string.Empty;
             var lee = peticion.Herramientas.Any(h => h.Nombre == "leer_pantalla_actual")
-                      && (pregunta.Contains("explica", StringComparison.OrdinalIgnoreCase) || pregunta.Contains("explícame", StringComparison.OrdinalIgnoreCase));
+                      && (pregunta.Contains("explica", StringComparison.OrdinalIgnoreCase) || pregunta.Contains("explíq", StringComparison.OrdinalIgnoreCase) || pregunta.Contains("explícame", StringComparison.OrdinalIgnoreCase));
             var bloque = lee
                 ? new BloqueDeHerramienta("sim_1", "leer_pantalla_actual", "{}")
                 : new BloqueDeHerramienta("sim_1", "buscar_guias", JsonSerializer.Serialize(new { consulta = pregunta }));
             yield return new RespuestaDelModelo([bloque], MotivoDeParada.PideHerramienta, new ConsumoDelModelo(400, 0, 8000, 40));
+            yield break;
+        }
+        // Después de buscar abre la primera guía, como haría el modelo: así la respuesta trae su fuente.
+        if (resultado.Id == "sim_1" && resultado.Contenido.IndexOf(" | ", StringComparison.Ordinal) is > 0 and < 100 && peticion.Turnos[^2].Bloques.OfType<BloqueDeHerramienta>().Any(h => h.Nombre == "buscar_guias"))
+        {
+            var id = resultado.Contenido[..resultado.Contenido.IndexOf(" | ", StringComparison.Ordinal)].Trim();
+            yield return new RespuestaDelModelo([new BloqueDeHerramienta("sim_2", "abrir_guia", JsonSerializer.Serialize(new { id }))], MotivoDeParada.PideHerramienta, new ConsumoDelModelo(700, 0, 8000, 30));
             yield break;
         }
 

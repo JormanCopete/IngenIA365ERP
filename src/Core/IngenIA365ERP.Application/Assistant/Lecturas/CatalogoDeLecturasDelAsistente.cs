@@ -13,7 +13,7 @@ public sealed record LecturaDelAsistente(
 
 /// <summary>
 /// La lista cerrada de lo que el asistente puede leer (feature 041, FR-031, plan §3.4). Todo es <c>GET</c>, existe, exige su permiso y no
-/// escribe: lo comprueba <c>LasLecturasDelAsistenteSonUnaListaCerrada</c>. Una vista nueva se suma aquí a propósito, nunca sola.
+/// escribe: lo comprueba <c>ElAsistenteRespetaSusLimites</c>. Una vista nueva se suma aquí a propósito, nunca sola.
 /// </summary>
 public static class CatalogoDeLecturasDelAsistente
 {
@@ -76,7 +76,6 @@ public static class CatalogoDeLecturasDelAsistente
         DeCartera("cartera/payoffs", "Recogidas", "Los productos que recogieron los desembolsos del rango.", Rango, true),
         DeCartera("cartera/advance-installments", "Cuotas anticipadas", "Lo pagado por adelantado que falta aplicar.", ["from", "to", "status"], true),
         DeCartera("cartera/payroll-agreements", "Pagadurías", "Por convenio: créditos, exigible, pendiente de giro y mora.", Corte, false),
-        DeCartera("cartera/adjustments", "Ajustes de cartera", "Las líneas de las notas de ajuste del rango.", Rango, true) with { PermisoDeDatosPersonales = null },
         DeCartera("cartera/accounting-reconciliation", "Cuadre de Cartera con Contabilidad", "Saldo de Cartera contra saldo contable y qué explica la diferencia.", Corte, false),
         DeCartera("captaciones/deposit-balances", "Saldos de captaciones", "El saldo de las cuentas por línea, oficina o clase (groupBy).", ["asOf", "groupBy"], false),
         DeCartera("captaciones/contributions-by-member", "Aportes por asociado", "El saldo de aportes de cada asociado al corte.", ["asOf", "class"], true),

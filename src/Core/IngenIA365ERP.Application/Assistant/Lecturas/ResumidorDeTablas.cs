@@ -11,6 +11,8 @@ namespace IngenIA365ERP.Application.Assistant.Lecturas;
 /// </summary>
 public static class ResumidorDeTablas
 {
+    private static readonly string[] NoSale = ["Empresa:", "Generado por", "Filtros:"];
+
     public const int MaximoDeFilas = 60;
     public const int MaximoDeCaracteres = 12_000;
 
@@ -97,7 +99,9 @@ public static class ResumidorDeTablas
             s.AppendLine(Fila(lectura, columnas, filas[i], enmascarador, esTotal: false));
         }
         if (lectura.SeccionesSeguras && tabla.TryGetProperty("notas", out var notas) && notas.ValueKind == JsonValueKind.Array)
-            foreach (var nota in notas.EnumerateArray().Take(5)) s.Append("Nota: ").AppendLine(enmascarador.EnTexto(nota.GetString()));
+            // Qué empresa es, quién lo generó y el tercero que nombren los filtros no salen: los filtros ya van arriba, por su clave.
+            foreach (var nota in notas.EnumerateArray().Select(n => n.GetString() ?? "").Where(n => !NoSale.Any(x => n.StartsWith(x, StringComparison.OrdinalIgnoreCase))).Take(5))
+                s.Append("Nota: ").AppendLine(enmascarador.EnTexto(nota));
     }
 
     /// <summary>Todas si caben; si no, los subtotales, las de mayor valor y las primeras, en su orden.</summary>

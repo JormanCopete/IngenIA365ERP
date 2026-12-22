@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Feature 041 (plan §3.2): el adaptador del puerto IModeloDeLenguaje. Es el ÚNICO proyecto que referencia la biblioteca del
-    proveedor (SoloElAdaptadorConoceAlModelo); la API lo toca sólo desde Program.cs con AddLanguageModels. Referencia sólo Application.
+    proveedor (ElAsistenteRespetaSusLimites); la API lo toca sólo desde Program.cs con AddLanguageModels. Referencia sólo Application.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
