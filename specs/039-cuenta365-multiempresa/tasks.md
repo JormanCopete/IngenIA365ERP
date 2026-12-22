@@ -102,5 +102,5 @@ Contratos en [contracts/cuenta-y-finanzas.md](contracts/cuenta-y-finanzas.md); d
 ## Fase 6 · Cierre
 
 - [x] T056 Historia, manual, `canal/README.md` y quickstart
-- [ ] T057 Suites del ERP y del canal; integración una vez
-- [ ] T058 Demostración al dueño y PR, si lo autoriza
+- [x] T057 Suites del ERP y del canal; integración una vez
+- [x] T058 Demostración al dueño y PR, si lo autoriza
