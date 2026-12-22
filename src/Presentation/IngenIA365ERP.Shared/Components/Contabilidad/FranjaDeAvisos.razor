@@ -1,0 +1,107 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@* 2026-12-21 (pedido del dueño): la franja sobre las líneas del comprobante. Dice cuántas cosas hay por corregir y el aviso del campo donde está el cursor;
+   al abrirla, la lista completa, y cada renglón lleva a su campo. Tiene siempre el mismo alto y lo que abre va encima de las líneas: ninguna fila se corre
+   ni se ensancha por un aviso. A la derecha, «Columnas» y «Tamaño», que cada usuario ajusta y quedan guardados. *@
+<div class="franja-del-comprobante" data-enter="avanza" @onkeydown="AlTeclear">
+    <div class="franja-del-comprobante-fila">
+        @if (Avisos.Count == 0)
+        {
+            <span class="texto-tenue">Nada por corregir.</span>
+        }
+        else
+        {
+            <Boton Pequeno="true" Variante="VarianteDeBoton.Plano" Texto="@($"{Resumen} {(Estado.VerErrores ? "▾" : "▸")}")" AlPulsar="@AlternarLista" tabindex="-1"
+                   title="Ver todo lo que hay por corregir" aria-expanded="@(Estado.VerErrores ? "true" : "false")" />
+            @if (Estado.AvisoQueSeLee is { } leido)
+            {
+                <span class="franja-del-comprobante-texto @(leido.Bloquea ? "texto-peligro" : "texto-alerta")" title="@leido.Texto" aria-live="polite">@leido.Lugar: @leido.Texto</span>
+            }
+        }
+        <span class="franja-del-comprobante-opciones">
+            <Boton Texto="Columnas" Pequeno="true" tabindex="-1" AlPulsar="@(() => Abrir(VistaDelComprobante.Menu.Columnas))" aria-expanded="@Expandido(VistaDelComprobante.Menu.Columnas)" />
+            <Boton Texto="Tamaño" Pequeno="true" tabindex="-1" AlPulsar="@(() => Abrir(VistaDelComprobante.Menu.Tamano))" aria-expanded="@Expandido(VistaDelComprobante.Menu.Tamano)" />
+        </span>
+    </div>
+    @if (HayAlgoAbierto)
+    {
+        <div class="franja-del-comprobante-fondo" @onclick="@CerrarTodo"></div>
+    }
+    @if (VerLista)
+    {
+        <ul class="lista-de-errores franja-del-comprobante-lista">
+            @foreach (var aviso in Avisos)
+            {
+                <li>
+                    <Boton Texto="@aviso.Lugar" Variante="VarianteDeBoton.Plano" Pequeno="true" title="Ir a corregirlo" AlPulsar="@(() => IrAsync(aviso))" />
+                    <span class="@(aviso.Bloquea ? "texto-peligro" : "texto-alerta")">@aviso.Texto</span>
+                </li>
+            }
+        </ul>
+    }
+    <CascadingValue Value="@AlCambiar" Name="RedibujarElComprobante">
+    @if (Vista.Abierto == VistaDelComprobante.Menu.Columnas)
+    {
+        <ColumnasDelComprobante Estado="@Estado" />
+    }
+    else if (Vista.Abierto == VistaDelComprobante.Menu.Tamano)
+    {
+        <TamanosDelComprobante Vista="@Vista" />
+    }
+    </CascadingValue>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDelComprobante Estado { get; set; } = default!;
+
+    /// <summary>Lo que se hace aquí y se ve en otra pieza (columnas, tamaños, ir a un campo): lo corre la ventana, que se vuelve a dibujar entera.</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
+    private VistaDelComprobante Vista => Estado.Vista;
+    private IReadOnlyList<EstadoDelComprobante.Aviso> Avisos => Estado.Avisos;
+    private bool VerLista => Estado.VerErrores && Avisos.Count > 0;
+    private bool HayAlgoAbierto => VerLista || Vista.Abierto != VistaDelComprobante.Menu.Ninguno;
+
+    private string Resumen
+    {
+        get
+        {
+            var (errores, avisos) = (Avisos.Count(a => a.Bloquea), Avisos.Count(a => !a.Bloquea));
+            var textos = new List<string>();
+            if (errores > 0) textos.Add($"{errores} por corregir");
+            if (avisos > 0) textos.Add(avisos == 1 ? "1 aviso" : $"{avisos} avisos");
+            return string.Join(" · ", textos);
+        }
+    }
+
+    private string Expandido(VistaDelComprobante.Menu menu) => Vista.Abierto == menu ? "true" : "false";
+
+    private void AlternarLista()
+    {
+        Vista.Abierto = VistaDelComprobante.Menu.Ninguno;
+        Estado.VerErrores = !Estado.VerErrores;
+    }
+
+    private void Abrir(VistaDelComprobante.Menu menu)
+    {
+        Estado.VerErrores = false;
+        Vista.Alternar(menu);
+    }
+
+    private void CerrarTodo()
+    {
+        Estado.VerErrores = false;
+        Vista.Abierto = VistaDelComprobante.Menu.Ninguno;
+    }
+
+    private void AlTeclear(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") CerrarTodo();
+    }
+
+    private async Task IrAsync(EstadoDelComprobante.Aviso aviso)
+    {
+        CerrarTodo();
+        await Estado.IrAlAvisoAsync(aviso);
+        await AlCambiar.InvokeAsync();
+    }
+}

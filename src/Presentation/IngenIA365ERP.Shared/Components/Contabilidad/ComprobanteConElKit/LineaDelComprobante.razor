@@ -3,14 +3,16 @@
    líneas volver a dibujar todas sus listas se sentía al digitar. Lo que se hace está en EstadoDeLasLineas, la misma clase de la de hoy. *@
 @{ _dibujada = LaDeAhora(); }
 <tr id="@Estado.Foco.Fila(Indice)" class="@Estado.Seleccion.ClaseDeFila(Indice, Linea)" @onmousedown="@PresionarAsync" @onfocusin="@EnfocarAsync">
-    <td class="numero numero-de-linea" title="Clic selecciona · Shift+clic rango · Ctrl+clic suma o quita">@Numero</td>
-    <td id="@Id("Account")" class="@Clase("Account")" data-ayuda="@Ayuda("Account")" @onfocusin="@(() => Campo.InvokeAsync("Account"))">
+    <td class="numero numero-de-linea @Estado.ClaseDelNumero(Numero)" title="@(Estado.Suelto(Numero)?.Message ?? "Clic selecciona · Shift+clic rango · Ctrl+clic suma o quita")">@Numero</td>
+    <td id="@Id("Account")" class="@Clase("Account")" title="@Estado.Motivo(Numero, "Account")" data-ayuda="@Ayuda("Account")" @onfocusin="@(() => Campo.InvokeAsync("Account"))">
         <BuscadorDeCuenta @ref="Estado.Foco.Cuentas[Linea.Clave]" Modulo="CNT" Compacto="true" MinimoParaListar="4" Cuenta="@Cuenta" SoloCodigo="@Opciones.BuscaEnVentana"
                           Ayuda="@Ayuda("Account")" CuentaChanged="@(v => Estado.CuentaElegidaAsync(Indice, v))"
                           OnBuscarEnVentana="@(t => Estado.Busqueda.AbrirVentana(Indice, "Account", t))" />
         @Motivo("Account")
     </td>
-    <td id="@Id("Person")" class="@Clase("Person")" data-ayuda="@Ayuda("Person")" @onfocusin="@(() => Campo.InvokeAsync("Person"))">
+    @if (Opciones.Columnas.Tercero)
+    {
+    <td id="@Id("Person")" class="@Clase("Person")" title="@Estado.Motivo(Numero, "Person")" data-ayuda="@Ayuda("Person")" @onfocusin="@(() => Campo.InvokeAsync("Person"))">
         @if (Cuenta is { RequiresThirdParty: true } || Linea.Tercero is not null)
         {
             <div class="celda-con-boton">
@@ -28,7 +30,10 @@
         }
         @Motivo("Person")
     </td>
-    <td id="@Id("CrossDocument")" class="@Clase("CrossDocument")" data-ayuda="@Ayuda("CrossDocument")" @onfocusin="@(() => Campo.InvokeAsync("CrossDocument"))">
+    }
+    @if (Opciones.Columnas.Cruce)
+    {
+    <td id="@Id("CrossDocument")" class="@Clase("CrossDocument")" title="@Estado.Motivo(Numero, "CrossDocument")" data-ayuda="@Ayuda("CrossDocument")" @onfocusin="@(() => Campo.InvokeAsync("CrossDocument"))">
         <div class="celda-doble">
             <CampoListaDeLinea TValor="string?" Opciones="@Opciones.TiposDeCruce" Valor="@Linea.TipoCruce" Placeholder="—" Deshabilitado="@(!ExigeCruce)"
                         ValorChanged="@(v => Estado.CambiarAsync(() => Linea.TipoCruce = v))" aria-label="@($"Tipo de documento cruce de la línea {Numero}")" />
@@ -42,45 +47,64 @@
         </div>
         @Motivo("CrossDocument")
     </td>
-    <td id="@Id("CostCenter")" class="@Clase("CostCenter")" data-ayuda="@Ayuda("CostCenter")" @onfocusin="@(() => Campo.InvokeAsync("CostCenter"))">
+    }
+    @if (Opciones.Columnas.Centro)
+    {
+    <td id="@Id("CostCenter")" class="@Clase("CostCenter")" title="@Estado.Motivo(Numero, "CostCenter")" data-ayuda="@Ayuda("CostCenter")" @onfocusin="@(() => Campo.InvokeAsync("CostCenter"))">
         <CampoListaDeLinea TValor="Guid?" Opciones="@Opciones.Centros" Valor="@Linea.CentroPublicId" Placeholder="—"
                     Deshabilitado="@(Cuenta is not { RequiresCostCenter: true })" ValorChanged="@(v => Estado.CambiarAsync(() => Linea.CentroPublicId = v))"
                     aria-label="@($"Centro de la línea {Numero}")" />
         @Motivo("CostCenter")
     </td>
-    <td id="@Id("Branch")" class="@Clase("Branch")" data-ayuda="@Ayuda("Branch")" @onfocusin="@(() => Campo.InvokeAsync("Branch"))">
+    }
+    @if (Opciones.Columnas.Sucursal)
+    {
+    <td id="@Id("Branch")" class="@Clase("Branch")" title="@Estado.Motivo(Numero, "Branch")" data-ayuda="@Ayuda("Branch")" @onfocusin="@(() => Campo.InvokeAsync("Branch"))">
         <CampoListaDeLinea TValor="Guid?" Opciones="@Opciones.Sucursales" Valor="@Linea.SucursalPublicId" Obligatorio="true"
                     Placeholder="@(Cuenta is { RequiresBranch: true } ? "Elija…" : "(propuesta)")" ValorChanged="@(v => Estado.CambiarAsync(() => Linea.SucursalPublicId = v))"
                     aria-label="@($"Sucursal de la línea {Numero}")" />
         @Motivo("Branch")
     </td>
+    }
     <ValoresDelFormulario @ref="_valores">
-    <td id="@Id("Debit")" class="numero @Clase("Debit")" data-ayuda="@Ayuda("Amount")" @onfocusin="@(() => Campo.InvokeAsync("Amount"))">
+    <td id="@Id("Debit")" class="numero @Clase("Debit", "Amount")" title="@Estado.Motivo(Numero, "Debit", "Amount")" data-enter="@EnterPropio("Debit")" data-prevenir="@(EnterPropio("Debit") is null ? null : "Enter")"
+        @onkeydown="@(e => Estado.EnterEnElValorAsync(e, Indice, "Debit"))" data-ayuda="@Ayuda("Amount")" @onfocusin="@(() => Campo.InvokeAsync("Amount"))">
         <CampoDinero Valor="@(Linea.Debito == 0 ? null : Linea.Debito)" ValorChanged="@(v => Estado.CambiarAsync(() => { Linea.Debito = v ?? 0m; if (Linea.Debito > 0) Linea.Credito = 0; }))"
                      aria-label="@($"Débito de la línea {Numero}")" />
-        @Motivo("Debit")@Motivo("Amount")
+        @Motivo("Debit", "Amount")
     </td>
-    <td id="@Id("Credit")" class="numero @Clase("Credit")" data-ayuda="@Ayuda("Amount")" @onfocusin="@(() => Campo.InvokeAsync("Amount"))">
+    <td id="@Id("Credit")" class="numero @Clase("Credit", "Amount")" title="@Estado.Motivo(Numero, "Credit", "Amount")" data-enter="@EnterPropio("Credit")" data-prevenir="@(EnterPropio("Credit") is null ? null : "Enter")"
+        @onkeydown="@(e => Estado.EnterEnElValorAsync(e, Indice, "Credit"))" data-ayuda="@Ayuda("Amount")" @onfocusin="@(() => Campo.InvokeAsync("Amount"))">
         <CampoDinero Valor="@(Linea.Credito == 0 ? null : Linea.Credito)" ValorChanged="@(v => Estado.CambiarAsync(() => { Linea.Credito = v ?? 0m; if (Linea.Credito > 0) Linea.Debito = 0; }))"
                      aria-label="@($"Crédito de la línea {Numero}")" />
         @Motivo("Credit")
     </td>
-    <td id="@Id("TaxBase")" class="numero @Clase("TaxBase")" data-ayuda="@Ayuda("TaxBase")" @onfocusin="@(() => Campo.InvokeAsync("TaxBase"))">
+    @if (Opciones.Columnas.Base)
+    {
+    <td id="@Id("TaxBase")" class="numero @Clase("TaxBase")" title="@Estado.Motivo(Numero, "TaxBase")" data-enter="@EnterPropio("TaxBase")" data-prevenir="@(EnterPropio("TaxBase") is null ? null : "Enter")"
+        @onkeydown="@(e => Estado.EnterEnElValorAsync(e, Indice, "TaxBase"))" data-ayuda="@Ayuda("TaxBase")" @onfocusin="@(() => Campo.InvokeAsync("TaxBase"))">
         <CampoDinero Valor="@Linea.Base" Deshabilitado="@(Cuenta is not { RequiresTaxBase: true })" ValorChanged="@(v => Estado.CambiarAsync(() => Linea.Base = v))"
                      aria-label="@($"Base de la línea {Numero}")" />
         @Motivo("TaxBase")
     </td>
+    }
     </ValoresDelFormulario>
-    <td id="@Id("Detail")" class="@Clase("Detail")" data-ayuda="@Ayuda("Detail")" data-enter="propio" data-prevenir="Enter" @onfocusin="@(() => Campo.InvokeAsync("Detail"))"
+    @if (Opciones.Columnas.DetalleEnLinea)
+    {
+    <td id="@Id("Detail")" class="@Clase("Detail")" title="@Estado.Motivo(Numero, "Detail")" data-ayuda="@Ayuda("Detail")" data-enter="propio" data-prevenir="Enter" @onfocusin="@(() => Campo.InvokeAsync("Detail"))"
         @onkeydown="@(e => Estado.UltimaCeldaAsync(e, Indice))">
         <CampoTexto Valor="@Linea.Detalle" Maximo="200" Placeholder="Detalle de la línea" ValorChanged="@(v => Estado.CambiarAsync(() => Linea.Detalle = Texto(v)))"
                     aria-label="@($"Detalle de la línea {Numero}")" />
         @Motivo("Detail")
-        @foreach (var otro in Estado.Sueltos(Numero))
-        {
-            <span class="hint @(otro.Bloquea ? "texto-peligro" : "texto-alerta")">@otro.Message</span>
-        }
     </td>
+    }
+    else if (Opciones.Columnas.ConDetalle)
+    {
+    <td id="@Id("Detail")" class="@Clase("Detail")" title="@Estado.Motivo(Numero, "Detail")">
+        <BotonDelDetalle Numero="@Numero" Texto="@Linea.Detalle" AlAbrir="@AbrirDetalleAsync" />
+        @Motivo("Detail")
+    </td>
+    }
     <td class="linea-acciones">
         <Boton Texto="⧉" Variante="VarianteDeBoton.Plano" Pequeno="true" title="Duplicar (Ctrl+D)" tabindex="-1" AlPulsar="@DuplicarAsync" />
         <Boton Texto="⚖" Variante="VarianteDeBoton.Plano" Pequeno="true" title="Balancear con esta línea (F6)" tabindex="-1" AlPulsar="@BalancearAsync" />
@@ -117,11 +141,19 @@
     protected override bool ShouldRender() => LaDeAhora() != _dibujada;
 
     private string Id(string campo) => Estado.Foco.Celda(Indice, campo);
-    private string Clase(string campo) => Estado.Clase(Numero, campo);
+    private string Clase(params string[] campos) => Estado.Clase(Numero, campos);
+    private string? EnterPropio(string campo) => Estado.EsElUltimo(Linea, campo) ? "propio" : null;
     private static string Ayuda(string campo) => AyudaDelComprobante.Texto(campo);
     private static string? Texto(string? escrito) => string.IsNullOrWhiteSpace(escrito) ? null : escrito;
 
-    private RenderFragment? Motivo(string campo) => Estado.Error(Numero, campo) is { } e ? @<span class="hint">@e.Message</span> : null;
+    // El motivo se lee en la franja de avisos y al pasar el ratón; aquí queda para el lector de pantalla.
+    private RenderFragment? Motivo(params string[] campos) => Estado.Motivo(Numero, campos) is { } texto ? @<span class="visualmente-oculto">@texto</span> : null;
+
+    private Task AbrirDetalleAsync()
+    {
+        Estado.AbrirDetalle(Indice);
+        return Redibujar.InvokeAsync();
+    }
 
     // Con un valor que no se entiende, la línea conserva el anterior: ni se copia ni sirve para balancear. F9, F10 y los demás los detiene valores.js.
     private async Task DuplicarAsync()

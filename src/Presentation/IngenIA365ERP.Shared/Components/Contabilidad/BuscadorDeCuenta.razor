@@ -14,7 +14,7 @@
    o por nombre, como el buscador de personas. Enter toma el código exacto si lo hay; si no, la cuenta marcada; si no hay ninguna, la
    ventana.
    2026-12-08 (feature 035): con Buscar, las cuentas salen de quien lo usa (las notas de ajuste de cartera). *@
-<div class="buscador-de-cuenta @(Compacto ? "buscador-compacto" : "")" data-enter="propio" @onkeydown="TeclaAsync" @onfocusout="Cerrar">
+<div class="buscador-de-cuenta @(Compacto ? "buscador-compacto" : "") @(ListaFija ? "buscador-lista-fija" : "")" data-enter="propio" @onkeydown="TeclaAsync" @onfocusout="Cerrar">
     @if (Cuenta is not null)
     {
         <div class="cuenta-elegida" title="@Cuenta.Name">
@@ -80,6 +80,9 @@
     /// </summary>
     [Parameter] public int? MinimoParaListar { get; set; }
 
+    /// <summary>2026-12-21: la lista va debajo del campo, a la vista y sin cerrarse (la ventana de F2).</summary>
+    [Parameter] public bool ListaFija { get; set; }
+
     private int Minimo => Math.Max(MinimoParaListar ?? 2, 1);
     private bool ListaEnModoCodigo => SoloCodigo && MinimoParaListar is not null;
     private bool Lista => !SoloCodigo || ListaEnModoCodigo;
@@ -133,6 +136,8 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // La lista flota sobre la pantalla: dentro de una grilla o de un diálogo con desplazamiento quedaba recortada (2026-12-21).
+        if (_abierto && !ListaFija && Cuenta is null) await LlamarAsync("ingeniaTeclado.flotar", "#" + _idLista);
         if (_enfocar && Cuenta is null)
         {
             _enfocar = false;
@@ -240,7 +245,7 @@
         _termino = "";
     }
 
-    private void Cerrar() => _abierto = false;
+    private void Cerrar() { if (!ListaFija) _abierto = false; }
 
     private async Task LlamarAsync(string funcion, string argumento)
     {

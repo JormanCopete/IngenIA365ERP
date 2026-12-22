@@ -277,6 +277,16 @@ public sealed class PilotoDelComprobante
 
     public static Task<PilotoDelComprobante> PrepararAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotoventanas");
 
+    /// <summary>2026-12-21: con doce cuentas más de aseo (51101011 a 51101022), para ver cuántas muestra la lista del buscador.</summary>
+    public static Task<PilotoDelComprobante> ConMuchasCuentasAsync(ProductoCompleto producto) => UnaVez.PorProductoAsync(producto, "comprobante:cuentas", async () =>
+    {
+        var coop = await PrepararAsync(producto, "pilotoancho");
+        using var http = producto.Api.CreateClient();
+        for (var i = 11; i <= 22; i++)
+            await ContabilidadE2E.CrearCuentaAsync(http, coop.Token, $"511010{i}", $"Aseo y elementos de la sede número {i}", "511010", ["CNT"]);
+        return coop;
+    });
+
     /// <summary>La que busca con F2 en una ventana (<c>Accounting.VoucherSearchMode</c>), y la de la apertura; una por versión, que crea un tercero y la apertura.</summary>
     public static Task<PilotoDelComprobante> ConVentanaF2Async(ProductoCompleto producto, bool conElKit) => UnaVez.PorProductoAsync(producto, $"comprobante:f2:{conElKit}", async () =>
     {

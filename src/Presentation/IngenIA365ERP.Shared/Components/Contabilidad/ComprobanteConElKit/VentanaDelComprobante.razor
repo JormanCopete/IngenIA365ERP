@@ -2,9 +2,9 @@
 @* Feature 036 (T436): el comprobante contable con el kit, molde «Documento con líneas», detrás del interruptor (ventana «comprobante-contable»).
    Dibuja sobre EstadoDelComprobante, la misma clase de la versión de hoy: las mismas teclas (las registra la página), el mismo borrador que se
    guarda solo, la misma validación y los mismos botones.
-   Lo que se dice de todo el comprobante (la fecha que no sirve, un error que no es de una línea) va en el pie y no sobre las líneas: aparece al
-   salir de un campo, que puede ser al presionar un botón de una línea, y correría las líneas bajo el ratón. *@
-<div class="ventana-transaccional ventana-comprobante ventana-del-kit" data-zona-teclado>
+   Lo que hay por corregir va en la franja sobre las líneas, que tiene siempre el mismo alto: aparece al salir de un campo, que puede ser al presionar
+   un botón de una línea, y no puede correr las líneas bajo el ratón. *@
+<div class="ventana-transaccional ventana-comprobante ventana-del-kit @Estado.Vista.Clases" data-zona-teclado>
     <div class="page-header">
         <h1>@Estado.Titulo</h1>
         <div class="toolbar">
@@ -44,9 +44,10 @@
                 }
                 else
                 {
-                    <LineasDelComprobante @ref="Estado.Lineas" Lineas="@Estado.Modelo.Lineas" Errores="@Estado.Errores" Sucursales="@Estado.Sucursales" Centros="@Estado.Centros"
+                    <FranjaDeAvisos Estado="@Estado" AlCambiar="@(() => { })" />
+                    <LineasDelComprobante @ref="Estado.Lineas" Lineas="@Estado.Modelo.Lineas" Errores="@Estado.ErroresALaVista" Sucursales="@Estado.Sucursales" Centros="@Estado.Centros"
                                           TiposDeCruce="@Estado.TiposDeCruce" BuscaEnVentana="@Estado.Ajustes.BuscaEnVentana" SucursalPropuesta="@Estado.Ajustes.ProposedBranchPublicId"
-                                          Fecha="@Estado.Modelo.Fecha" OnCambio="@Estado.Guardado.Cambio" OnCampo="@(c => Estado.Campo = c)" OnLineaActiva="@(() => { })" />
+                                          Fecha="@Estado.Modelo.Fecha" Columnas="@Estado.Columnas" OnCambio="@Estado.Guardado.Cambio" OnCampo="@(c => Estado.Campo = c)" OnLineaActiva="@(() => { })" />
                 }
             </div>
             @if (ConGuia)

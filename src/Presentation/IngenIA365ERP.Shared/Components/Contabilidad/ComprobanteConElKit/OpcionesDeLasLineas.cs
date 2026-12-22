@@ -7,4 +7,5 @@ namespace IngenIA365ERP.Shared.Components.Contabilidad.ComprobanteConElKit;
 /// compararlo, que no tiene que volver a dibujarse.
 /// </summary>
 public sealed record OpcionesDeLasLineas(IReadOnlyList<OpcionDeLista<string?>> TiposDeCruce, IReadOnlyList<OpcionDeLista<Guid?>> Centros,
-    IReadOnlyList<OpcionDeLista<Guid?>> Sucursales, bool BuscaEnVentana, bool PuedeCrearPersona);
+    IReadOnlyList<OpcionDeLista<Guid?>> Sucursales, bool BuscaEnVentana, bool PuedeCrearPersona,
+    ColumnasDeLaGrilla Columnas);

@@ -194,7 +194,7 @@
                             }
                             @foreach (var columna in columnas)
                             {
-                                <th scope="col" class="@columna.Clase" title="@columna.Ayuda">@columna.Titulo</th>
+                                <th scope="col" class="@columna.ClaseDeSuTitulo" title="@columna.Ayuda">@columna.Titulo</th>
                             }
                             @if (Editable && SePuedenQuitar) { <th scope="col"><span class="visualmente-oculto">@(Filas is null ? "Quitar" : "Acciones")</span></th> }
                         </tr>
