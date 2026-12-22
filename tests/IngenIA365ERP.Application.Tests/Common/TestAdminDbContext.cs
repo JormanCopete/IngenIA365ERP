@@ -40,6 +40,12 @@ public sealed class TestAdminDbContext : Microsoft.EntityFrameworkCore.DbContext
     public DbSet<IntegrationClient> IntegrationClients => Set<IntegrationClient>();
     public DbSet<IntegrationClientSecret> IntegrationClientSecrets => Set<IntegrationClientSecret>();
 
+    // Feature 041: el asistente.
+    public DbSet<AssistantModelRate> AssistantModelRates => Set<AssistantModelRate>();
+    public DbSet<AssistantTenantSetting> AssistantTenantSettings => Set<AssistantTenantSetting>();
+    public DbSet<AssistantAcceptance> AssistantAcceptances => Set<AssistantAcceptance>();
+    public DbSet<AssistantUsage> AssistantUsage => Set<AssistantUsage>();
+
     public void DescartarCambios() => ChangeTracker.Clear();
 
     /// <summary>Como <c>AdminDbContext</c> (C68): los hechos de la central sólo se insertan.</summary>
@@ -82,6 +88,10 @@ public sealed class TestAdminDbContext : Microsoft.EntityFrameworkCore.DbContext
         modelBuilder.Entity<PlatformConnector>(b => b.Ignore("RowVersion"));
         modelBuilder.Entity<PlatformConnectorVersion>(b => b.Ignore("RowVersion"));
         modelBuilder.Entity<TenantConnector>(b => b.Ignore("RowVersion"));
+        modelBuilder.Entity<AssistantModelRate>(b => b.Ignore("RowVersion"));
+        modelBuilder.Entity<AssistantTenantSetting>(b => b.Ignore("RowVersion"));
+        modelBuilder.Entity<AssistantAcceptance>(b => b.Ignore("RowVersion"));
+        modelBuilder.Entity<AssistantUsage>(b => b.Ignore("RowVersion"));
         modelBuilder.Entity<IntegrationClient>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IntegrationClientSecret>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
     }

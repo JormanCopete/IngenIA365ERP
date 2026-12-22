@@ -92,6 +92,8 @@ public sealed class ApiConPuerto : CentralIdentityApiFixture
     /// </summary>
     protected override void ConfigurarHost(IWebHostBuilder builder)
     {
+        // Feature 041: el asistente con el modelo simulado; sólo aparece en la cooperativa que lo habilita.
+        builder.UseSetting("Asistente:Proveedor", "Simulado");
         if (CanalDeLaCorrida.Url is not { } canal) return;
         // UseKestrel(puerto) no manda sobre la dirección por defecto (5000): el puerto va aquí.
         builder.UseUrls($"http://127.0.0.1:{CanalDeLaCorrida.PuertoDeLaApi}");

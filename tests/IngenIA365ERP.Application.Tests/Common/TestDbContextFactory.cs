@@ -98,6 +98,10 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+    // Feature 041: el asistente.
+    public DbSet<IngenIA365ERP.Domain.Entities.Assistant.AssistantConversation> AssistantConversations => Set<IngenIA365ERP.Domain.Entities.Assistant.AssistantConversation>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Assistant.AssistantMessage> AssistantMessages => Set<IngenIA365ERP.Domain.Entities.Assistant.AssistantMessage>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Assistant.AssistantFeedback> AssistantFeedback => Set<IngenIA365ERP.Domain.Entities.Assistant.AssistantFeedback>();
     // Feature 012 (T13): claves de idempotencia de IdempotencyBehavior.
     public DbSet<OperationKey> OperationKeys => Set<OperationKey>();
     public DbSet<BackgroundLease> BackgroundLeases => Set<BackgroundLease>();
@@ -1017,6 +1021,10 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNote>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNoteLine>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentReason>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        // Feature 041: el asistente, con su filtro de borrado lógico, sin RowVersion (InMemory).
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Assistant.AssistantConversation>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Assistant.AssistantMessage>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Assistant.AssistantFeedback>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         // Feature 013 (T0236): Cartera nueva con su filtro de borrado lógico, sin RowVersion (InMemory).
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Lending.Collections.CreditReportClaim>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Lending.Collections.DebtorMessage>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });

@@ -31,6 +31,7 @@
          (ElProveedorTecnologicoSoloLoConoceSuAdaptador) y que las credenciales no toquen la base. -->
     <ProjectReference Include="..\..\src\Infrastructure\IngenIA365ERP.ElectronicInvoicing\IngenIA365ERP.ElectronicInvoicing.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\IngenIA365ERP.Messaging\IngenIA365ERP.Messaging.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\IngenIA365ERP.LanguageModels\IngenIA365ERP.LanguageModels.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\IngenIA365ERP.ExternalChannels\IngenIA365ERP.ExternalChannels.csproj" />
   </ItemGroup>
 </Project>
