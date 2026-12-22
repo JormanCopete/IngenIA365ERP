@@ -263,14 +263,14 @@ public class CobroMultipleTests
         // Con «N0» una diferencia de 35 centavos se leía «Faltan 0 por pagar» y nadie sabía qué escribir.
         var falta = new CobroMultiple(46782.35m);
         falta.Agregar(Medio(ClasesDeMedio.Transferencia))!.Monto = 46782m;
-        falta.Problema().Should().Be("Faltan 0,35 por pagar.");
+        falta.Problema().Should().Be("Faltan 0.35 por pagar.");
 
         var sobra = new CobroMultiple(46782m);
         sobra.Agregar(Medio(ClasesDeMedio.Transferencia))!.Monto = 46782.5m;
-        sobra.Problema().Should().StartWith("Sobran 0,50:");
+        sobra.Problema().Should().StartWith("Sobran 0.50:");
 
         var entero = new CobroMultiple(46782m);
         entero.Agregar(Medio(ClasesDeMedio.Transferencia))!.Monto = 40000m;
-        entero.Problema().Should().Be("Faltan 6.782 por pagar.", "un monto entero sigue sin decimales");
+        entero.Problema().Should().Be("Faltan 6,782 por pagar.", "un monto entero sigue sin decimales");
     }
 }

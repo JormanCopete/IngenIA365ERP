@@ -1,6 +1,7 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Lending.Collections;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Collections;
 using IngenIA365ERP.Domain.Entities.Lending.Configuration;
 using IngenIA365ERP.Domain.Entities.Lending.Deposits.Configuration;
@@ -104,7 +105,7 @@ public sealed class AvisoDeCambioDeTasa(
     /// <summary>La tasa de una versión para el mensaje: la fija, la variable o el rango de sus tramos.</summary>
     public static string Tasa(BorradorDeVersionDeCaptacion b)
     {
-        var es = CultureInfo.GetCultureInfo("es-CO");
+        var es = FormatoDelProducto.Cultura;
         string Pct(decimal f) => (f * 100m).ToString("0.####", es) + " % EA";
         if (b.RateKind == RateKind.Variable) return $"{b.IndexCode} + {((b.Margin ?? 0m) * 100m).ToString("0.####", es)} puntos";
         if (b.RateTiers.Count == 0) return Pct(b.AnnualRate ?? 0m);

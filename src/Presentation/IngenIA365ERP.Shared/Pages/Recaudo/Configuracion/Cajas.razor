@@ -133,9 +133,9 @@
                             <option value="2">Fondo fijo</option>
                         </select>
                     </div>
-                    <div><label>Base</label><SfNumericTextBox TValue="decimal" @bind-Value="_base" Format="N0" Min="0" /></div>
-                    <div><label>Tope de aviso (opcional)</label><SfNumericTextBox TValue="decimal?" @bind-Value="_aviso" Format="N0" Min="0" /></div>
-                    <div><label>Tope de bloqueo (opcional; vacío no bloquea)</label><SfNumericTextBox TValue="decimal?" @bind-Value="_bloqueo" Format="N0" Min="0" /></div>
+                    <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Base" Valor="@_base" ValorChanged="@(v => _base = v ?? 0m)" />
+                    <CampoDinero Etiqueta="Tope de aviso (opcional)" @bind-Valor="_aviso" />
+                    <CampoDinero Etiqueta="Tope de bloqueo (opcional; vacío no bloquea)" @bind-Valor="_bloqueo" /></ValoresDelFormulario>
                     <div><label><input type="checkbox" @bind="_principal" /> Caja principal de la oficina</label></div>
                 </div>
                 <p class="hint">Los cambios rigen desde la próxima sesión de la caja.</p>
@@ -213,6 +213,7 @@
     private string _filtroPunto = "", _punto = "", _usuario = "", _nombre = "";
     private string? _codigo;
     private int _modo = 1;
+    private ValoresDelFormulario _valores = null!;
     private decimal _base;
     private decimal? _aviso, _bloqueo;
     private bool _inactivas, _visible, _duplicado, _principal, _cajerosVisible;
@@ -318,6 +319,7 @@
     private async Task GuardarAsync()
     {
         if (string.IsNullOrWhiteSpace(_nombre)) { await Notification.WarningAsync("Escriba el nombre de la caja."); return; }
+        if (await _valores.FaltaCorregirAsync()) return;
         using var guardado = _guardado.Iniciar();
         Services.Inventario.ResultadoDeInventario<CajaDeRecaudoDto> r;
         if (_editando is null)

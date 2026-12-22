@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Accounting.Documents;
 using IngenIA365ERP.Application.Accounting.RecaudoYTesoreria;
 using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Receipts.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Accounting;
 using IngenIA365ERP.Domain.Entities.Adjustments;
 using IngenIA365ERP.Domain.Enums.Accounting;
@@ -50,7 +51,7 @@ public static class SaldosQueDejaLaNota
 {
     public const string Codigo = "Lending.Adjustment.BalanceWarning";
 
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     /// <summary>Lo que la nota abona a cada crédito contra lo que lo cancela; <paramref name="cancelacion"/> por <c>PublicId</c> del crédito.</summary>
     public static IReadOnlyList<ProblemaDeLaNotaDto> DeLosCreditos(IEnumerable<AdjustmentNoteLine> lineas,

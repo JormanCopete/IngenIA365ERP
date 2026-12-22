@@ -2,6 +2,7 @@ using System.Globalization;
 using IngenIA365ERP.Application.Common.Integration.Payroll;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Lending.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 using Microsoft.EntityFrameworkCore;
 
@@ -68,7 +69,7 @@ public sealed class CuotaEnviadaDelCredito(IApplicationDbContext db, IDescuentos
     /// <summary>Cuántos meses antes del de la fecha se buscan archivos enviados (lo anterior pendiente de giro se busca aparte).</summary>
     private const int MesesAtras = 2;
 
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = FormatoDelProducto.Cultura;
 
     /// <summary>
     /// La cuota del período en curso de un crédito a la fecha de su estado, para preguntar por ella: la primera que vence ese día o después (la que vence hoy
@@ -234,7 +235,7 @@ public sealed class CuotaEnviadaDelCredito(IApplicationDbContext db, IDescuentos
 /// </summary>
 public static class TextosDeCuotaEnviada
 {
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = FormatoDelProducto.Cultura;
 
     /// <summary>El nombre del parámetro que decide lo que la pagaduría gire de un crédito ya recogido, como lo lee la persona.</summary>
     public const string GiroPosterior = "«lo que la pagaduría gire de un crédito recogido» (Recogida.GiroPosteriorDeCreditoRecogido)";

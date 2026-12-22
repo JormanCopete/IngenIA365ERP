@@ -48,7 +48,7 @@
                         </select>
                     </label>
                     <label class="campo">Fecha de la consignación * <input type="date" class="e-input" @bind="_fecha" /></label>
-                    <label class="campo">Valor * <SfNumericTextBox TValue="decimal" @bind-Value="_valor" Format="N0" Min="0" /></label>
+                    <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Valor" Obligatorio="true" Valor="@_valor" ValorChanged="@(v => _valor = v ?? 0m)" /></ValoresDelFormulario>
                     <label class="campo">Referencia <input class="e-input" @bind="_referencia" maxlength="100" /></label>
                     @* R2 (fase 38; pedido del dueño): el soporte de la consignación, con su tipo de adjunto propio y la persona como dueña. *@
                     @if (_persona is not null)
@@ -107,6 +107,7 @@
     private string _producto = "", _cuenta = "", _soporte = "";
     private string? _referencia;
     private DateOnly _fecha = DateOnly.FromDateTime(DateTime.Today);
+    private ValoresDelFormulario _valores = null!;
     private decimal _valor;
     private int _estado = 1;
     private ClaveDeOperacion _clave = new();
@@ -159,7 +160,7 @@
 
     private async Task ReportarAsync()
     {
-        if (_persona is null || !Guid.TryParse(_producto, out var producto) || !Guid.TryParse(_cuenta, out var cuenta) || !Guid.TryParse(_soporte, out var soporte)) return;
+        if (_persona is null || !Guid.TryParse(_producto, out var producto) || !Guid.TryParse(_cuenta, out var cuenta) || !Guid.TryParse(_soporte, out var soporte) || await _valores.FaltaCorregirAsync("No se registró")) return;
         var destino = _productos.First(x => x.Id == producto).Destino;
         using (_guardado.Iniciar())
         {

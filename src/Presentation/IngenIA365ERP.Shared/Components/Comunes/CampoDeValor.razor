@@ -1,13 +1,20 @@
 @using IngenIA365ERP.Shared.Services.Pagos
+@implements IDisposable
 
-@* Feature 022 (T053; FR-007): un valor en pesos sin la ambigüedad del type=number. Se escribe «50000», «50.000» o «50 000»; al
-   salir (o con Enter, que además avanza por la capa de teclado) se lee con LecturaDeValor y se muestra con los miles de Colombia.
-   Lo que no se entiende queda escrito, marcado y con su motivo, y no cambia el valor. Al entrar con el teclado se selecciona todo
-   (teclado.js). *@
+@* Feature 022 (T053; FR-007): un valor o una cantidad sin las sorpresas del type=number. El punto es siempre decimal, como la coma, y
+   los miles no se separan: «50000», «1234.5» (decisión del dueño, 2026-12-15). Al salir (o con Enter, que además avanza por la capa de
+   teclado) se lee con LecturaDeValor. Mientras se pueda editar, el valor se muestra sin puntos de miles, para que corregir un dígito
+   no deje un punto que se leería decimal; deshabilitado o de sólo lectura sí los lleva. Lo que no se entiende queda escrito, marcado y
+   con su motivo debajo, y no cambia el valor. Mientras siga así, valores.js detiene toda acción de la pantalla (data-sin-entender): sin
+   eso se cobraba o se guardaba con el valor anterior (2026-12-15). Al entrar con el teclado se selecciona todo (teclado.js). *@
 <input @ref="Elemento" id="@Id" class="e-input campo-valor @(_motivo is null ? "" : "campo-invalido")" type="text" inputmode="decimal" autocomplete="off"
        data-valor data-ayuda="@Ayuda" aria-invalid="@(_motivo is not null ? "true" : null)" title="@_motivo"
        placeholder="@Placeholder" disabled="@Deshabilitado" readonly="@SoloLectura" value="@_texto"
-       @onchange="AlCambiarAsync" @attributes="Otros" />
+       @onchange="AlCambiarAsync" @attributes="Otros" data-sin-entender="@_motivo" data-lecturas="@_lecturas" />
+@if (_motivo is not null && !MotivoAparte)
+{
+    <span class="campo-motivo" role="alert">@_motivo</span>
+}
 
 @code {
     [Parameter] public decimal? Valor { get; set; }
@@ -18,12 +25,27 @@
     [Parameter] public int Decimales { get; set; }
 
     /// <summary>
-    /// 2026-11-12: admite <see cref="Decimales"/> pero muestra los decimales sólo si el valor los tiene («50.000», «46.782,35»). Para los
+    /// 2026-11-12: admite <see cref="Decimales"/> pero muestra los decimales sólo si el valor los tiene («50000», «46782,35»). Para los
     /// montos del cobro, que se redondean al centavo pero casi siempre son enteros.
     /// </summary>
     [Parameter] public bool DecimalesSoloSiHay { get; set; }
 
     [Parameter] public bool PermiteNegativos { get; set; }
+
+    /// <summary>El menor valor admitido. Uno menor no se acepta y el motivo lo dice; no se cambia por el tope en silencio.</summary>
+    [Parameter] public decimal? Minimo { get; set; }
+
+    /// <summary>El mayor valor admitido, con la misma regla que <see cref="Minimo"/>.</summary>
+    [Parameter] public decimal? Maximo { get; set; }
+
+    /// <summary>El formulario que no deja guardar mientras quede algo sin entender, si la pantalla lo usa.</summary>
+    [CascadingParameter] private ValoresDelFormulario? Formulario { get; set; }
+
+    /// <summary>
+    /// Es una cantidad (unidades, peso, volumen, factor), no dinero. Se lee igual que el dinero; cambia cómo se dice el motivo cuando no
+    /// admite decimales. CampoCantidad lo pone.
+    /// </summary>
+    [Parameter] public bool EsCantidad { get; set; }
 
     [Parameter] public string? Id { get; set; }
 
@@ -36,6 +58,15 @@
 
     [Parameter] public bool SoloLectura { get; set; }
 
+    /// <summary>
+    /// Feature 036 (etapa 3): avisa el motivo cuando lo escrito no se entiende y null cuando se corrige. El campo de dinero del kit lo
+    /// dice bajo el campo, además del title.
+    /// </summary>
+    [Parameter] public EventCallback<string?> MotivoChanged { get; set; }
+
+    /// <summary>Quien pone el campo ya dice el motivo a la vista (el marco del kit): aquí no se repite.</summary>
+    [Parameter] public bool MotivoAparte { get; set; }
+
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Otros { get; set; }
 
     /// <summary>El elemento, para enfocarlo desde la pantalla.</summary>
@@ -43,36 +74,71 @@
 
     private string _texto = "";
     private string? _motivo;
+    private string? _leido;
+
+    /// <summary>Cuántas veces ha leído lo escrito: valores.js espera a que cambie para saber que ya hay respuesta.</summary>
+    private int _lecturas;
     private decimal? _mostrado;
     private bool _primera = true;
+    private bool _seEdita;
 
     protected override void OnParametersSet()
     {
         // Sólo se reescribe el texto si el valor cambió desde afuera; lo que la persona escribió mal se conserva para corregirlo.
-        if (_primera || Valor != _mostrado)
+        // También si el campo se abre o se cierra a la edición, que cambia cómo se muestra (con o sin puntos de miles).
+        var seEdita = !Deshabilitado && !SoloLectura;
+        var cambiaElFormato = seEdita != _seEdita && _motivo is null;
+        _seEdita = seEdita;
+        if (_primera || Valor != _mostrado || cambiaElFormato)
         {
             _primera = false;
             _mostrado = Valor;
             _texto = Texto(Valor);
             _motivo = null;
+            Formulario?.Anotar(this, null);
+            _leido = null;
         }
     }
 
-    private string Texto(decimal? valor) =>
-        DecimalesSoloSiHay && valor is { } v && v == decimal.Truncate(v) ? LecturaDeValor.Mostrar(v) : LecturaDeValor.Mostrar(valor, Decimales);
+    public void Dispose() => Formulario?.Anotar(this, null);
+
+    private string? FueraDeLosTopes(decimal? valor) =>
+        valor < Minimo ? $"El valor mínimo es {EscribirTope(Minimo)}."
+        : valor > Maximo ? $"El valor máximo es {EscribirTope(Maximo)}."
+        : null;
+
+    private static string EscribirTope(decimal? tope) =>
+        tope?.ToString("0.####", CulturaDelProducto.Cultura) ?? "";
+
+    private string Texto(decimal? valor)
+    {
+        var decimales = DecimalesSoloSiHay && valor is { } v && v == decimal.Truncate(v) ? 0 : Decimales;
+        return _seEdita ? LecturaDeValor.ParaEditar(valor, decimales) : LecturaDeValor.Mostrar(valor, decimales);
+    }
 
     private async Task AlCambiarAsync(Microsoft.AspNetCore.Components.ChangeEventArgs e)
     {
-        _texto = e.Value?.ToString() ?? "";
-        var (valido, valor, motivo) = LecturaDeValor.Leer(_texto, Decimales, PermiteNegativos);
+        _lecturas++;
+        var escrito = e.Value?.ToString() ?? "";
+        // valores.js hace leer el campo antes de un atajo; al salir, el navegador avisa otra vez lo mismo.
+        if (escrito == _leido && _motivo is null) return;
+        _texto = _leido = escrito;
+        var (valido, valor, motivo) = LecturaDeValor.Leer(_texto, Decimales, PermiteNegativos, EsCantidad);
+        if (valido && FueraDeLosTopes(valor) is { } tope) (valido, motivo) = (false, tope);
+        Formulario?.Anotar(this, valido ? null : motivo);
         if (!valido)
         {
             _motivo = motivo;
+            await MotivoChanged.InvokeAsync(_motivo);
             return;
         }
-        _motivo = null;
+        if (_motivo is not null)
+        {
+            _motivo = null;
+            await MotivoChanged.InvokeAsync(null);
+        }
         _mostrado = valor;
-        _texto = Texto(valor);
+        _texto = _leido = Texto(valor);
         await ValorChanged.InvokeAsync(valor);
     }
 }

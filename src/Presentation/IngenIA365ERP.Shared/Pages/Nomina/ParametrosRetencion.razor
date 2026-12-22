@@ -76,6 +76,7 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
+            <ValoresDelFormulario @ref="_valores">
             <div class="pagina">
                 <label class="campo">Plan de nómina *
                     <select class="e-input" @bind="_model.PayrollPlanPublicId">
@@ -88,10 +89,11 @@
                 </label>
                 <SfNumericTextBox TValue="int" @bind-Value="_model.UvtRangeStart" Placeholder="UVT desde (inclusive)" FloatLabelType="FloatLabelType.Always" Min="0" Format="N0" />
                 <SfNumericTextBox TValue="int" @bind-Value="_model.UvtRangeEnd" Placeholder="UVT hasta (exclusive; 0 = en adelante)" FloatLabelType="FloatLabelType.Always" Min="0" Format="N0" />
-                <SfNumericTextBox TValue="decimal" @bind-Value="_model.Rate" Placeholder="Tarifa marginal (%)" Format="N2" Decimals="2" Min="0" Max="100" FloatLabelType="FloatLabelType.Always" />
+                <CampoCantidad Etiqueta="Tarifa marginal (%)" Decimales="2" Valor="@_model.Rate" ValorChanged="@(v => _model.Rate = v ?? 0m)" Maximo="100" />
                 <SfNumericTextBox TValue="int" @bind-Value="_model.AdditionalUvt" Placeholder="UVT fijas del tramo" FloatLabelType="FloatLabelType.Always" Min="0" Format="N0" />
                 <p class="hint">Retención = (base en UVT − «UVT desde») × tarifa + UVT fijas, en UVT, convertida a pesos con la UVT vigente. Los tramos de un plan no pueden cruzarse.</p>
             </div>
+            </ValoresDelFormulario>
             </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
@@ -106,6 +108,7 @@
 @code {
     // Indicadores de carga por zona (ver docs/manual/indicador-de-carga.md).
     private readonly EstadoDeCarga _carga = new(), _guardado = new();
+    private ValoresDelFormulario _valores = null!;
     private SfGrid<ItemModel>? _grid;
     private List<ItemModel> _items = [];
     private IReadOnlyList<PlanNominaDto> _planes = [];
@@ -158,6 +161,7 @@
     private async Task Save()
     {
         if (_model.PayrollPlanPublicId == Guid.Empty) { await Notification.WarningAsync("Elija el plan de nómina."); return; }
+        if (await _valores.FaltaCorregirAsync()) return;
         using var guardado = _guardado.Iniciar();
         var res = _editId.HasValue
             ? await Http.PutAsJsonAsync($"/api/payroll/withholding-parameters/{_editId}", _model)

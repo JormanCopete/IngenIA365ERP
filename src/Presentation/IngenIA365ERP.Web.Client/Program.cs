@@ -14,6 +14,9 @@ Syncfusion.Licensing.SyncfusionLicenseProvider.RegisterLicense("Ngo9BigBOggjHTQx
 // Add SyncFusion Blazor services
 builder.Services.AddSyncfusionBlazor();
 
+// Feature 036 (T300): formato del producto y textos de Syncfusion en español para todos, sin importar el idioma del navegador.
+builder.Services.AddCulturaDelProducto();
+
 // Read AppMode from wwwroot/appsettings(.{Environment}).json
 //
 // El origen va como segundo argumento porque la base puede venir RELATIVA ("/"),

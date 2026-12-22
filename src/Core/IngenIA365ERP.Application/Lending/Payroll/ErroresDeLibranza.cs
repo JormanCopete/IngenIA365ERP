@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Common.Text;
 
 namespace IngenIA365ERP.Application.Lending.Payroll;
 
@@ -190,7 +191,7 @@ public static class ErroresDeLibranza
         new ErrorConDatos(p.Codigo, p.Mensaje, new { paymasterConceptCode = p.CodigoDePagaduria });
 
     /// <summary>Un valor en pesos con separadores de Colombia.</summary>
-    public static string Pesos(decimal valor) => "$" + valor.ToString("N2", new CultureInfo("es-CO"));
+    public static string Pesos(decimal valor) => "$" + valor.ToString("N2", FormatoDelProducto.Cultura);
 
     private static string Estado(string estado) => estado switch
     {

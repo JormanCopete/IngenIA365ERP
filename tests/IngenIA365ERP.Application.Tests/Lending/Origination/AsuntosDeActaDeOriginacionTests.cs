@@ -114,8 +114,8 @@ public sealed class AsuntosDeActaDeOriginacionTests : IAsyncLifetime
 
         var d = (await AsuntoDeSolicitud().DescribirAsync(s.PublicId, OriginacionDePrueba.Hoy, default)).Value;
 
-        d.Titulo.Should().Contain(s.Number!).And.Contain("Darío").And.Contain("3.000.000");
-        d.Resumen.Should().Contain("Comité de crédito").And.Contain("Sin personas vinculadas").And.Contain("Fundamento:").And.Contain("43.000.000");
+        d.Titulo.Should().Contain(s.Number!).And.Contain("Darío").And.Contain("3,000,000");
+        d.Resumen.Should().Contain("Comité de crédito").And.Contain("Sin personas vinculadas").And.Contain("Fundamento:").And.Contain("43,000,000");
         d.Pendiente.Should().BeTrue();
         d.GoverningBodyId.Should().Be(_o.Comite.Id);
         d.MontoConsolidado.Should().Be(43_000_000m);
@@ -136,7 +136,7 @@ public sealed class AsuntosDeActaDeOriginacionTests : IAsyncLifetime
         var d = (await AsuntoDeCupo().DescribirAsync(cupo.PublicId, OriginacionDePrueba.Hoy, default)).Value;
 
         d.Pendiente.Should().BeTrue();
-        d.Titulo.Should().Contain("consolidado").And.Contain("Beto").And.Contain("60.000.000");
+        d.Titulo.Should().Contain("consolidado").And.Contain("Beto").And.Contain("60,000,000");
         d.Resumen.Should().Contain("Comité de crédito").And.Contain("Cupo empresarial");
         d.GoverningBodyId.Should().Be(_o.Comite.Id);
         d.ContentSha256.Should().Be(cupo.Routing!.ContentSha256);

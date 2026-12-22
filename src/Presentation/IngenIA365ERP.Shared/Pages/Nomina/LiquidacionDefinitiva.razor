@@ -313,7 +313,7 @@
                         <span class="label">@_ajustando.Description</span>
                         <p>Propuesto <strong>@_ajustando.Proposed.ToString("N0")</strong>@(_ajustando.EsCredito ? $" (capital {_ajustando.CapitalBalance:N0}, intereses {_ajustando.InterestBalance:N0}, mora {_ajustando.DefaultBalance:N0})" : ""). Sólo se puede bajar; subirlo sobre lo propuesto se rechaza. Bajarlo exige motivo y queda en la auditoría con quién y cuándo.</p>
                     </div>
-                    <SfNumericTextBox TValue="decimal" @bind-Value="_aplicado" Placeholder="Valor a aplicar" FloatLabelType="FloatLabelType.Always" Min="0" Max="@_ajustando.Proposed" Format="N0" Decimals="0" />
+                    <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Valor a aplicar" SinCentavos="true" Valor="@_aplicado" ValorChanged="@(v => _aplicado = v ?? 0m)" Maximo="@_ajustando.Proposed" /></ValoresDelFormulario>
                     <SfTextBox @bind-Value="_motivo" MaxLength="300" Multiline="true" Placeholder="Motivo del ajuste *" FloatLabelType="FloatLabelType.Always" />
                     @if (_ajustando.EsCredito)
                     {
@@ -508,7 +508,7 @@
     private List<TerminacionDto> _terminaciones = [];
     private int _anio = DateTime.Today.Year;
     private string _estado = string.Empty;
-    private bool _ocupado;
+    private bool _ocupado; private ValoresDelFormulario _valores = null!;
 
     private ResumenCorridaDto? _corrida;
     private TerminacionDto? _terminacion;
@@ -654,7 +654,7 @@
 
     private async Task GuardarAjusteAsync()
     {
-        if (RunId is not { } runId || _ajustando is null || _guardado.Activa) return;
+        if (RunId is not { } runId || _ajustando is null || _guardado.Activa || await _valores.FaltaCorregirAsync()) return;
         using var guardado = _guardado.Iniciar();
         var res = await Nomina.AjustarDescuentoAsync(runId, _ajustando.ObligationPublicId, new AjustarDescuentoRequest(_aplicado, string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim()));
         if (!res.IsSuccess)

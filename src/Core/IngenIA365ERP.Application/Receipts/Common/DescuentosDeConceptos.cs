@@ -64,7 +64,7 @@ public static class DescuentosDeConceptos
         if (string.IsNullOrWhiteSpace(codigo) || codigo.Trim().Length > 10 || !codigo.Trim().All(char.IsLetterOrDigit))
             return "El código de la opción es de hasta 10 letras o números, sin espacios.";
         if (string.IsNullOrWhiteSpace(nombre) || nombre.Trim().Length > 80) return "El nombre de la opción es obligatorio (hasta 80 caracteres).";
-        if (fraccion is < 0m or >= 1m) return "El porcentaje es una fracción entre 0 y menos de 1 (el 50 % es 0,5).";
+        if (fraccion is < 0m or >= 1m) return "El porcentaje es una fracción entre 0 y menos de 1 (el 50 % es 0.5).";
         if (valor is < 0m) return "El valor fijo no puede ser negativo.";
         if (valor > 0m && fraccion > 0m) return "Una opción es un porcentaje o un valor fijo, no los dos.";
         if (!(valor > 0m) && fraccion == 0m) return "La opción tiene que descontar algo: un porcentaje o un valor fijo.";

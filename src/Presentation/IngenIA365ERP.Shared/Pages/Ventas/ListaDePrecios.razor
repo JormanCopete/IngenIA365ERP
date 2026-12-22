@@ -176,7 +176,7 @@
                                             @if (!unidad.IsOrphan)
                                             {
                                                 <PermissionGate Required="Inventory.Prices.Manage">
-                                                    <input class="e-input numero" type="number" min="0" step="any" value="@_nuevos.GetValueOrDefault(unidad.UnitPublicId)"
+                                                    <input class="e-input numero" type="number" min="0" step="any" value="@_nuevos.GetValueOrDefault(unidad.UnitPublicId)?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                                                            @onchange="@(e => _nuevos[unidad.UnitPublicId] = Numero(e.Value))" />
                                                 </PermissionGate>
                                             }

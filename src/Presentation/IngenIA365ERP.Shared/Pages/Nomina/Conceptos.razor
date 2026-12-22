@@ -164,7 +164,7 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_ocupado" Texto="Guardando…">
-            <EditForm Model="_f" OnValidSubmit="Guardar">
+            <EditForm Model="_f" OnValidSubmit="Guardar"><ValoresDelFormulario @ref="_valores">
                 <DataAnnotationsValidator />
                 <div class="pagina">
                     <div class="form-grid">
@@ -191,7 +191,7 @@
                         @switch (_f.CalculationKind)
                         {
                             case "FixedAmount":
-                                <SfNumericTextBox TValue="decimal?" @bind-Value="_f.FixedAmount" Placeholder="Valor fijo (o dejalo vacío si lo trae la novedad o un parámetro)" FloatLabelType="FloatLabelType.Always" Format="N0" Min="0" />
+                                <CampoDinero Etiqueta="Valor fijo (o dejalo vacío si lo trae la novedad o un parámetro)" @bind-Valor="_f.FixedAmount" />
                                 <SfTextBox @bind-Value="_f.AmountParameterCode" MaxLength="40" Placeholder="Parámetro legal que aporta el valor (p. ej. AUX_TRANSPORTE)" FloatLabelType="FloatLabelType.Always" />
                                 <label class="campo-check"><input type="checkbox" @bind="_f.ProrateByDays" /> Proporcional a los días pagados</label>
                                 break;
@@ -207,7 +207,7 @@
                                 </label>
                                 @if (_f.CalculationKind == "PercentOfBase")
                                 {
-                                    <SfNumericTextBox TValue="decimal?" @bind-Value="_f.Percent" Placeholder="Porcentaje fijo (%)" FloatLabelType="FloatLabelType.Always" Decimals="4" Min="0" Max="100" />
+                                    <CampoCantidad Etiqueta="Porcentaje fijo (%)" Decimales="4" @bind-Valor="_f.Percent" Maximo="100" />
                                     <SfTextBox @bind-Value="_f.PercentParameterCode" MaxLength="40" Placeholder="…o parámetro legal que lo aporta (p. ej. SALUD_EMPLEADO_PCT; {CLASE} = clase ARL)" FloatLabelType="FloatLabelType.Always" />
                                 }
                                 else
@@ -224,12 +224,12 @@
                                         <option value="Day">Día (salario / 30)</option>
                                     </select>
                                 </label>
-                                <SfNumericTextBox TValue="decimal?" @bind-Value="_f.UnitFactor" Placeholder="Factor de recargo (1,25; 1,75; 2…)" FloatLabelType="FloatLabelType.Always" Decimals="4" Min="0" />
+                                <CampoCantidad Etiqueta="Factor de recargo (1.25; 1.75; 2…)" Decimales="4" @bind-Valor="_f.UnitFactor" />
                                 <SfTextBox @bind-Value="_f.PercentParameterCode" MaxLength="40" Placeholder="Porcentaje por parámetro legal (opcional, p. ej. INCAPACIDAD_EMPLEADOR_PCT)" FloatLabelType="FloatLabelType.Always" />
                                 break;
                             case "CompositeOfConcepts":
                                 <SfTextBox @bind-Value="_f.ComponentConceptCodes" MaxLength="400" Placeholder="Componentes: +HEX_DIURNA*1;+COMISION*1;-OTROS_DESC*0.5" FloatLabelType="FloatLabelType.Always" />
-                                <SfNumericTextBox TValue="decimal?" @bind-Value="_f.Percent" Placeholder="Porcentaje sobre la suma (opcional)" FloatLabelType="FloatLabelType.Always" Decimals="4" Min="0" Max="100" />
+                                <CampoCantidad Etiqueta="Porcentaje sobre la suma (opcional)" Decimales="4" @bind-Valor="_f.Percent" Maximo="100" />
                                 break;
                         }
                     </div>
@@ -248,8 +248,8 @@
                         <label class="campo-check"><input type="checkbox" @bind="_f.RequiresDates" /> La novedad trae fechas</label>
                         <label class="campo-check"><input type="checkbox" @bind="_f.ReducesWorkedDays" /> Resta días al salario (ausencias)</label>
                         <label class="campo-check"><input type="checkbox" @bind="_f.AllowsRepeatInPeriod" /> Admite repetirse en el período</label>
-                        <SfNumericTextBox TValue="decimal?" @bind-Value="_f.MaxQuantity" Placeholder="Tope de cantidad" FloatLabelType="FloatLabelType.Always" Decimals="2" Min="0" />
-                        <SfNumericTextBox TValue="decimal?" @bind-Value="_f.MaxAmount" Placeholder="Tope de valor" FloatLabelType="FloatLabelType.Always" Format="N0" Min="0" />
+                        <CampoCantidad Etiqueta="Tope de cantidad" Decimales="2" @bind-Valor="_f.MaxQuantity" />
+                        <CampoDinero Etiqueta="Tope de valor" @bind-Valor="_f.MaxAmount" />
                         <SfTextBox @bind-Value="_f.DianElement" MaxLength="60" Placeholder="Ruta en la nómina electrónica (p. ej. Devengados/Basico; vacío = no va al documento)" FloatLabelType="FloatLabelType.Always" />
                     </div>
 
@@ -270,7 +270,7 @@
                     <SfButton CssClass="e-flat" type="button" OnClick="@(() => _mostrarForm = false)">Cancelar</SfButton>
                     <SfButton CssClass="e-primary" type="submit" Disabled="@_ocupado">@(_revisando is null ? "Crear" : "Guardar versión")</SfButton>
                 </div>
-            </EditForm>
+            </ValoresDelFormulario></EditForm>
         </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
@@ -380,8 +380,8 @@
                     </label>
                     @if (_pruebaDe is not null && !_pruebaDe.IsAutomatic)
                     {
-                        <SfNumericTextBox TValue="decimal?" @bind-Value="_pruebaCantidad" Placeholder="Cantidad" FloatLabelType="FloatLabelType.Always" Decimals="2" />
-                        <SfNumericTextBox TValue="decimal?" @bind-Value="_pruebaValor" Placeholder="Valor" FloatLabelType="FloatLabelType.Always" Format="N0" />
+                        <ValoresDelFormulario @ref="_valoresDePrueba"><CampoCantidad Etiqueta="Cantidad" Decimales="2" @bind-Valor="_pruebaCantidad" PermiteNegativos="true" />
+                        <CampoDinero Etiqueta="Valor" @bind-Valor="_pruebaValor" PermiteNegativos="true" /></ValoresDelFormulario>
                         <SfDatePicker TValue="DateTime?" @bind-Value="_pruebaDesde" Placeholder="Desde" FloatLabelType="FloatLabelType.Always" />
                         <SfDatePicker TValue="DateTime?" @bind-Value="_pruebaHasta" Placeholder="Hasta" FloatLabelType="FloatLabelType.Always" />
                     }
@@ -433,7 +433,7 @@
     private DateTime _fechaDesactivar = DateTime.Today;
     private EmpleadoResumenDto? _pruebaEmpleado;
     private string _pruebaPeriodoId = string.Empty;
-    private decimal? _pruebaCantidad, _pruebaValor;
+    private decimal? _pruebaCantidad, _pruebaValor; private ValoresDelFormulario? _valores, _valoresDePrueba;
     private DateTime? _pruebaDesde, _pruebaHasta;
     private ResultadoPruebaEnSecoDto? _pruebaResultado;
 
@@ -561,7 +561,7 @@
 
     private async Task Guardar()
     {
-        if (_ocupado) return;
+        if (_ocupado || await _valores!.FaltaCorregirAsync()) return;
         _ocupado = true;
         try
         {
@@ -670,7 +670,7 @@
 
     private async Task Probar()
     {
-        if (_pruebaDe is null || _pruebaEmpleado is null || !Guid.TryParse(_pruebaPeriodoId, out var periodo) || _ocupado) return;
+        if (_pruebaDe is null || _pruebaEmpleado is null || !Guid.TryParse(_pruebaPeriodoId, out var periodo) || _ocupado || (_valoresDePrueba is { } valores && await valores.FaltaCorregirAsync())) return;
         _ocupado = true;
         try
         {

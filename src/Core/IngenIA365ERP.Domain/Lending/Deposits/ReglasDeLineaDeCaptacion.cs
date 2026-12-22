@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Lending.Parameters;
 using IngenIA365ERP.Domain.Lending.Rates;
@@ -92,7 +93,7 @@ public static class ReglasDeLineaDeCaptacion
         if (!Enum.IsDefined(b.DayCount)) return Captacion("dayCount", "Convención de días desconocida.");
         if (!Enum.IsDefined(b.RateEquivalence)) return Captacion("rateEquivalence", "Equivalencia de tasas desconocida.");
         if (!RedondeoDeCartera.UnidadesAdmitidas.Contains(b.RoundingUnit))
-            return Captacion("roundingUnit", "La unidad de redondeo es 0,01; 1; 10; 100 o 1.000.");
+            return Captacion("roundingUnit", "La unidad de redondeo es 0.01; 1; 10; 100 o 1,000.");
         if (!Enum.IsDefined(b.RoundingMode) || !Enum.IsDefined(b.RoundingMoment)) return Captacion("roundingMode", "Redondeo desconocido.");
         if (!Enum.IsDefined(b.SettlementPeriodicity)) return Captacion("settlementPeriodicity", "Periodicidad de liquidación desconocida.");
         if (b.SettlementDay is < 1 or > 31) return Captacion("settlementDay", "El día de liquidación va de 1 a 31.");
@@ -231,7 +232,7 @@ public static class ReglasDeLineaDeCaptacion
         var cuota = ValidarValor(b.InstallmentMode, b.InstallmentAmount, b.InstallmentFraction, "installment", "la cuota periódica", admiteCero: false);
         if (cuota is not null) return cuota;
         if (!RedondeoDeCartera.UnidadesAdmitidas.Contains(b.InstallmentRoundingUnit))
-            return Aportes("installmentRoundingUnit", "La unidad de redondeo de la cuota es 0,01; 1; 10; 100 o 1.000.");
+            return Aportes("installmentRoundingUnit", "La unidad de redondeo de la cuota es 0.01; 1; 10; 100 o 1,000.");
         if (!Enum.IsDefined(b.InstallmentRoundingMode)) return Aportes("installmentRoundingMode", "Modo de redondeo desconocido.");
         if (!Enum.IsDefined(b.InstallmentPeriodicity) || b.InstallmentPeriodicity == RepaymentPeriodicity.SinglePayment)
             return Aportes("installmentPeriodicity", "La cuota de aportes es periódica: elija su periodicidad.");
@@ -542,5 +543,5 @@ public static class ReglasDeLineaDeCaptacion
 
     private static string Fecha(DateOnly fecha) => fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    private static string Porcentaje(decimal fraccion) => (fraccion * 100m).ToString("0.##", CultureInfo.GetCultureInfo("es-CO")) + " %";
+    private static string Porcentaje(decimal fraccion) => (fraccion * 100m).ToString("0.##", FormatoDelProducto.Cultura) + " %";
 }

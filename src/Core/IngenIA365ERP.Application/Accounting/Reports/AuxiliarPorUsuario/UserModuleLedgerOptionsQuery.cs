@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Impresos;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Common.Text;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -65,7 +66,7 @@ public sealed class UserModuleLedgerOptionsQueryHandler(
         var deUsuario = await claves.ResolverAsync(guardados.Select(g => g.Usuario), ct);
         var lista = deUsuario.Values.DistinctBy(u => u.Clave, StringComparer.OrdinalIgnoreCase)
             .Select(u => new OpcionDelAuxiliarDto(u.Clave, u.Texto))
-            .OrderBy(o => o.Texto, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("es-CO"), true))
+            .OrderBy(o => o.Texto, StringComparer.Create(FormatoDelProducto.Cultura, true))
             .ToList();
         return Result.Success(new OpcionesDelAuxiliarDto(modulos, lista, meses));
     }

@@ -76,7 +76,7 @@
                         </select>
                     </label>
                     <label class="campo">Período que empieza <input type="date" class="e-input" @bind="_inicioDeProyeccion" /></label>
-                    <label class="campo">Valor <SfNumericTextBox TValue="decimal" @bind-Value="_valorDeProyeccion" Format="N2" Min="0" /></label>
+                    <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Valor" Valor="@_valorDeProyeccion" ValorChanged="@(v => _valorDeProyeccion = v ?? 0m)" /></ValoresDelFormulario>
                     <label class="campo campo-ancho">Nota <input class="e-input" @bind="_notaDeProyeccion" maxlength="300" /></label>
                 </div>
                 <div class="toolbar">
@@ -138,6 +138,7 @@
     private DateOnly _desde = DateOnly.FromDateTime(DateTime.Today);
     private string _categoriaDeProyeccion = "";
     private DateOnly _inicioDeProyeccion = DateOnly.FromDateTime(DateTime.Today);
+    private ValoresDelFormulario _valores = null!;
     private decimal _valorDeProyeccion;
     private string _notaDeProyeccion = "";
     private Guid? _editando;
@@ -202,7 +203,7 @@
 
     private async Task GuardarProyeccionAsync()
     {
-        if (!Guid.TryParse(_categoriaDeProyeccion, out var categoria)) return;
+        if (!Guid.TryParse(_categoriaDeProyeccion, out var categoria) || await _valores.FaltaCorregirAsync()) return;
         using (_guardado.Iniciar())
         {
             var r = await Cliente.GuardarProyeccionAsync(new ProyeccionDeFlujoRequest(categoria, _clase, _inicioDeProyeccion, _valorDeProyeccion,

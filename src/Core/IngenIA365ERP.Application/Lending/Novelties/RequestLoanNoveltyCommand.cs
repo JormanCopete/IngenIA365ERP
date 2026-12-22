@@ -54,7 +54,7 @@ public sealed class RequestLoanNoveltyCommandValidator : AbstractValidator<Reque
         RuleFor(x => x.NewTerms.Installments).NotNull().When(x => x.Mechanism is NoveltyMechanism.Extension or NoveltyMechanism.Novation or NoveltyMechanism.Refinancing)
             .WithMessage("Diga en cuántas cuotas queda el crédito (las del plan nuevo desde hoy).");
         RuleFor(x => x.NewTerms.Rate).GreaterThan(0m).PrecisionScale(9, 6, true).When(x => x.NewTerms?.Rate is not null)
-            .WithMessage("La tasa nueva es una fracción efectiva anual con hasta seis decimales (0,245 es 24,5 %).");
+            .WithMessage("La tasa nueva es una fracción efectiva anual con hasta seis decimales (0.245 es 24.5 %).");
         RuleFor(x => x.NewTerms.Rate).NotNull().When(x => x.Mechanism == NoveltyMechanism.RateChange)
             .WithMessage("Un cambio de tasa lleva la tasa nueva.");
         RuleFor(x => x.NewTerms.PaymentDay).InclusiveBetween(1, 31).When(x => x.NewTerms?.PaymentDay is not null)

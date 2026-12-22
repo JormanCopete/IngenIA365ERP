@@ -21,6 +21,11 @@
     <PackageReference Include="BCrypt.Net-Next" Version="4.*" />
   </ItemGroup>
   <ItemGroup>
+    <!-- La lectura de valores de la pantalla (pura, sin dependencias), para comparar la del servidor con ella: PesosDigitadosTests. -->
+    <Compile Include="..\..\src\Presentation\IngenIA365ERP.Shared\Services\Pagos\LecturaDeValor.cs" Link="Common\Digitados\LecturaDeValor.cs" />
+    <Compile Include="..\..\src\Presentation\IngenIA365ERP.Shared\Configuration\CulturaDelProducto.Formato.cs" Link="Common\Digitados\CulturaDelProducto.Formato.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Feature 010: calendarios de festivos esperados (Ley 51 de 1983) que lee FestivosLey51Tests. -->
     <None Include="Infrastructure\Festivos\*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Feature 010 (US8): el formato ficticio de ancho fijo de contracts/archivos.md §2.2 que FlatFileWriterTests compara byte a byte. -->

@@ -48,7 +48,7 @@ public static class PlantillaDeValoresNacionales
             new(VigenteDesde, TipoDeValor.Fecha, Obligatoria: true, Ejemplo: "2026-11-01"),
             new(VigenteHasta, TipoDeValor.Fecha, Reglas: "Sólo cuando la norma lo trae (período certificado de la usura).", Ejemplo: "2026-11-30"),
             new(FechaDeReferencia, TipoDeValor.Fecha, Reglas: "El período que mide un índice, distinto de cuándo se publica."),
-            new(Valor, TipoDeValor.Costo, Reglas: "Hasta 10 decimales. Tasas y fracciones como fracción: 26,50 % se escribe 0,2650. FESTIVO: 1 (se ignora).", Ejemplo: "0,2650000000"),
+            new(Valor, TipoDeValor.Costo, Reglas: "Hasta 10 decimales. Tasas y fracciones como fracción: 26.50 % se escribe 0.2650. FESTIVO: 1 (se ignora).", Ejemplo: "0.2650000000"),
             new(Unidad, TipoDeValor.Texto, Largo: 12, Reglas: "EA, NominalMV, Pesos, Fraccion, Dias, Meses, Horas o Veces; la del código (y la del límite en LIMITE).", Ejemplo: "EA"),
             new(Fuente, TipoDeValor.Texto, Obligatoria: true, Largo: 300, Reglas: "Norma, resolución o certificación, con su enlace.", Ejemplo: "Certificación de la Superintendencia Financiera"),
             new(Etiqueta, TipoDeValor.Texto, Largo: 200, Reglas: "Nombre del festivo o descripción del límite."),

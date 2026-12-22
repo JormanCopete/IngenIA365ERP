@@ -67,7 +67,7 @@ public static class ErroresDeParametrosDeCartera
 
     /// <summary>La tasa general de mora tiene más de seis decimales de fracción (422): como toda tasa pactada, no se redondea.</summary>
     public static Error TasaDemasiadoPrecisa(string clave, string valor) => new ErrorConDatos(EquivalenciaDeTasas.CodigoTasaDemasiadoPrecisa,
-        $"La tasa «{valor}» de «{clave}» tiene más de seis decimales de fracción: escríbala con seis como máximo (0,305 = 30,5 % EA).",
+        $"La tasa «{valor}» de «{clave}» tiene más de seis decimales de fracción: escríbala con seis como máximo (0.305 = 30.5 % EA).",
         new { key = clave, value = valor, field = "value" });
 
     /// <summary>El orden de rubros no sirve (422), con el motivo.</summary>

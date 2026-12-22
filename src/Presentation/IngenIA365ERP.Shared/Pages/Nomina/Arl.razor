@@ -50,6 +50,7 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
+            <ValoresDelFormulario @ref="_valores">
             <div class="pagina">
                 <CampoCodigo Catalogo="arl" @bind-Value="_model.Code" Largo="10" Obligatorio="true"
                              EditandoPublicId="_editId" OnEditarExistente="EditarExistente" DuplicadoChanged="@(d => _codigoRepetido = d)" />
@@ -70,8 +71,9 @@
                     @if (_problemaCuenta is not null) { <span class="hint aviso-error">@_problemaCuenta</span> }
                     <span class="texto-tenue">Si la tiene, se acredita esta cuenta en lugar de la cuenta crédito de los conceptos de la entidad (aportes y descuentos de ley), con la entidad como tercero. Vacía: la del concepto.</span>
                 </div>
-                <SfNumericTextBox TValue="decimal" @bind-Value="_model.Factor" Placeholder="Factor" Format="N4" FloatLabelType="FloatLabelType.Always" />
+                <CampoCantidad Etiqueta="Factor" Decimales="4" Valor="@_model.Factor" ValorChanged="@(v => _model.Factor = v ?? 0m)" PermiteNegativos="true" />
             </div>
+            </ValoresDelFormulario>
         </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
@@ -88,6 +90,7 @@
 @code {
     // Indicadores de carga por zona (ver docs/manual/indicador-de-carga.md).
     private readonly EstadoDeCarga _carga = new(), _guardado = new();
+    private ValoresDelFormulario _valores = null!;
     private SfGrid<ItemModel>? _grid;
     private List<ItemModel> _items = [];
     private FormModel _model = new();
@@ -131,6 +134,7 @@
 
     private async Task Save()
     {
+        if (await _valores.FaltaCorregirAsync()) return;
         using var guardado = _guardado.Iniciar();
         if (string.IsNullOrWhiteSpace(_model.Code) || string.IsNullOrWhiteSpace(_model.Name))
         {

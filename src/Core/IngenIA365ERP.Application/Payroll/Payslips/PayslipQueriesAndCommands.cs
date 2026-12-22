@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Notifications;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Payroll.Services;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Entities.Payroll;
 using IngenIA365ERP.Domain.Enums.Payroll;
@@ -181,7 +182,7 @@ public sealed class PayslipEmailDispatcher(
                     ["EmployeeName"] = b.Model.EmployeeName,
                     ["CooperativeName"] = b.Model.CooperativeName,
                     ["PeriodLabel"] = b.Model.PeriodLabel,
-                    ["NetPay"] = b.Model.NetPay.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("es-CO")),
+                    ["NetPay"] = b.Model.NetPay.ToString("N0", FormatoDelProducto.Cultura),
                     ["Year"] = ahora.Year.ToString(),
                 }, ct);
                 var asunto = $"Comprobante de pago de nómina · {b.Model.PeriodLabel} · {b.Model.CooperativeName}";

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using IngenIA365ERP.Shared.Configuration;
 
 namespace IngenIA365ERP.Shared.Services.Ventas;
 
@@ -12,7 +13,7 @@ namespace IngenIA365ERP.Shared.Services.Ventas;
 /// </summary>
 public static class HtmlDeTirilla
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = CulturaDelProducto.Cultura;
 
     /// <summary>El ancho de impresión en milímetros: el del formato de la tirilla (58 u 80); la carta usa 190.</summary>
     public static int AnchoEnMilimetros(int formato) => formato is 58 or 80 ? formato : 190;

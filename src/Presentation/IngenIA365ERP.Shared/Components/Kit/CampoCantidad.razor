@@ -1,0 +1,27 @@
+@inherits CampoDelKit<decimal?>
+@* Feature 036 (etapa 3, T317): una cantidad (unidades, kilos, galones) con el mismo motor que el dinero (research.md §1): CampoDeValor
+   con LecturaDeValor. Entera salvo que se digan sus decimales; muestra los decimales sólo si la cantidad los tiene. El punto
+   es siempre decimal: «1.500» es 1,5 y mil quinientos se escribe «1500» (decisión del dueño, 2026-12-15). *@
+<MarcoDeCampo Campo="this">
+    <CampoDeValor Id="@IdDelCampo" Valor="@Valor" ValorChanged="@CambiarAsync" MotivoChanged="@AlNoEntender" MotivoAparte="true"
+                  Decimales="@Decimales" DecimalesSoloSiHay="true" EsCantidad="true" PermiteNegativos="@PermiteNegativos" Minimo="@Minimo" Maximo="@Maximo"
+                  Placeholder="@Placeholder" Deshabilitado="@Deshabilitado" SoloLectura="@SoloLectura" @attributes="AtributosDelControl()" />
+</MarcoDeCampo>
+
+@code {
+    /// <summary>Decimales admitidos (los de la unidad de medida); 0, entera.</summary>
+    [Parameter] public int Decimales { get; set; }
+
+    [Parameter] public bool PermiteNegativos { get; set; }
+
+    /// <summary>El menor y el mayor valor admitidos. Lo que se sale no se acepta y el campo dice el tope.</summary>
+    [Parameter] public decimal? Minimo { get; set; }
+
+    [Parameter] public decimal? Maximo { get; set; }
+
+    private string? _motivo;
+
+    protected override string? ErrorPropio => _motivo;
+
+    private void AlNoEntender(string? motivo) => _motivo = motivo;
+}

@@ -121,10 +121,7 @@
                         </div>
                         @if (!_legaliza)
                         {
-                            <div>
-                                <label>IVA incluido en el valor (%)</label>
-                                <SfNumericTextBox TValue="decimal?" @bind-Value="_tarifaIva" Format="0.##" Min="0" Max="100" Placeholder="Sin IVA" />
-                            </div>
+                            <ValoresDelFormulario @ref="_valorDeIva"><CampoCantidad Etiqueta="IVA incluido en el valor (%)" Decimales="2" @bind-Valor="_tarifaIva" Maximo="100" Placeholder="Sin IVA" /></ValoresDelFormulario>
                             @if (_tarifaIva is > 0m)
                             {
                                 <div class="campo-ancho">
@@ -185,8 +182,8 @@
                             }
                         </div>
                     }
-                    <div><label>Valor sugerido (opcional)</label><SfNumericTextBox TValue="decimal?" @bind-Value="_sugerido" Format="N0" Min="0" /></div>
-                    <div><label>Valor máximo (opcional)</label><SfNumericTextBox TValue="decimal?" @bind-Value="_maximo" Format="N0" Min="0" /></div>
+                    <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Valor sugerido (opcional)" @bind-Valor="_sugerido" />
+                    <CampoDinero Etiqueta="Valor máximo (opcional)" @bind-Valor="_maximo" /></ValoresDelFormulario>
                     @if (_modoDeTercero == 1)
                     {
                         <div><label><input type="checkbox" @bind="_tercero" /> Exige identificar a quien paga</label></div>
@@ -308,14 +305,14 @@
                                         <option value="1">Un valor fijo</option>
                                     </select>
                                 </div>
-                                @if (_opFijo)
+                                <ValoresDelFormulario @ref="_valorDeOpcion">@if (_opFijo)
                                 {
-                                    <div><label>Valor fijo</label><SfNumericTextBox TValue="decimal?" @bind-Value="_opValor" Format="N0" Min="0" /></div>
+                                    <CampoDinero Etiqueta="Valor fijo" @bind-Valor="_opValor" />
                                 }
                                 else
                                 {
-                                    <div><label>Porcentaje (%)</label><SfNumericTextBox TValue="decimal?" @bind-Value="_opPorcentaje" Format="N2" Min="0m" Max="99.99m" /></div>
-                                }
+                                    <CampoCantidad Etiqueta="Porcentaje (%)" Decimales="2" @bind-Valor="_opPorcentaje" Maximo="99.99m" />
+                                }</ValoresDelFormulario>
                                 <div><label>Desde</label><SfDatePicker TValue="DateOnly?" @bind-Value="_opDesde" Format="dd/MM/yyyy" /></div>
                             }
                             else
@@ -360,6 +357,7 @@
     private string _nombre = "";
     private int _sentido = 1;
     private decimal? _maximo, _sugerido;
+    private ValoresDelFormulario? _valores, _valorDeIva, _valorDeOpcion;
     private int _modoDeTercero = 1, _modoDeCruce;
     private PersonSearchPicker.PersonSearchItem? _terceroFijo;
     private bool _tercero, _factura, _aprobacion, _visible, _duplicado;
@@ -450,6 +448,7 @@
             if (_opcionEditada is null)
             {
                 if (string.IsNullOrWhiteSpace(_opCodigo)) { await Notification.WarningAsync("Escriba el código de la opción."); return; }
+                if (await _valorDeOpcion!.FaltaCorregirAsync()) return;
                 if (_opDesde is null) { await Notification.WarningAsync("Elija desde cuándo rige."); return; }
                 var fraccion = _opFijo ? 0m : Math.Round((_opPorcentaje ?? 0m) / 100m, 6);
                 var valor = _opFijo ? _opValor : null;
@@ -574,6 +573,7 @@
             await Notification.WarningAsync("El recaudo para terceros con tercero elegido por el cajero necesita la lista de terceros permitidos.");
             return;
         }
+        if (await _valores!.FaltaCorregirAsync() || (_valorDeIva is { } iva && await iva.FaltaCorregirAsync())) return;
         var fijo = _modoDeTercero == 2 ? _terceroFijo?.PublicId : null;
         var permitidos = _modoDeTercero == 3 ? _permitidos.Select(t => new TerceroPermitidoRequest(t.PersonPublicId, t.IsDefault)).ToList() : [];
         // La cuenta sólo viaja si se eligió una (así guardar sin tocarla no pide el permiso de la matriz).

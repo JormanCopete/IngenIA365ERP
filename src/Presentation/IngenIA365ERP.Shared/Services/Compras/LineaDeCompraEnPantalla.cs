@@ -7,8 +7,8 @@ public sealed record UnidadDeLineaDeCompra(Guid PublicId, string Code, string? D
 
 /// <summary>
 /// 2026-12-10 (pedido del dueño): una línea de compra mientras se digita, la misma en la recepción, la factura del proveedor y la compra
-/// directa (antes cada pantalla tenía la suya y se fueron separando: la compra directa leía «15.680» como quince mil seiscientos ochenta y
-/// las otras dos como quince con sesenta y ocho). La pinta <c>Components/Compras/LineasDeCompra</c>; lo que no depende de la pantalla vive
+/// directa (antes cada pantalla tenía la suya y se fueron separando: cada una leía distinto lo que se digitaba en la cantidad y el
+/// precio). La pinta <c>Components/Compras/LineasDeCompra</c>; lo que no depende de la pantalla vive
 /// en <see cref="ReglasDeLineasDeCompra"/>, que se prueba sin navegador. (nuevo)
 /// </summary>
 public sealed class LineaDeCompraEnPantalla

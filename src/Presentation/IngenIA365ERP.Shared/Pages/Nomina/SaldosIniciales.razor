@@ -93,7 +93,7 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@(_guardado.Activa || _cargaEdicion.Activa)" Texto="@(_guardado.Activa ? "Guardando…" : "Cargando…")">
-            <EditForm Model="_form" OnValidSubmit="GuardarAsync">
+            <EditForm Model="_form" OnValidSubmit="GuardarAsync"><ValoresDelFormulario @ref="_valores">
                 <DataAnnotationsValidator />
                 <div class="pagina">
                     @if (_editando is not null)
@@ -110,16 +110,16 @@
                     <SfDatePicker TValue="DateTime" @bind-Value="_form.AsOfDate" Placeholder="Saldo a la fecha de corte" FloatLabelType="FloatLabelType.Always" />
                     <div class="rejilla-campos">
                         <div>
-                            <SfNumericTextBox TValue="decimal" @bind-Value="_form.PendingVacationDays" Placeholder="Vacaciones pendientes (días hábiles)" FloatLabelType="FloatLabelType.Always" Decimals="2" Min="0" Format="N2" />
+                            <CampoCantidad Etiqueta="Vacaciones pendientes (días hábiles)" Decimales="2" Valor="@_form.PendingVacationDays" ValorChanged="@(v => _form.PendingVacationDays = v ?? 0m)" />
                         </div>
                         <div>
-                            <SfNumericTextBox TValue="decimal" @bind-Value="_form.AccruedServiceBonus" Placeholder="Prima causada del semestre" FloatLabelType="FloatLabelType.Always" Decimals="2" Min="0" Format="N2" />
+                            <CampoDinero Etiqueta="Prima causada del semestre" Valor="@_form.AccruedServiceBonus" ValorChanged="@(v => _form.AccruedServiceBonus = v ?? 0m)" />
                         </div>
                         <div>
-                            <SfNumericTextBox TValue="decimal" @bind-Value="_form.AccruedSeverance" Placeholder="Cesantías causadas del año" FloatLabelType="FloatLabelType.Always" Decimals="2" Min="0" Format="N2" />
+                            <CampoDinero Etiqueta="Cesantías causadas del año" Valor="@_form.AccruedSeverance" ValorChanged="@(v => _form.AccruedSeverance = v ?? 0m)" />
                         </div>
                         <div>
-                            <SfNumericTextBox TValue="decimal" @bind-Value="_form.AccruedSeveranceInterest" Placeholder="Intereses a las cesantías" FloatLabelType="FloatLabelType.Always" Decimals="2" Min="0" Format="N2" />
+                            <CampoDinero Etiqueta="Intereses a las cesantías" Valor="@_form.AccruedSeveranceInterest" ValorChanged="@(v => _form.AccruedSeveranceInterest = v ?? 0m)" />
                         </div>
                         <div>
                             <SfNumericTextBox TValue="int?" @bind-Value="_form.ServiceBonusDaysAccrued" Placeholder="Días ya contados en la prima (opcional)" FloatLabelType="FloatLabelType.Always" Decimals="0" Min="0" Max="360" Format="0" />
@@ -140,7 +140,7 @@
                     <SfButton CssClass="e-flat" type="button" OnClick="@(() => _mostrarEdicion = false)">Cancelar</SfButton>
                     <SfButton CssClass="e-primary" type="submit" Disabled="@_guardado.Activa">@(_esAjuste ? "Registrar ajuste" : "Guardar saldo")</SfButton>
                 </div>
-            </EditForm>
+            </ValoresDelFormulario></EditForm>
             </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
@@ -193,6 +193,7 @@
 @code {
     // Indicadores de carga por zona (docs/manual/indicador-de-carga.md).
     private readonly EstadoDeCarga _carga = new(), _cargaHistorial = new(), _cargaEdicion = new(), _guardado = new();
+    private ValoresDelFormulario _valores = null!;
     private List<SaldoInicialResumenDto> _saldos = [];
     private int _faltantes;
     private string? _buscar;
@@ -242,7 +243,7 @@
 
     private async Task GuardarAsync()
     {
-        if (_editando is null || _guardado.Activa) return;
+        if (_editando is null || _guardado.Activa || await _valores.FaltaCorregirAsync()) return;
         if (_esAjuste && string.IsNullOrWhiteSpace(_form.Reason)) { await Notification.WarningAsync("El ajuste exige un motivo."); return; }
         using var guardado = _guardado.Iniciar();
         var res = _esAjuste

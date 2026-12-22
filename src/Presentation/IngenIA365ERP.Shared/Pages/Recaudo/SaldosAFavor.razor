@@ -83,7 +83,7 @@
             </div>
             @if (_saldos.Count >= 1000)
             {
-                <p class="texto-tenue">Se muestran los 1.000 más recientes: filtre por persona para ver otros.</p>
+                <p class="texto-tenue">Se muestran los 1,000 más recientes: filtre por persona para ver otros.</p>
             }
         }
     </IndicadorDeCarga>
@@ -94,9 +94,7 @@
             <h4>Devolver a @d.PersonName el saldo de @d.OriginDocumentNumber (disponible @d.Balance.ToString("N2"))</h4>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Enviando la orden a Tesorería…">
                 <div class="form-grid">
-                    <label class="campo">Valor *
-                        <SfNumericTextBox TValue="decimal" @bind-Value="_valor" Format="N2" Min="0" Max="@d.Balance" />
-                    </label>
+                    <ValoresDelFormulario @ref="_valores" @key="d"><CampoDinero Etiqueta="Valor" Obligatorio="true" Valor="@_valor" ValorChanged="@(v => _valor = v ?? 0m)" Maximo="@d.Balance" /></ValoresDelFormulario>
                     <FormaYCuentaDeDevolucion Forma="@_forma" FormaChanged="@(f => _forma = f)" Cuenta="@_cuentaDestino" CuentaChanged="@(c => _cuentaDestino = c)" Cuentas="@_cuentasDestino" />
                 </div>
                 <div class="toolbar">
@@ -128,9 +126,7 @@
                             @foreach (var o in _oficinas) { <option value="@o.PublicId">@o.Name</option> }
                         </select>
                     </label>
-                    <label class="campo">Valor *
-                        <SfNumericTextBox TValue="decimal" @bind-Value="_valorCartera" Format="N2" Min="0" />
-                    </label>
+                    <ValoresDelFormulario @ref="_valoresDeCartera"><CampoDinero Etiqueta="Valor" Obligatorio="true" Valor="@_valorCartera" ValorChanged="@(v => _valorCartera = v ?? 0m)" /></ValoresDelFormulario>
                     <FormaYCuentaDeDevolucion Forma="@_formaCartera" FormaChanged="@(f => _formaCartera = f)" Cuenta="@_cuentaCartera" CuentaChanged="@(c => _cuentaCartera = c)" Cuentas="@_cuentasDelDeudor" />
                 </div>
                 <div class="toolbar"><SfButton CssClass="e-primary" Disabled="@(_cartera.Activa || !ListoCartera)" OnClick="@DevolverDeCarteraAsync">Devolver por orden de pago</SfButton>
@@ -151,6 +147,7 @@
 
     // La devolución de un saldo del pagador.
     private SaldoAFavorDto? _devolver;
+    private ValoresDelFormulario _valores = null!, _valoresDeCartera = null!;
     private decimal _valor;
     private string _forma = "Transfer";
     private Guid? _cuentaDestino;
@@ -216,7 +213,7 @@
 
     private async Task DevolverAsync()
     {
-        if (_devolver is not { } s) return;
+        if (_devolver is not { } s || await _valores.FaltaCorregirAsync("No se envió la orden")) return;
         using var g = _guardado.Iniciar();
         var r = await AnulacionesApi.DevolverPorOrdenAsync(s.PublicId, new DevolucionPorOrdenRequest(_valor, _forma == "Transfer" ? _cuentaDestino : null, _forma), _clave);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo pedir la devolución."); return; }
@@ -255,6 +252,7 @@
             await Notification.WarningAsync("Indique el deudor, el crédito, la oficina y el valor.");
             return;
         }
+        if (await _valoresDeCartera.FaltaCorregirAsync("No se envió la orden")) return;
         using var g = _cartera.Iniciar();
         var r = await AnulacionesApi.DevolverSaldoDeCarteraAsync(new DevolverSaldoDeCarteraRequest(obligacion, _valorCartera, _deudor.PublicId, oficina,
             _formaCartera == "Transfer" ? _cuentaCartera : null, _formaCartera), _claveCartera);
@@ -274,6 +272,7 @@
             await Notification.WarningAsync("Indique el deudor, el crédito, la oficina y el valor.");
             return;
         }
+        if (await _valoresDeCartera.FaltaCorregirAsync("No se pasó el saldo")) return;
         using var g = _cartera.Iniciar();
         var r = await AnulacionesApi.PasarSaldoDeCarteraAsync(new PasarSaldoDeCarteraRequest(obligacion, _valorCartera, _deudor.PublicId, oficina), _claveCartera);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo pasar el saldo del crédito."); return; }

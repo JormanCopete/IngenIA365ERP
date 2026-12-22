@@ -55,7 +55,7 @@ public class InformeConNivelesTests
     {
         ExportadorDeTablas.Texto(1234567.891m, TipoDeColumna.MontoContable).Should().Be("1,234,567.89");
         ExportadorDeTablas.Texto(-1500m, TipoDeColumna.MontoContable).Should().Be("-1,500.00");
-        ExportadorDeTablas.Texto(1234567.89m, TipoDeColumna.Moneda).Should().Be("1.234.568", "los demás informes no cambian");
+        ExportadorDeTablas.Texto(1234567.89m, TipoDeColumna.Moneda).Should().Be("1,234,568", "los demás informes van al peso");
 
         var tabla = new TablaExportable("Libro auxiliar", "Diciembre", [new("Cuenta"), new("Saldo", TipoDeColumna.MontoContable) { Ancho = 3.6f }],
             [new FilaExportable(["1105 Caja", 12_345_678_901.25m])], new FilaExportable(["Totales", 12_345_678_901.25m]), []);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Lending.Payoffs;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -18,7 +19,7 @@ public static class SimulacionDeRecogidaReport
 {
     public const string Titulo = "Simulación de recogida";
 
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public static byte[] Generate(PayoffCandidatesDto s, bool decimales, DateTimeOffset generadoEn)
     {

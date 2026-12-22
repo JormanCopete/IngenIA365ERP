@@ -8,6 +8,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Scope;
 using IngenIA365ERP.Application.Receipts.BankItems;
 using IngenIA365ERP.Application.Receipts.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Receipts.Banks;
 using IngenIA365ERP.Domain.Entities.Receipts.Operations;
 using IngenIA365ERP.Domain.Enums.Receipts;
@@ -241,7 +242,7 @@ public static class ErroresDeCanje
     public static Error NadaEnCanje() => new("Receipts.ClearingBatch.NothingInClearing", "Ninguno de los cheques elegidos sigue en canje.");
 
     public static Error ValorNoCoincide(decimal cheques, decimal abono) => new ErrorConDatos("Receipts.ClearingBatch.AmountMismatch",
-        string.Create(CultureInfo.GetCultureInfo("es-CO"),
+        string.Create(FormatoDelProducto.Cultura,
             $"Los cheques elegidos suman {cheques:N2} y el abono por identificar es de {abono:N2}: elija los cheques que el banco pagó con ese abono."),
         new { checks = cheques, statementLine = abono });
 }

@@ -98,7 +98,7 @@ public sealed class AvisoDeCambioDeTasaTests : IDisposable
         mensaje.OriginKind.Should().Be(DebtorMessage.OrigenCambioDeTasa);
         mensaje.Purpose.Should().Be(DebtorMessagePurpose.Informative);
         mensaje.RequestedByUserId.Should().NotBeNull("lo origina la persona que registró la versión");
-        mensaje.RenderedBody.Should().Contain("AHVISTA-0001").And.Contain("2 % EA").And.Contain("2,5 % EA");
+        mensaje.RenderedBody.Should().Contain("AHVISTA-0001").And.Contain("2 % EA").And.Contain("2.5 % EA");
     }
 
     [Fact]

@@ -37,7 +37,7 @@
         <label class="campo">Valor del abono
             <CampoDeValor Id="@IdValor" Valor="@_valorAbono" ValorChanged="@(v => _valorAbono = v)" Deshabilitado="@(Cobro.Falta <= 0m)"
                           Decimales="@LecturaDeValor.DecimalesDeMonto" DecimalesSoloSiHay="true"
-                          Placeholder="@(Cobro.Falta > 0m ? LecturaDeValor.MostrarMonto(Cobro.Falta) : "Pago completo")"
+                          Placeholder="@(Cobro.Falta > 0m ? LecturaDeValor.MontoParaEditar(Cobro.Falta) : "Pago completo")"
                           Ayuda="Cuánto se paga con el medio que elija enseguida. Vacío, lo que falta. Un valor menor deja el resto para otro medio; en efectivo, un valor mayor es lo recibido y la diferencia sale en vueltas. Enter pasa a los medios." />
         </label>
         <div id="@IdBarra" class="barra-de-medios" role="toolbar" aria-label="Medios de pago" tabindex="0" data-enter="propio"

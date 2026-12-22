@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Accounting.Documents;
+using IngenIA365ERP.Domain.Common.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -20,7 +21,7 @@ namespace IngenIA365ERP.API.Reports;
 /// </summary>
 public static class VoucherPrintReport
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
     private const float AnchoValor = 78;
     private static readonly Color Linea = Colors.Grey.Lighten1;
     private static readonly Color Sombra = Colors.Grey.Lighten3;
