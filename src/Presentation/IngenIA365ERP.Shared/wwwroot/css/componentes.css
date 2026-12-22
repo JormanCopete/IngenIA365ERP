@@ -2437,7 +2437,7 @@ tr:has(.marca-de-fila) > td { position: relative; }
 .asistente-abierto { display: flex; }
 /* Con espacio de sobra la página se corre y nada queda debajo del panel; en pantallas angostas el panel la cubre. */
 @media (min-width: 1200px) { body:has(.asistente-abierto) .erp-layout { padding-right: 420px; } }
-@media (min-width: 1200px) and (max-width: 1700px) { body:has(.asistente-abierto) .toolbar-user .user-name { display: none; } }
+@media (min-width: 1200px) and (max-width: 1700px) { body:has(.asistente-abierto) .toolbar-title { display: none; } body:has(.asistente-abierto) .toolbar-user .user-name { max-width: 5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 .asistente-cabecera { display: flex; align-items: center; gap: var(--gap-xs); padding: var(--pad-sm) var(--pad-md); border-bottom: 1px solid var(--borde); background: var(--superficie-1); }
 .asistente-cabecera h2 { flex: 1 1 auto; margin: 0; font-size: var(--texto-lg); }
 .asistente-cuerpo { flex: 1 1 auto; min-height: 0; padding: var(--pad-md); overflow-y: auto; overflow-wrap: anywhere; line-height: var(--interlineado); }
