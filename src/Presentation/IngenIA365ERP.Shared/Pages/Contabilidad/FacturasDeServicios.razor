@@ -1,0 +1,88 @@
+@page "/contabilidad/facturas-de-servicios"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@inject FacturasDeServiciosClient Facturas
+@inject NavigationManager Nav
+
+<PageTitle>Facturas de servicios - IngenIA365ERP</PageTitle>
+
+@* Feature 039 (frente D): las facturas de servicios y gastos, sus notas crédito y su estado. Los filtros y las páginas los hace el servidor. *@
+<PermissionGate Required="Accounting.ServiceInvoices.View" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header"><h1>Facturas de servicios</h1></div>
+
+    <div class="rejilla-campos">
+        <CampoTexto Etiqueta="Buscar" Placeholder="Número, NIT o proveedor" Limpiable="true" @bind-Valor="_texto" />
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Estado" Obligatorio="true" Opciones="@Estados" @bind-Valor="_estado" />
+        <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Documento" Obligatorio="true" Opciones="@Clases" @bind-Valor="_clase" />
+        <CampoFecha TFecha="DateOnly?" Etiqueta="Emitidas desde" @bind-Valor="_desde" />
+        <CampoFecha TFecha="DateOnly?" Etiqueta="Hasta" @bind-Valor="_hasta" />
+        <CampoCasilla Etiqueta="Sólo confirmadas sin contabilizar" @bind-Valor="_sinContabilizar" />
+    </div>
+    <BarraDeAcciones>
+        <Accion Texto="Consultar" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => CargarAsync(1))" data-principal />
+        <PermissionGate Required="Accounting.ServiceInvoices.Create">
+            <Accion Texto="Registrar factura" Icono="e-icons e-plus" AlPulsar="@(() => Nav.NavigateTo("/contabilidad/facturas-de-servicios/nueva"))" />
+        </PermissionGate>
+        <Accion Texto="Abrir" Icono="e-icons e-edit" Deshabilitado="@(_elegida is null)" AlPulsar="@(() => Abrir(_elegida!))" />
+        <PermissionGate Required="Accounting.ServiceInvoices.Configure">
+            <Accion Texto="Configuración" Icono="e-icons e-settings" Derecha="true" AlPulsar="@(() => Nav.NavigateTo("/contabilidad/facturas-de-servicios/configuracion"))" />
+        </PermissionGate>
+    </BarraDeAcciones>
+
+    <TablaDeDatos TFila="FacturaDeServiciosResumenDto" Filas="@(_pagina?.Items ?? [])" Cargando="@_carga.Activa" Error="@_error" Filtrar="false" Paginar="false"
+                  SinFilas="No hay facturas con estos filtros." AlElegir="@(f => _elegida = f)" AlAbrir="@Abrir">
+        <Columna Campo="@nameof(FacturaDeServiciosResumenDto.DisplayNumber)" Titulo="Número" EsClave="true" Ordenable="false" />
+        <Columna Campo="@nameof(FacturaDeServiciosResumenDto.Kind)" Titulo="Documento" Ordenable="false">@ClasesDeFacturaDeServicios.Texto(context.Kind)</Columna>
+        <Columna Campo="@nameof(FacturaDeServiciosResumenDto.SupplierName)" Titulo="Proveedor" Ancho="AnchoDeColumna.Amplia" Ordenable="false">@context.SupplierTaxId · @context.SupplierName</Columna>
+        <Columna Campo="@nameof(FacturaDeServiciosResumenDto.IssueDate)" Titulo="Emisión" Formato="FormatoDeColumna.Fecha" Ordenable="false" />
+        <Columna Campo="@nameof(FacturaDeServiciosResumenDto.DueDate)" Titulo="Vence" Formato="FormatoDeColumna.Fecha" Ordenable="false" />
+        <Columna Campo="@nameof(FacturaDeServiciosResumenDto.Total)" Titulo="Total" Formato="FormatoDeColumna.Dinero" Ordenable="false" />
+        <Columna Campo="@nameof(FacturaDeServiciosResumenDto.AmountDue)" Titulo="Por pagar" Formato="FormatoDeColumna.Dinero" Ordenable="false" />
+        <Columna Campo="@nameof(FacturaDeServiciosResumenDto.Status)" Titulo="Estado" Ordenable="false">
+            @ClasesDeFacturaDeServicios.Estado(context.Status)@(context.Status == "Confirmed" && !context.Posted ? " · sin contabilizar" : "")
+        </Columna>
+        <Columna Campo="@nameof(FacturaDeServiciosResumenDto.Voucher)" Titulo="Comprobante" Ordenable="false" />
+        <Columna Campo="@nameof(FacturaDeServiciosResumenDto.Description)" Titulo="Descripción" Ancho="AnchoDeColumna.Larga" Ordenable="false" />
+    </TablaDeDatos>
+    @if (_pagina is { TotalCount: > 0 } p)
+    {
+        <PaginadorDeFilas Total="@p.TotalCount" Pagina="@p.PageNumber" PaginaChanged="@CargarAsync" Tamano="@_tamano" TamanoChanged="@CambiarTamanoAsync" />
+    }
+</div>
+</PermissionGate>
+
+@code {
+    private static readonly OpcionDeLista<string>[] Estados = [new("", "Todas menos las descartadas"), new("Draft", "Borrador"), new("Confirmed", "Confirmadas"), new("Voided", "Anuladas"), new("Discarded", "Descartadas")];
+    private static readonly OpcionDeLista<int>[] Clases =
+        [new(0, "Todos"), .. new[] { ClasesDeFacturaDeServicios.Factura, ClasesDeFacturaDeServicios.NotaCredito }.Select(c => new OpcionDeLista<int>(c, ClasesDeFacturaDeServicios.Texto(c)))];
+
+    private readonly EstadoDeCarga _carga = new();
+    private PaginaDeFacturasDeServiciosDto? _pagina;
+    private FacturaDeServiciosResumenDto? _elegida;
+    private string? _texto, _error;
+    private string _estado = "";
+    private int _clase, _tamano = MedidasDelKit.TamanoDePagina;
+    private DateOnly? _desde, _hasta;
+    private bool _sinContabilizar;
+
+    protected override Task OnInitializedAsync() => CargarAsync(1);
+
+    private async Task CargarAsync(int pagina)
+    {
+        using var carga = _carga.Iniciar();
+        _error = null;
+        var r = await Facturas.ListarAsync(new FiltroDeFacturasDeServicios(_texto, _estado, _clase == 0 ? null : _clase, _desde, _hasta, _sinContabilizar, pagina, _tamano));
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo traer la lista. Intente de nuevo."; return; }
+        _pagina = r.Value;
+        _elegida = null;
+    }
+
+    private Task CambiarTamanoAsync(int tamano)
+    {
+        _tamano = tamano;
+        return CargarAsync(1);
+    }
+
+    private void Abrir(FacturaDeServiciosResumenDto f) => Nav.NavigateTo($"/contabilidad/facturas-de-servicios/{f.PublicId}");
+}

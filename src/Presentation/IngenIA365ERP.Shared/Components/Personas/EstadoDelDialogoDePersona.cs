@@ -79,6 +79,7 @@ public sealed class EstadoDelDialogoDePersona(PersonasClient personas, INotifica
         else
         {
             Poner(PersonaFormularioModelo.Nuevo(Parametros.DocumentoInicial));
+            Parametros.DatosIniciales?.AplicarA(Modelo);
             AplicarRolSimpleInicial();
             if (Parametros.CapturarAutorizacion) await CargarPoliticaAsync();
         }
@@ -321,7 +322,11 @@ public sealed record ParametrosDelDialogoDePersona(
     string? RolSimpleInicial,
     bool CapturarAutorizacion,
     string? CanalDeAutorizacion,
-    bool HayQuienEspera);
+    bool HayQuienEspera)
+{
+    /// <summary>Lo que ya se sabe de la persona nueva (feature 039: el emisor del XML de una factura); nulo, sólo el documento.</summary>
+    public DatosInicialesDePersona? DatosIniciales { get; init; }
+}
 
 /// <summary>El documento ya es de otra persona (<see cref="Eliminada"/>: de una eliminada).</summary>
 public sealed record ColisionDeDocumento(string Mensaje, bool Eliminada);

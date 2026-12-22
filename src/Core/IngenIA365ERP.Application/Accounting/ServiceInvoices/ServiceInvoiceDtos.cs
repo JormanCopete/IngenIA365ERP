@@ -184,7 +184,7 @@ public sealed record ServiceInvoiceDetailDto
 }
 
 /// <summary>El emisor leído del XML, con lo que hace falta para crear su persona si no existe. (nuevo)</summary>
-public sealed record PrefilledSupplierDto(Guid? PublicId, string TaxId, string? CheckDigit, string? Name, bool IsCompany, string? Address, string? CityDaneCode,
+public sealed record PrefilledSupplierDto(Guid? PublicId, string TaxId, string? CheckDigit, string? Name, bool IsCompany, string? Address, string? CityDaneCode, Guid? CityPublicId,
     string? Phone, string? Email, bool IsSelfWithholder, bool IsLargeContributor, bool IsVatWithholdingAgent, bool IsSimpleTaxRegime, bool ChargesVat);
 
 /// <summary>Lo que se propone al leer el XML o el ZIP: la entrada lista para revisar, el emisor y los avisos. (nuevo)</summary>

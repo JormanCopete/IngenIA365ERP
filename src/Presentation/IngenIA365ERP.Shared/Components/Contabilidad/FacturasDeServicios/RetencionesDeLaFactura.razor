@@ -1,0 +1,48 @@
+@* Feature 039 (frente D): las retenciones que se le practican al proveedor. Las propone el servidor por su perfil tributario y el catálogo; se corrigen,
+   se quitan o se agregan a mano. *@
+<div class="info-card">
+    <IndicadorDeCarga Cargando="@Estado.Proponiendo.Activa" Texto="Proponiendo las retenciones…" Compacto="true">
+        <h4>Retenciones</h4>
+        <LineasDeDocumento Lineas="@Estado.Retenciones" Editable="@Estado.Editable" Entrada="retencion-agregar" Prefijo="retencion" Cambio="@Cambio" CtrlSuprEnLaFila="true"
+                           SinLineas="Sin retenciones." EnAlerta="@(r => r.Cuenta is null && r.Valor != 0m)" Huella="@(r => (r.Clase, r.Nombre, r.Cuenta?.Code, Estado.Editable))">
+            <ColumnaDeLinea Titulo="Retención" Context="r">
+                <CampoListaDeLinea TValor="string" Opciones="@Clases" Obligatorio="true" Valor="@r.Clase" Deshabilitado="@(!Estado.Editable)" ValorChanged="@(v => CambiarAsync(() => r.Clase = v ?? "ReteFuente"))" aria-label="Clase de retención" />
+            </ColumnaDeLinea>
+            <ColumnaDeLinea Titulo="Concepto" Context="r">
+                <CampoTexto Maximo="120" Valor="@r.Nombre" Deshabilitado="@(!Estado.Editable)" ValorChanged="@(v => CambiarAsync(() => r.Nombre = v))" aria-label="Concepto de la retención" />
+            </ColumnaDeLinea>
+            <ColumnaDeLinea Titulo="Base" Valor="@(r => r.Base)" Formato="FormatoDeColumna.Dinero" Editar="@((r, v) => { r.Base = v; r.Recalcular(); })" />
+            <ColumnaDeLinea Titulo="Tarifa %" Clave="tarifa" Valor="@(r => r.Porcentaje)" Formato="FormatoDeColumna.Cantidad" Decimales="4" EditarOVacio="@((r, v) => { r.Porcentaje = v; r.Recalcular(); })" />
+            <ColumnaDeLinea Titulo="Valor" Valor="@(r => r.Valor)" Formato="FormatoDeColumna.Dinero" Editar="@((r, v) => r.Valor = v)" Total="true" />
+            <ColumnaDeLinea Titulo="Cuenta" Context="r">
+                <BuscadorDeCuenta Modulo="CNT" Compacto="true" Deshabilitado="@(!Estado.Editable)" Cuenta="@r.Cuenta" CuentaChanged="@(c => CambiarAsync(() => r.Cuenta = c))" Placeholder="Cuenta de la retención" />
+            </ColumnaDeLinea>
+        </LineasDeDocumento>
+        @if (Estado.Editable)
+        {
+            <BarraDeAcciones Titulo="Acciones de las retenciones">
+                <Accion Texto="Proponer retenciones" Deshabilitado="@Estado.Proponiendo.Activa" AlPulsar="@(() => Proponer.InvokeAsync())" />
+                <Accion id="retencion-agregar" Texto="Agregar una" AlPulsar="@(() => Agregar.InvokeAsync())" />
+            </BarraDeAcciones>
+        }
+        @foreach (var nota in Estado.NotasDeRetencion)
+        {
+            <p class="texto-tenue">@nota</p>
+        }
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    private static readonly OpcionDeLista<string>[] Clases = [new("ReteFuente", "En la fuente"), new("ReteIva", "ReteIVA"), new("ReteIca", "ReteICA")];
+
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeServicios Estado { get; set; } = default!;
+    [Parameter] public EventCallback Cambio { get; set; }
+    [Parameter] public EventCallback Proponer { get; set; }
+    [Parameter] public EventCallback Agregar { get; set; }
+
+    private async Task CambiarAsync(System.Action cambio)
+    {
+        cambio();
+        await Cambio.InvokeAsync();
+    }
+}

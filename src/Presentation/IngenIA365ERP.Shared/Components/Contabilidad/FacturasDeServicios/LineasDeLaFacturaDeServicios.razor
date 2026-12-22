@@ -1,0 +1,86 @@
+@* Feature 039 (frente D): las líneas de la factura de servicios sobre LineasDeDocumento: cada una con su cuenta, su centro y sus impuestos. La tarifa
+   recalcula el valor del impuesto y el valor se puede corregir al centavo de la factura. Los impuestos que no son IVA ni consumo se dicen en la
+   línea: van al gasto y no se pierden. *@
+<LineasDeDocumento @ref="Estado.Grilla" Lineas="@Estado.Lineas" Editable="@Estado.Editable" Entrada="@IdDeAgregar" Prefijo="servicio" Cambio="@Cambio"
+                   EnAlerta="@(l => l.Cuenta is null)" SinLineas="Lea el XML o agregue una línea (F2)." Huella="@Huella">
+    <ColumnaDeLinea Titulo="Descripción" Context="l">
+        @if (Estado.Editable)
+        {
+            <CampoTexto Id="@($"servicio-linea-{Estado.Lineas.IndexOf(l)}-descripcion")" Maximo="300" Valor="@l.Descripcion" ValorChanged="@(v => CambiarAsync(() => l.Descripcion = v))" aria-label="@Rotulo("Descripción", l)" />
+        }
+        else
+        {
+            @l.Descripcion
+        }
+        @foreach (var o in l.Otros)
+        {
+            <div class="texto-tenue">@(string.IsNullOrWhiteSpace(o.Nombre) ? $"Impuesto {o.Codigo}" : o.Nombre): @o.Valor.ToString("N2"), al gasto</div>
+        }
+    </ColumnaDeLinea>
+    <ColumnaDeLinea Titulo="Cuenta" Context="l">
+        @if (Estado.Editable)
+        {
+            <BuscadorDeCuenta Modulo="CNT" Compacto="true" Cuenta="@l.Cuenta" CuentaChanged="@(c => Estado.CambiarCuenta(l, c))" Placeholder="Cuenta" />
+        }
+        else
+        {
+            @l.Cuenta?.Texto
+        }
+    </ColumnaDeLinea>
+    <ColumnaDeLinea Titulo="Centro" Context="l">
+        <CampoListaDeLinea TValor="Guid?" Opciones="@Centros" Valor="@l.CentroPublicId" Placeholder="@(l.Cuenta is { RequiresCostCenter: true } ? "Elija…" : "—")" Deshabilitado="@(!Estado.Editable)"
+                           ValorChanged="@(v => CambiarAsync(() => l.CentroPublicId = v))" aria-label="@Rotulo("Centro de costo", l)" />
+    </ColumnaDeLinea>
+    <ColumnaDeLinea Titulo="Cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad" Editar="@((l, v) => l.CambiarCantidad(v))" />
+    <ColumnaDeLinea Titulo="Precio" Valor="@(l => l.Precio)" Formato="FormatoDeColumna.Dinero" Editar="@((l, v) => l.CambiarPrecio(v))" Ayuda="Antes de impuestos." />
+    <ColumnaDeLinea Titulo="Descuento" Valor="@(l => l.Descuento)" Formato="FormatoDeColumna.Dinero" Editar="@((l, v) => l.CambiarDescuento(v))" />
+    <ColumnaDeLinea Titulo="Valor" Valor="@(l => l.Valor)" Formato="FormatoDeColumna.Dinero" Total="true" />
+    <ColumnaDeLinea Titulo="IVA %" Clave="iva-tarifa" Valor="@(l => l.IvaPorcentaje)" Formato="FormatoDeColumna.Cantidad" Decimales="2" EditarOVacio="@((l, v) => l.CambiarPorcentaje(LineaDeServicioEnPantalla.Iva, v))" Ayuda="La tarifa: recalcula el valor." />
+    <ColumnaDeLinea Titulo="IVA" Valor="@(l => l.IvaValor)" Formato="FormatoDeColumna.Dinero" Editar="@((l, v) => l.CambiarImpuesto(LineaDeServicioEnPantalla.Iva, v))" Total="true" Ayuda="Como lo dice la factura." />
+    <ColumnaDeLinea Titulo="El IVA va a" Context="l">
+        @if (l.IvaValor != 0m)
+        {
+            <CampoListaDeLinea TValor="int?" Opciones="@Tratamientos" Valor="@l.TratamientoDelIva" Placeholder="@DeLaConfiguracion" Deshabilitado="@(!Estado.Editable)" FueraDelRecorrido="true"
+                               ValorChanged="@(v => CambiarAsync(() => l.TratamientoDelIva = v))" aria-label="@Rotulo("Tratamiento del IVA", l)" />
+        }
+    </ColumnaDeLinea>
+    <ColumnaDeLinea Titulo="Consumo %" Clave="consumo-tarifa" Valor="@(l => l.ConsumoPorcentaje)" Formato="FormatoDeColumna.Cantidad" Decimales="2" EditarOVacio="@((l, v) => l.CambiarPorcentaje(LineaDeServicioEnPantalla.Consumo, v))" Ayuda="Impuesto al consumo: siempre va al gasto." />
+    <ColumnaDeLinea Titulo="Consumo" Valor="@(l => l.ConsumoValor)" Formato="FormatoDeColumna.Dinero" Editar="@((l, v) => l.CambiarImpuesto(LineaDeServicioEnPantalla.Consumo, v))" Total="true" />
+    <ColumnaDeLinea Titulo="Concepto de retención" Context="l">
+        <CampoListaDeLinea TValor="Guid?" Opciones="@Conceptos" Valor="@l.ConceptoPublicId" Placeholder="El de siempre" Deshabilitado="@(!Estado.Editable)" FueraDelRecorrido="true"
+                           ValorChanged="@(v => CambiarAsync(() => l.ConceptoPublicId = v))" aria-label="@Rotulo("Concepto de retención", l)" />
+    </ColumnaDeLinea>
+</LineasDeDocumento>
+@if (Estado.Editable)
+{
+    <BarraDeAcciones Titulo="Acciones de las líneas">
+        <Accion id="@IdDeAgregar" Texto="Agregar línea (F2)" Icono="e-icons e-plus" AlPulsar="@(() => Agregar.InvokeAsync())" />
+        <Accion Texto="Usar esta cuenta en todas" Deshabilitado="@(Estado.Lineas.Count < 2)" AlPulsar="@(() => MismaCuenta.InvokeAsync())" />
+        <Accion Texto="Proponer cuentas" Deshabilitado="@(Estado.Proveedor is null || Estado.Lineas.Count == 0)" AlPulsar="@(() => Sugerir.InvokeAsync())" />
+    </BarraDeAcciones>
+}
+
+@code {
+    private const string IdDeAgregar = "servicio-agregar";
+    private static readonly OpcionDeLista<int?>[] Tratamientos = [new(1, "Al gasto"), new(2, "Descontable")];
+
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeServicios Estado { get; set; } = default!;
+    [Parameter] public EventCallback Cambio { get; set; }
+    [Parameter] public EventCallback Agregar { get; set; }
+    [Parameter] public EventCallback MismaCuenta { get; set; }
+    [Parameter] public EventCallback Sugerir { get; set; }
+
+    private IEnumerable<OpcionDeLista<Guid?>> Centros => Estado.Centros.Select(c => new OpcionDeLista<Guid?>(c.PublicId, c.Name));
+    private IEnumerable<OpcionDeLista<Guid?>> Conceptos => (Estado.Preparacion?.WithholdingConcepts ?? []).Select(c => new OpcionDeLista<Guid?>(c.PublicId, $"{c.Code} · {c.Name}"));
+    private string DeLaConfiguracion => Estado.Preparacion?.VatTreatment == "Deductible" ? "Descontable" : "Al gasto";
+
+    private string Rotulo(string campo, LineaDeServicioEnPantalla l) => $"{campo} de la línea {Estado.Lineas.IndexOf(l) + 1}";
+
+    private object? Huella(LineaDeServicioEnPantalla l) => (l.LoQueSeVe, Estado.Lineas.IndexOf(l), Estado.Editable, Estado.Centros.Count, Estado.Preparacion);
+
+    private async Task CambiarAsync(System.Action cambio)
+    {
+        cambio();
+        await Cambio.InvokeAsync();
+    }
+}

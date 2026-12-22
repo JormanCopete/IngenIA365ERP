@@ -533,6 +533,20 @@ public static class ManualCatalogo
             ["comprobante", "asiento", "contabilizar", "debito", "credito", "cuadrar", "nota contable"], ["Cooperativa activa.", "Un período contable abierto."],
             ["plan-de-cuentas", "contabilidad-libro-auxiliar", "cierre-de-periodo"], ["/contabilidad/comprobantes/nuevo", "/contabilidad/comprobantes/{Id}", "/contabilidad/borradores"], TipoDeTema.Proceso));
 
+        t.Add(Proceso("facturas-de-servicios", "Facturas de servicios y gastos", Modulos.Contabilidad, "/contabilidad/facturas-de-servicios",
+            "Registrar la factura de un servicio o un gasto (telefonía, software, servicios públicos, honorarios), causarla y dejarla lista para que Tesorería la pague.",
+            [
+                P("Contabilidad → Facturas de servicios", "La lista filtra por número, proveedor, estado y fechas. «Registrar factura» abre una nueva.", "/contabilidad/facturas-de-servicios", "Abrir Facturas de servicios"),
+                P("Leer el XML o digitar", "Suba el XML o el ZIP de la factura electrónica: trae el proveedor, las líneas, los impuestos y el vencimiento. Si el proveedor no existe, «Crear el proveedor» abre su ficha con los datos del XML. Sin archivo, digite los datos y agregue líneas con F2.", "/contabilidad/facturas-de-servicios/nueva", "Registrar una factura"),
+                P("Cuenta y centro", "Cada línea va a una cuenta y, si la cuenta lo pide, a un centro de costo. Se proponen los de la última vez con ese proveedor. «Usar esta cuenta en todas» pone la misma cuenta en todas las líneas."),
+                P("Retenciones", "Se proponen según el perfil tributario del proveedor y se pueden corregir. Un autorretenedor no lleva retención en la fuente."),
+                P("Revisar el asiento y confirmar", "La pantalla muestra el asiento que va a quedar y lo que falta. F9 guarda el borrador; F10 confirma y contabiliza. Tesorería la ve con su vencimiento en Pagar lo causado."),
+                P("Corregir", "Una factura confirmada no se edita: se anula con motivo, si Tesorería no la ha pagado, o se registra la nota crédito del proveedor desde la factura."),
+            ],
+            ["factura de servicios", "gasto", "proveedor", "xml", "telefono", "honorarios", "servicios publicos", "causar", "cuenta por pagar", "nota credito"],
+            ["Cooperativa activa.", "Un período contable abierto.", "La configuración de facturas de servicios completa."],
+            ["comprobante-contable", "plan-de-cuentas"], ["/contabilidad/facturas-de-servicios/nueva", "/contabilidad/facturas-de-servicios/{Id}", "/contabilidad/facturas-de-servicios/configuracion"], TipoDeTema.Proceso));
+
         // «Movimientos contables» y «Saldos por cuenta» eran consultas heredadas; hoy son el libro auxiliar
         // (/contabilidad/libro-auxiliar) y los informes (/contabilidad/informes), que tienen su tema más abajo.
         // t.Add(Consulta("/contabilidad/movimientos", "Movimientos contables", Modulos.Contabilidad,

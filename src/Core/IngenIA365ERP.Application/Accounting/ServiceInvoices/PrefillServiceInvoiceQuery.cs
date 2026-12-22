@@ -85,8 +85,12 @@ public sealed class PrefillServiceInvoiceQueryHandler(IApplicationDbContext db, 
             avisos.Add($"La factura dice contado pero vence el {vence:dd/MM/yyyy}: corrija la forma de pago si es a crédito.");
         if (entrada.IsCredit && entrada.DueDate is null) avisos.Add("La factura es a crédito y no dice cuándo vence: escriba el vencimiento.");
 
+        // La ciudad sólo hace falta para crear a quien no existe.
+        Guid? ciudad = proveedor is null && f.Supplier?.CityCode is { Length: > 0 } dane
+            ? await db.Cities.AsNoTracking().Where(c => c.DaneCode == dane).Select(c => (Guid?)c.PublicId).FirstOrDefaultAsync(ct)
+            : null;
         var emisor = new PrefilledSupplierDto(proveedor?.PublicId, f.SupplierTaxId, f.Supplier?.CheckDigit, f.SupplierName, f.Supplier?.IsCompany ?? true, f.Supplier?.Address,
-            f.Supplier?.CityCode, f.Supplier?.Phone, f.Supplier?.Email, f.Supplier?.IsSelfWithholder ?? false, f.Supplier?.IsLargeContributor ?? false,
+            f.Supplier?.CityCode, ciudad, f.Supplier?.Phone, f.Supplier?.Email, f.Supplier?.IsSelfWithholder ?? false, f.Supplier?.IsLargeContributor ?? false,
             f.Supplier?.IsVatWithholdingAgent ?? false, f.Supplier?.IsSimpleTaxRegime ?? false, f.Lines.Any(l => l.Taxes.Any(t => t.Code == CodigoDelIva && t.Amount != 0m)));
         var registrada = await duplicados.RevisarAsync(new ServiceInvoice
         {
