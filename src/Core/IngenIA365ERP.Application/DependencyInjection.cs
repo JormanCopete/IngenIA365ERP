@@ -184,6 +184,17 @@ public static class DependencyInjection
             sp.GetRequiredService<Common.Interfaces.IApplicationDbContext>(), sp.GetService<Common.Integration.Accounting.IContabilidadParaRecaudo>(),
             sp.GetService<Receipts.Common.ParametrosDeCaja>()));
         services.AddScoped<Common.Parameters.IReglasDeParametrosDeModulo, Treasury.Common.ReglasDeParametrosDeTesoreria>();
+        // Feature 039 (frente D): las facturas de servicios y gastos de Contabilidad.
+        services.AddScoped<Common.Parameters.IReglasDeParametrosDeModulo, Accounting.ServiceInvoices.ReglasDeParametrosDeFacturasDeServicios>();
+        services.AddScoped<Accounting.ServiceInvoices.ConfiguracionDeFacturasDeServicios>();
+        services.AddScoped<Accounting.ServiceInvoices.ConstructorDeFactura>();
+        services.AddScoped<Accounting.ServiceInvoices.ArmadorDelAsiento>();
+        services.AddScoped<Accounting.ServiceInvoices.PropuestasDeLaFactura>();
+        services.AddScoped<Accounting.ServiceInvoices.SaldoDeLaFactura>();
+        services.AddScoped<Accounting.ServiceInvoices.FacturasDeServiciosRegistradas>();
+        services.AddScoped<Accounting.ServiceInvoices.GuardaDeDuplicados>();
+        services.AddScoped<Common.Integration.FacturasDeProveedor.IFacturasDeServiciosRegistradas>(sp => sp.GetRequiredService<Accounting.ServiceInvoices.FacturasDeServiciosRegistradas>());
+        services.AddScoped<Common.Integration.FacturasDeProveedor.IFacturasDeCompraRegistradas, Inventory.Purchasing.FacturasDeCompraRegistradas>();
         services.AddScoped<Common.Parameters.IReglasDeParametros>(sp => new Common.Parameters.ReglasDeParametrosPorModulo(
             sp.GetRequiredService<Inventory.Common.ReglasDePlataformaDeInventario>(),
             sp.GetServices<Common.Parameters.IReglasDeParametrosDeModulo>()));
@@ -591,7 +602,7 @@ public static class DependencyInjection
         services.AddScoped<Inventory.Documents.Efectos.IEfectoDeClase, Inventory.Documents.Efectos.EfectoDeNotaDeAjusteDeDocumentoSoporte>();
         services.AddScoped<Inventory.Documents.Efectos.IEfectoDeClase, Inventory.Documents.Efectos.EfectoDevolucionAProveedor>();
         services.AddScoped<Inventory.Documents.IConfirmacionEncadenada, Inventory.Purchasing.CompraDirectaEncadenada>();
-        services.AddScoped<Inventory.Purchasing.LectorDeFacturaUbl>();
+        services.AddScoped<Common.FacturasElectronicas.LectorDeFacturaUbl>();
         // I5 (T787-T793): solicitudes y ordenes de compra (operan cuando la entrega vigente llega a I5), los pendientes por sus
         // vinculos, las reglas de la recepcion contra orden y el modelo de la orden en PDF (lo dibuja la API: IOrdenDeCompraEnPdf).
         services.AddScoped<Inventory.Purchasing.PendientesDeCompra>();

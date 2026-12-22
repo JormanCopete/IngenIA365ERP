@@ -1,3 +1,4 @@
+using IngenIA365ERP.Application.Common.Integration.FacturasDeProveedor;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Inventory.Documents;
@@ -26,7 +27,8 @@ public static class ColisionDeFacturaDeProveedor
     /// El registro vivo con el mismo número del mismo proveedor, o con el mismo CUFE, distinto de <paramref name="detalle"/>.
     /// Nulo si no hay.
     /// </summary>
-    public static async Task<Error?> BuscarAsync(IApplicationDbContext db, SupplierInvoiceDetail detalle, CancellationToken ct)
+    public static async Task<Error?> BuscarAsync(IApplicationDbContext db, SupplierInvoiceDetail detalle, CancellationToken ct,
+        IFacturasDeServiciosRegistradas? deServicios = null)
     {
         var propio = detalle.DocumentId;
         var mismoNumero = await db.SupplierInvoiceDetails.AsNoTracking()
@@ -41,6 +43,15 @@ public static class ColisionDeFacturaDeProveedor
                 .Where(d => !d.IsReleased && d.DocumentId != propio && d.Cufe == cufe)
                 .Select(d => d.DocumentId).FirstOrDefaultAsync(ct);
             if (mismoCufe != 0) return await CufeDuplicadoAsync(db, mismoCufe, ct);
+        }
+
+        // Feature 039 (frente D): tampoco si ya está como factura de servicios en Contabilidad. Se pregunta por su puerto: Inventario no lee sus tablas.
+        if (deServicios is not null)
+        {
+            var proveedor = await db.People.AsNoTracking().Where(p => p.Id == detalle.SupplierPersonId).Select(p => (Guid?)p.PublicId).FirstOrDefaultAsync(ct);
+            var donde = await deServicios.DondeEstaAsync(new FacturaDeProveedorBuscada(proveedor, detalle.NumeroVisible, detalle.Cufe,
+                detalle.DocumentClass == DocumentClass.SupplierNote), ct);
+            if (donde is not null) return ErroresDeCompras.RegisteredAsServiceInvoice(detalle.NumeroVisible, donde);
         }
         return null;
     }

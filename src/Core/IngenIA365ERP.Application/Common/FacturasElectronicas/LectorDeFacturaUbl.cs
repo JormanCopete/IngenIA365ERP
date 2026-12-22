@@ -4,16 +4,49 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using IngenIA365ERP.Application.Common.Models;
-using IngenIA365ERP.Application.Inventory.Purchasing.Common;
 
-namespace IngenIA365ERP.Application.Inventory.Purchasing;
+namespace IngenIA365ERP.Application.Common.FacturasElectronicas;
 
 /// <summary>Un impuesto de una línea leída del XML. (nuevo)</summary>
-public sealed record ImpuestoLeido(string Code, decimal? Rate, decimal Amount);
+public sealed record ImpuestoLeido(string Code, decimal? Rate, decimal Amount)
+{
+    /// <summary>2026-12-21 (feature 039): la base que dice el XML (<c>TaxableAmount</c>).</summary>
+    public decimal Base { get; init; }
+}
 
 /// <summary>Una línea leída del XML: códigos del proveedor y de barras, descripción, cantidad, unidad, precio, descuento e impuestos. (nuevo)</summary>
 public sealed record LineaLeida(string? SupplierItemCode, string? Barcode, string Description, decimal Quantity, string? UnitCode,
-    decimal UnitPrice, decimal Discount, IReadOnlyList<ImpuestoLeido> Taxes);
+    decimal UnitPrice, decimal Discount, IReadOnlyList<ImpuestoLeido> Taxes)
+{
+    /// <summary>2026-12-21 (feature 039): el valor neto de la línea que dice el XML (<c>LineExtensionAmount</c>); nulo si no lo trae.</summary>
+    public decimal? LineExtension { get; init; }
+}
+
+/// <summary>
+/// Los totales del XML: <see cref="HeaderDiscount"/> y <see cref="HeaderCharges"/> son los de la cabecera (no se reparten a las líneas);
+/// <see cref="FromLines"/>, lo que dan las líneas (cantidad × precio − descuento + impuestos); <see cref="Difference"/>, el valor a pagar
+/// menos ése. (nuevo)
+/// </summary>
+public sealed record TotalesLeidos(decimal LineExtension, decimal TaxExclusive, decimal TaxInclusive, decimal Payable,
+    decimal HeaderDiscount = 0m, decimal HeaderCharges = 0m, decimal FromLines = 0m, decimal Difference = 0m);
+
+/// <summary>
+/// Lo que el XML dice del emisor, para crear su persona con los datos puestos (feature 039). <see cref="Responsibilities"/>: los
+/// <c>TaxLevelCode</c> (O-13 gran contribuyente, O-15 autorretenedor, O-23 agente de retención de IVA, O-47 régimen simple). (nuevo)
+/// </summary>
+public sealed record EmisorLeido(string? CheckDigit, bool IsCompany, string? Address, string? CityCode, string? CityName, string? Phone, string? Email,
+    IReadOnlyList<string> Responsibilities)
+{
+    public bool Tiene(string responsabilidad) => Responsibilities.Contains(responsabilidad, StringComparer.OrdinalIgnoreCase);
+
+    public bool IsSelfWithholder => Tiene("O-15");
+    public bool IsLargeContributor => Tiene("O-13");
+    public bool IsVatWithholdingAgent => Tiene("O-23");
+    public bool IsSimpleTaxRegime => Tiene("O-47");
+}
+
+/// <summary>El XML o el PDF que venía en el archivo, con su nombre, para guardarlo como soporte (feature 039). (nuevo)</summary>
+public sealed record ArchivoLeido(string FileName, string ContentType, byte[] Content);
 
 /// <summary>
 /// Lo que el lector saca del XML de la factura del proveedor. (nuevo) <see cref="Warnings"/> (2026-11-13): lo que la persona debe revisar
@@ -29,8 +62,26 @@ public sealed record FacturaLeida(
     DateOnly? DueDate,
     string PaymentForm,
     IReadOnlyList<LineaLeida> Lines,
-    PrefillTotalsDto Totals,
-    IReadOnlyList<string>? Warnings = null);
+    TotalesLeidos Totals,
+    IReadOnlyList<string>? Warnings = null)
+{
+    /// <summary>Feature 039: es una nota crédito (sólo <see cref="LectorDeFacturaUbl.LeerDocumento"/> la entrega).</summary>
+    public bool IsCreditNote { get; init; }
+
+    /// <summary>Feature 039: el emisor, para prellenar su persona y sus responsabilidades tributarias.</summary>
+    public EmisorLeido? Supplier { get; init; }
+
+    /// <summary>Feature 039: los impuestos de la cabecera, uno por código y tarifa (el total que manda si las líneas suman distinto por centavos).</summary>
+    public IReadOnlyList<ImpuestoLeido> HeaderTaxes { get; init; } = [];
+
+    /// <summary>Feature 039: lo ya pagado antes de la factura (<c>PrePaidAmount</c>), que baja el valor a pagar.</summary>
+    public decimal Prepaid { get; init; }
+
+    /// <summary>Feature 039: en una nota, el número y el CUFE de la factura que corrige.</summary>
+    public string? CorrectedNumber { get; init; }
+
+    public string? CorrectedCufe { get; init; }
+}
 
 /// <summary>
 /// El lector de la factura electrónica del proveedor (feature 012, T345; api.md §14.4 <c>POST /prefill</c>; E10): lee en memoria
@@ -60,11 +111,51 @@ public sealed class LectorDeFacturaUbl
     /// <summary>El tope de lo que se lee (un XML de factura no llega ni cerca).</summary>
     public const int TamanoMaximo = 10 * 1024 * 1024;
 
+    /// <summary>
+    /// Feature 039: como <see cref="Leer"/> y además admite la nota crédito y entrega los archivos que venían (el XML y, del ZIP, el PDF),
+    /// para guardarlos como soporte de la factura de servicios.
+    /// </summary>
+    public Result<(FacturaLeida Documento, IReadOnlyList<ArchivoLeido> Archivos)> LeerDocumento(byte[] contenido, string? nombre = null)
+    {
+        _admiteNotas = true;
+        try
+        {
+            var leida = Leer(contenido);
+            if (leida.IsFailure) return Result.Failure<(FacturaLeida, IReadOnlyList<ArchivoLeido>)>(leida.Error);
+            return Result.Success<(FacturaLeida, IReadOnlyList<ArchivoLeido>)>((leida.Value, Archivos(contenido, nombre, leida.Value)));
+        }
+        finally
+        {
+            _admiteNotas = false;
+        }
+    }
+
+    private bool _admiteNotas;
+
+    private static IReadOnlyList<ArchivoLeido> Archivos(byte[] contenido, string? nombre, FacturaLeida leida)
+    {
+        if (!EmpiezaCon(contenido, "PK"))
+            return [new ArchivoLeido(string.IsNullOrWhiteSpace(nombre) ? $"{leida.Prefix}{leida.Number}.xml" : Path.GetFileName(nombre), "application/xml", contenido)];
+        using var zip = new ZipArchive(new MemoryStream(contenido), ZipArchiveMode.Read);
+        var archivos = new List<ArchivoLeido>();
+        foreach (var e in zip.Entries.OrderBy(e => e.FullName, StringComparer.Ordinal))
+        {
+            var tipo = e.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? "application/xml"
+                : e.FullName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "application/pdf" : null;
+            if (tipo is null || e.Length > TamanoMaximo || archivos.Any(a => a.ContentType == tipo)) continue;
+            using var entrada = e.Open();
+            using var memoria = new MemoryStream();
+            entrada.CopyTo(memoria);
+            archivos.Add(new ArchivoLeido(e.Name, tipo, memoria.ToArray()));
+        }
+        return archivos;
+    }
+
     public Result<FacturaLeida> Leer(byte[] contenido)
     {
-        if (contenido.Length == 0) return Falla(ErroresDeCompras.FileUnreadable("El archivo está vacío."));
-        if (contenido.Length > TamanoMaximo) return Falla(ErroresDeCompras.FileUnreadable("El archivo es demasiado grande."));
-        if (EmpiezaCon(contenido, "%PDF")) return Falla(ErroresDeCompras.FileUnreadable("Es un PDF: suba el XML de la factura electrónica."));
+        if (contenido.Length == 0) return Falla(ErroresDeLaFacturaLeida.FileUnreadable("El archivo está vacío."));
+        if (contenido.Length > TamanoMaximo) return Falla(ErroresDeLaFacturaLeida.FileUnreadable("El archivo es demasiado grande."));
+        if (EmpiezaCon(contenido, "%PDF")) return Falla(ErroresDeLaFacturaLeida.FileUnreadable("Es un PDF: suba el XML de la factura electrónica."));
         if (EmpiezaCon(contenido, "PK")) return DesdeZip(contenido);
         return DesdeXml(contenido, profundidad: 0);
     }
@@ -75,8 +166,8 @@ public sealed class LectorDeFacturaUbl
         {
             using var zip = new ZipArchive(new MemoryStream(contenido), ZipArchiveMode.Read);
             var xml = zip.Entries.Where(e => e.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)).OrderBy(e => e.FullName, StringComparer.Ordinal).FirstOrDefault();
-            if (xml is null) return Falla(ErroresDeCompras.FileUnreadable("El ZIP no trae ningún XML."));
-            if (xml.Length > TamanoMaximo) return Falla(ErroresDeCompras.FileUnreadable("El XML del ZIP es demasiado grande."));
+            if (xml is null) return Falla(ErroresDeLaFacturaLeida.FileUnreadable("El ZIP no trae ningún XML."));
+            if (xml.Length > TamanoMaximo) return Falla(ErroresDeLaFacturaLeida.FileUnreadable("El XML del ZIP es demasiado grande."));
             using var entrada = xml.Open();
             using var memoria = new MemoryStream();
             entrada.CopyTo(memoria);
@@ -84,7 +175,7 @@ public sealed class LectorDeFacturaUbl
         }
         catch (InvalidDataException ex)
         {
-            return Falla(ErroresDeCompras.FileUnreadable($"El ZIP está dañado: {ex.Message}"));
+            return Falla(ErroresDeLaFacturaLeida.FileUnreadable($"El ZIP está dañado: {ex.Message}"));
         }
     }
 
@@ -98,7 +189,7 @@ public sealed class LectorDeFacturaUbl
         }
         catch (XmlException ex)
         {
-            return Falla(ErroresDeCompras.FileUnreadable($"No es un XML válido: {ex.Message}"));
+            return Falla(ErroresDeLaFacturaLeida.FileUnreadable($"No es un XML válido: {ex.Message}"));
         }
         return Interpretar(documento, profundidad);
     }
@@ -111,13 +202,14 @@ public sealed class LectorDeFacturaUbl
         {
             // El AttachedDocument trae la factura como texto en cac:Attachment/cac:ExternalReference/cbc:Description.
             var interno = raiz.Element(Cac + "Attachment")?.Element(Cac + "ExternalReference")?.Element(Cbc + "Description")?.Value;
-            if (string.IsNullOrWhiteSpace(interno)) return Falla(ErroresDeCompras.FileUnreadable("El AttachedDocument no trae la factura."));
+            if (string.IsNullOrWhiteSpace(interno)) return Falla(ErroresDeLaFacturaLeida.FileUnreadable("El AttachedDocument no trae la factura."));
             return DesdeXml(Encoding.UTF8.GetBytes(interno.Trim()), profundidad + 1);
         }
-        if (espacio == EspacioNotaCredito) return Falla(ErroresDeCompras.NotAnInvoice("nota crédito"));
-        if (espacio == EspacioNotaDebito) return Falla(ErroresDeCompras.NotAnInvoice("nota débito"));
-        if (espacio != EspacioFactura || raiz.Name.LocalName != "Invoice")
-            return Falla(ErroresDeCompras.FileUnreadable("No es una factura electrónica UBL 2.1."));
+        var esNota = espacio == EspacioNotaCredito && raiz.Name.LocalName == "CreditNote";
+        if (esNota && !_admiteNotas) return Falla(ErroresDeLaFacturaLeida.NotAnInvoice("nota crédito"));
+        if (espacio == EspacioNotaDebito) return Falla(ErroresDeLaFacturaLeida.NotAnInvoice("nota débito"));
+        if (!esNota && (espacio != EspacioFactura || raiz.Name.LocalName != "Invoice"))
+            return Falla(ErroresDeLaFacturaLeida.FileUnreadable("No es una factura electrónica UBL 2.1."));
 
         try
         {
@@ -135,20 +227,14 @@ public sealed class LectorDeFacturaUbl
             var nit = Texto(esquema, Cbc + "CompanyID") ?? Texto(proveedor?.Element(Cac + "PartyLegalEntity"), Cbc + "CompanyID") ?? string.Empty;
             var nombre = Texto(esquema, Cbc + "RegistrationName") ?? Texto(proveedor?.Element(Cac + "PartyLegalEntity"), Cbc + "RegistrationName") ?? string.Empty;
 
-            var lineas = raiz.Elements(Cac + "InvoiceLine").Select(l =>
+            var lineas = raiz.Elements(Cac + (esNota ? "CreditNoteLine" : "InvoiceLine")).Select(l =>
             {
-                var cantidad = l.Element(Cbc + "InvoicedQuantity");
+                var cantidad = l.Element(Cbc + (esNota ? "CreditedQuantity" : "InvoicedQuantity"));
                 var item = l.Element(Cac + "Item");
                 var descuento = l.Elements(Cac + "AllowanceCharge")
                     .Where(a => Texto(a, Cbc + "ChargeIndicator") == "false")
                     .Sum(a => Decimal(Texto(a, Cbc + "Amount")));
-                var impuestos = l.Elements(Cac + "TaxTotal").Elements(Cac + "TaxSubtotal").Select(s =>
-                {
-                    var categoria = s.Element(Cac + "TaxCategory");
-                    var porcentaje = Texto(categoria, Cbc + "Percent");
-                    return new ImpuestoLeido(Texto(categoria?.Element(Cac + "TaxScheme"), Cbc + "ID") ?? string.Empty,
-                        porcentaje is null ? null : Decimal(porcentaje) / 100m, Decimal(Texto(s, Cbc + "TaxAmount")));
-                }).ToList();
+                var impuestos = Impuestos(l);
                 return new LineaLeida(
                     Texto(item?.Element(Cac + "SellersItemIdentification"), Cbc + "ID"),
                     Texto(item?.Element(Cac + "StandardItemIdentification"), Cbc + "ID"),
@@ -157,7 +243,10 @@ public sealed class LectorDeFacturaUbl
                     cantidad?.Attribute("unitCode")?.Value,
                     Decimal(Texto(l.Element(Cac + "Price"), Cbc + "PriceAmount")),
                     descuento,
-                    impuestos);
+                    impuestos)
+                {
+                    LineExtension = Texto(l, Cbc + "LineExtensionAmount") is { } neto ? Decimal(neto) : null,
+                };
             }).ToList();
 
             var totales = raiz.Element(Cac + "LegalMonetaryTotal");
@@ -174,14 +263,50 @@ public sealed class LectorDeFacturaUbl
                 vence,
                 formaDePago,
                 lineas,
-                new PrefillTotalsDto(Decimal(Texto(totales, Cbc + "LineExtensionAmount")), Decimal(Texto(totales, Cbc + "TaxExclusiveAmount")),
+                new TotalesLeidos(Decimal(Texto(totales, Cbc + "LineExtensionAmount")), Decimal(Texto(totales, Cbc + "TaxExclusiveAmount")),
                     Decimal(Texto(totales, Cbc + "TaxInclusiveAmount")), pagar, cabecera.Descuento, cabecera.Cargos, deLasLineas, diferencia),
-                Avisos(cabecera.Descuento, cabecera.Cargos, cabecera.Anticipo, pagar, deLasLineas, diferencia)));
+                Avisos(cabecera.Descuento, cabecera.Cargos, cabecera.Anticipo, pagar, deLasLineas, diferencia))
+            {
+                IsCreditNote = esNota,
+                Supplier = Emisor(raiz, proveedor, esquema),
+                HeaderTaxes = Impuestos(raiz),
+                Prepaid = cabecera.Anticipo,
+                CorrectedNumber = Texto(raiz.Element(Cac + "BillingReference")?.Element(Cac + "InvoiceDocumentReference"), Cbc + "ID"),
+                CorrectedCufe = Texto(raiz.Element(Cac + "BillingReference")?.Element(Cac + "InvoiceDocumentReference"), Cbc + "UUID")?.ToLowerInvariant(),
+            });
         }
         catch (FormatException ex)
         {
-            return Falla(ErroresDeCompras.FileUnreadable(ex.Message));
+            return Falla(ErroresDeLaFacturaLeida.FileUnreadable(ex.Message));
         }
+    }
+
+    /// <summary>Los impuestos (<c>TaxTotal/TaxSubtotal</c>) de una línea o de la cabecera, sin las retenciones informadas (<c>WithholdingTaxTotal</c>).</summary>
+    private static List<ImpuestoLeido> Impuestos(XElement padre) =>
+        padre.Elements(Cac + "TaxTotal").Elements(Cac + "TaxSubtotal").Select(s =>
+        {
+            var categoria = s.Element(Cac + "TaxCategory");
+            var porcentaje = Texto(categoria, Cbc + "Percent");
+            return new ImpuestoLeido(Texto(categoria?.Element(Cac + "TaxScheme"), Cbc + "ID") ?? string.Empty,
+                porcentaje is null ? null : Decimal(porcentaje) / 100m, Decimal(Texto(s, Cbc + "TaxAmount")))
+            {
+                Base = Decimal(Texto(s, Cbc + "TaxableAmount")),
+            };
+        }).ToList();
+
+    private static EmisorLeido Emisor(XElement raiz, XElement? parte, XElement? esquema)
+    {
+        var direccion = esquema?.Element(Cac + "RegistrationAddress") ?? parte?.Element(Cac + "PhysicalLocation")?.Element(Cac + "Address");
+        var contacto = parte?.Element(Cac + "Contact");
+        return new EmisorLeido(
+            esquema?.Element(Cbc + "CompanyID")?.Attribute("schemeID")?.Value is { Length: > 0 } dv ? dv.Trim() : null,
+            Texto(raiz.Element(Cac + "AccountingSupplierParty"), Cbc + "AdditionalAccountID") != "2",
+            Texto(direccion?.Element(Cac + "AddressLine"), Cbc + "Line"),
+            Texto(direccion, Cbc + "ID"),
+            Texto(direccion, Cbc + "CityName"),
+            Texto(contacto, Cbc + "Telephone"),
+            Texto(contacto, Cbc + "ElectronicMail"),
+            (Texto(esquema, Cbc + "TaxLevelCode") ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     }
 
     /// <summary>
@@ -232,4 +357,16 @@ public sealed class LectorDeFacturaUbl
         contenido.Length >= firma.Length && Encoding.ASCII.GetString(contenido, 0, firma.Length) == firma;
 
     private static Result<FacturaLeida> Falla(Error error) => Result.Failure<FacturaLeida>(error);
+}
+
+/// <summary>Lo que el lector no pudo leer. Los códigos son los de siempre (nacieron con Compras) y los conocen sus pantallas. (nuevo)</summary>
+public static class ErroresDeLaFacturaLeida
+{
+    public static Error FileUnreadable(string motivo) => new ErrorConDatos("Inventory.SupplierInvoice.FileUnreadable",
+        "No se pudo leer el archivo: suba el XML de la factura electrónica (UBL 2.1), su AttachedDocument o el ZIP que lo trae.",
+        new { reason = motivo });
+
+    public static Error NotAnInvoice(string documento) => new ErrorConDatos("Inventory.SupplierInvoice.NotAnInvoice",
+        $"El archivo es un {documento}, no una factura: registre las notas en Notas de proveedor.",
+        new { document = documento });
 }

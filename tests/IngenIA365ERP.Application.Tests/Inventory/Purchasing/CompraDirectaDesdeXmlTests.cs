@@ -1,3 +1,4 @@
+using IngenIA365ERP.Application.Common.FacturasElectronicas;
 using FluentAssertions;
 using IngenIA365ERP.Application.Common.Alerts;
 using IngenIA365ERP.Application.Inventory.Documents;

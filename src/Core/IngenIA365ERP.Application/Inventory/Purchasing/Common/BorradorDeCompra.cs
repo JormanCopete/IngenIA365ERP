@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using IngenIA365ERP.Application.Common.Integration.FacturasDeProveedor;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Inventory.Common;
@@ -61,7 +62,8 @@ public sealed class BorradorDeCompra(
     VinculosDeCompra vinculos,
     ContextoDeCompraDirecta compraDirecta,
     RecepcionContraOrden contraOrden,
-    CostosAdicionalesDeCompra? costos = null) : IBorradorDeGrupo
+    CostosAdicionalesDeCompra? costos = null,
+    IFacturasDeServiciosRegistradas? deServicios = null) : IBorradorDeGrupo
 {
     public DocumentClassGroup Grupo => DocumentClassGroup.Purchases;
 
@@ -772,7 +774,7 @@ public sealed class BorradorDeCompra(
             return Result.Failure(new Error("Validation.Invalid", string.Format(CultureInfo.InvariantCulture,
                 "El prefijo admite {0} caracteres y el número {1}.", SupplierInvoiceDetail.LargoDelPrefijo, SupplierInvoiceDetail.LargoDelNumero)));
 
-        var duplicado = await ColisionDeFacturaDeProveedor.BuscarAsync(db, detalle, ct);
+        var duplicado = await ColisionDeFacturaDeProveedor.BuscarAsync(db, detalle, ct, deServicios);
         return duplicado is null ? Result.Success() : Result.Failure(duplicado);
     }
 

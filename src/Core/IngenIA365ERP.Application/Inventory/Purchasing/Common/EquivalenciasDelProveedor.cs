@@ -1,3 +1,4 @@
+using IngenIA365ERP.Application.Common.FacturasElectronicas;
 using IngenIA365ERP.Application.Common.Catalogos;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Domain.Entities.Inventory.Catalog;

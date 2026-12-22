@@ -1,3 +1,4 @@
+using IngenIA365ERP.Application.Common.Integration.FacturasDeProveedor;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Inventory.Common;
@@ -32,7 +33,8 @@ public class EfectoNotaDeProveedor(
     CalculoTributarioDeCompra calculo,
     VinculosDeCompra vinculos,
     DiferenciasDePrecioDeCompra diferencias,
-    IApplicationDbContext db) : EfectoDeClaseBase
+    IApplicationDbContext db,
+    IFacturasDeServiciosRegistradas? deServicios = null) : EfectoDeClaseBase
 {
     private sealed record Preparado(
         CalculoDeCompra Calculo,
@@ -60,7 +62,7 @@ public class EfectoNotaDeProveedor(
         var detalle = await vinculos.DetalleAsync(documento, ct);
         if (detalle is null) return Result.Failure<SupplierInvoiceDetail>(InventoryErrors.FieldRequired("supplier"));
         if (detalle.IsElectronic && detalle.Cufe is null) return Result.Failure<SupplierInvoiceDetail>(ErroresDeCompras.CufeRequired());
-        var duplicado = await ColisionDeFacturaDeProveedor.BuscarAsync(db, detalle, ct);
+        var duplicado = await ColisionDeFacturaDeProveedor.BuscarAsync(db, detalle, ct, deServicios);
         return duplicado is not null ? Result.Failure<SupplierInvoiceDetail>(duplicado) : Result.Success(detalle);
     }
 

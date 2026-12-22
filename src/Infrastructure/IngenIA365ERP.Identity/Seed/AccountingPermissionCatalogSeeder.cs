@@ -38,6 +38,13 @@ public static class AccountingPermissionCatalogSeeder
         ("Accounting.Vouchers",       "Post",         "Contabilizar un borrador (recibe número; queda inmutable)"),
         ("Accounting.Vouchers",       "Void",         "Anular un comprobante contabilizado mediante reversión"),
 
+        // Feature 039 (frente D): facturas de servicios y gastos de proveedores. Confirmar contabiliza (si la empresa causa al confirmar).
+        ("Accounting.ServiceInvoices", "View",        "Ver las facturas de servicios"),
+        ("Accounting.ServiceInvoices", "Create",      "Digitar y descartar borradores de facturas de servicios"),
+        ("Accounting.ServiceInvoices", "Confirm",     "Confirmar facturas de servicios (causa la cuenta por pagar)"),
+        ("Accounting.ServiceInvoices", "Void",        "Anular facturas de servicios confirmadas (con motivo)"),
+        ("Accounting.ServiceInvoices", "Configure",   "Configurar las cuentas y reglas de las facturas de servicios"),
+
         ("Accounting.Periods",        "View",         "Ver ejercicios y períodos"),
         ("Accounting.Periods",        "Close",        "Cerrar un período mensual"),
         ("Accounting.Periods",        "Reopen",       "Reabrir un período mensual (con motivo)"),
