@@ -55,6 +55,7 @@ public sealed class SaveMyPreferencesCommandValidator : AbstractValidator<SaveMy
             UserSettingKeys.ColumnasEstadoDeCuenta or UserSettingKeys.ColumnasHojaEstadoDeCuenta => EsListaDeColumnas(par.Value),
             UserSettingKeys.ColumnasLibroAuxiliar => EsListaDeColumnas(par.Value, Domain.Accounting.ColumnasDelLibroAuxiliar.Codigos),
             UserSettingKeys.ColumnasComprobantes => EsListaDeColumnas(par.Value, Domain.Accounting.ColumnasDeComprobantes.Codigos),
+            UserSettingKeys.ComprobanteColumnas => EsListaDeColumnas(par.Value, Domain.Accounting.VistaDeDigitacion.Columnas),
             UserSettingKeys.VentanasNuevas => EsListaDeColumnas(par.Value, Domain.Platform.VentanasNuevas.Codigos),
             UserSettingKeys.VistasAuxiliarPorUsuario => EsListaDeVistas(par.Value),
             _ => false,

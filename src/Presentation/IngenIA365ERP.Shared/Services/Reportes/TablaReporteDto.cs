@@ -62,6 +62,9 @@ public sealed record TablaReporteDto(
     /// <summary>2026-12-20, libro auxiliar: el camino hasta lo que se ve, con el nombre de cada nivel; vacío en los demás informes.</summary>
     public IReadOnlyList<PasoDelCaminoDto> Camino { get; init; } = [];
 
+    /// <summary>2026-12-21, libro auxiliar: las cifras que resumen lo que se ve; vacío en los demás informes.</summary>
+    public IReadOnlyList<DatoDeEncabezadoDto> Resumen { get; init; } = [];
+
     /// <summary>Un informe con encabezado o bloques: se pinta con el diseño de documento (membrete, resumen enmarcado, bloques con título).</summary>
     public bool EsCompuesta => Encabezado.Count > 0 || Bloques.Count > 0;
 

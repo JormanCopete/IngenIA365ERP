@@ -59,4 +59,43 @@ public class PaginacionDeInformesTests : PruebaDelKit
         pagina.PageSize.Should().Be(MedidasDelKit.TamanoDePagina);
         pagina.PageSizeMode.Should().Be(PageSizeMode.All, "cuenta líneas, no grupos");
     }
+
+    /// <summary>Al subir desde el detalle, la tabla abre en la página de la fila por la que se había entrado, resaltada y con el foco.</summary>
+    [Fact]
+    public void Con_fila_marcada_abre_en_su_pagina_y_la_resalta()
+    {
+        var tabla = TablaDe(45);
+        var cut = Render<TablaDeReporte>(p => p.Add(t => t.Tabla, tabla).Add(t => t.Paginar, true).Add(t => t.FilaMarcada, tabla.Filas[44]));
+
+        cut.FindAll("tbody tr").Should().HaveCount(5);
+        cut.Find("tr.fila-seleccionada").TextContent.Should().Contain("línea 45");
+        cut.FindAll(".marca-de-fila").Should().ContainSingle();
+        cut.FindComponent<SfPager>().Instance.CurrentPage.Should().Be(3);
+
+        cut.Render(p => p.Add(t => t.Tabla, TablaDe(45)).Add(t => t.FilaMarcada, null));
+        cut.FindComponent<SfPager>().Instance.CurrentPage.Should().Be(1, "otra tabla sin marca empieza por el principio");
+        cut.FindAll("tr.fila-seleccionada").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void La_fila_que_se_abre_queda_resaltada_solo_donde_se_pide()
+    {
+        var cut = Render<TablaDeReporte>(p => p.Add(t => t.Tabla, TablaDe(5)).Add(t => t.FilasClicables, true).Add(t => t.SoloSiCambiaLaTabla, true).Add(t => t.ResaltarLaElegida, true));
+        cut.FindAll("tbody tr")[2].Click();
+        cut.Find("tr.fila-seleccionada").TextContent.Should().Contain("línea 3");
+        cut.FindAll(".marca-de-fila").Should().BeEmpty("no le quita el foco a la ventana que se abre");
+
+        var otra = Render<TablaDeReporte>(p => p.Add(t => t.Tabla, TablaDe(5)).Add(t => t.FilasClicables, true));
+        otra.FindAll("tbody tr")[2].Click();
+        otra.FindAll("tr.fila-seleccionada").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void El_arbol_abre_en_la_pagina_de_la_fila_marcada()
+    {
+        var tabla = TablaDe(45);
+        var cut = Render<TablaDeInforme>(p => p.Add(t => t.Tabla, tabla).Add(t => t.Paginar, true).Add(t => t.FilaMarcada, tabla.Filas[25]));
+
+        cut.FindComponent<TreeGridPageSettings>().Instance.CurrentPage.Should().Be(2);
+    }
 }

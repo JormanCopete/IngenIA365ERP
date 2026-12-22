@@ -20,7 +20,7 @@ public sealed class EstadoDelComprobante : IDisposable
 {
     /// <summary>Las teclas que la pantalla registra; las atiende <see cref="Comandos"/>.</summary>
     public static readonly string[] TeclasRegistradas =
-        ["F2", "F3", "F4", "Ctrl+D", "F6", "F7", "F8", "F9", "F10", "Ctrl+Delete", "Ctrl+P", "Ctrl+Alt+N", "Ctrl+Alt+D", "Ctrl+Alt+B"];
+        ["F2", "F3", "F4", "Ctrl+D", "F6", "F7", "F8", "F9", "F10", "Ctrl+E", "Ctrl+Delete", "Ctrl+P", "Ctrl+Alt+N", "Ctrl+Alt+D", "Ctrl+Alt+B"];
 
     private readonly ContabilidadClient contabilidad;
     private readonly SesionesClient recaudo;
@@ -36,11 +36,12 @@ public sealed class EstadoDelComprobante : IDisposable
     /// <param name="idDeLaRuta">El comprobante de la ruta en ese momento: cambia al guardar el borrador por primera vez.</param>
     /// <param name="redibujar">Vuelve a pintar la pantalla, desde cualquier hilo.</param>
     public EstadoDelComprobante(ContabilidadClient contabilidad, SesionesClient recaudo, HttpClient http, INotificationService notification, NavigationManager navigation,
-        DescargaDeArchivos descargas, PermisosDelUsuario permisos, MemoriaDelComprobante equipo, Func<Guid?> idDeLaRuta, Func<Task> redibujar)
+        DescargaDeArchivos descargas, PermisosDelUsuario permisos, MemoriaDelComprobante equipo, PreferenciasClient preferencias, Func<Guid?> idDeLaRuta, Func<Task> redibujar)
     {
         (this.contabilidad, this.recaudo, this.http, this.notification, this.navigation, this.permisos) = (contabilidad, recaudo, http, notification, navigation, permisos);
         _idDeLaRuta = idDeLaRuta;
         Equipo = equipo;
+        Vista = new VistaDelComprobante(preferencias, notification);
         Guardado = new GuardadoDelBorrador(this, contabilidad, notification, navigation, redibujar);
         Acciones = new AccionesDelComprobante(this, contabilidad, notification, navigation, descargas);
         _comandosDeEdicion = ArmarComandosDeEdicion();
@@ -51,6 +52,7 @@ public sealed class EstadoDelComprobante : IDisposable
     public GuardadoDelBorrador Guardado { get; }
     public AccionesDelComprobante Acciones { get; }
     public MemoriaDelComprobante Equipo { get; }
+    public VistaDelComprobante Vista { get; }
 
     public Guid? Id => _idDeLaRuta();
     public ComprobanteModelo Modelo { get; private set; } = new();
@@ -112,6 +114,67 @@ public sealed class EstadoDelComprobante : IDisposable
         }
     }
 
+    // ------------------------------------------------------------------------------ avisos y columnas --
+
+    /// <summary>La línea en la que se pidió guardar o contabilizar: ahí sí se dice que falta el valor aunque siga activa.</summary>
+    public Guid? LineaRevisada { get; set; }
+
+    /// <summary>
+    /// 2026-12-21 (pedido del dueño): lo que se señala. Que a la línea le falte el débito o el crédito no se dice mientras se está digitando en
+    /// ella, sólo al salir, al guardar o al contabilizar.
+    /// </summary>
+    public IReadOnlyList<ErrorDeLineaDto> ErroresALaVista => Lineas?.Activa is { Debito: 0m, Credito: 0m } activa && activa.Clave != LineaRevisada
+        ? [.. Errores.Where(e => e.LineNumber != Lineas.NumeroActivo || e.Code != "Accounting.Line.AmountInvalid")]
+        : Errores;
+
+    /// <summary>Un renglón de la franja de avisos: a qué línea (0 = al comprobante) y campo lleva, y qué dice.</summary>
+    public sealed record Aviso(int Linea, string Campo, string Texto, bool Bloquea)
+    {
+        public string Lugar => Linea == 0 ? "Comprobante" : AyudaDelComprobante.Columna(Campo) is { } columna ? $"Línea {Linea} · {columna}" : $"Línea {Linea}";
+    }
+
+    /// <summary>Todo lo que hay que decir, en un solo sitio: la fecha, lo del comprobante y lo de cada línea.</summary>
+    public IReadOnlyList<Aviso> Avisos
+    {
+        get
+        {
+            var avisos = new List<Aviso>();
+            var fecha = AvisoDeFecha;
+            if (fecha is not null) avisos.Add(new(0, "Date", fecha, true));
+            avisos.AddRange(ErroresALaVista.Where(e => fecha is null || e.LineNumber > 0 || e.Field != "Date").OrderBy(e => e.LineNumber)
+                .Select(e => new Aviso(e.LineNumber, e.Field, e.Message, e.Bloquea)));
+            return avisos;
+        }
+    }
+
+    /// <summary>El aviso del campo donde está el cursor, si lo tiene; si no, el primero.</summary>
+    public Aviso? AvisoQueSeLee
+    {
+        get
+        {
+            var avisos = Avisos;
+            var linea = Campo is "VoucherType" or "Date" or "Description" ? 0 : Lineas?.NumeroActivo ?? 0;
+            return avisos.FirstOrDefault(a => a.Linea == linea && (a.Campo == Campo || (Campo == "Amount" && a.Campo is "Debit" or "Credit"))) ?? avisos.FirstOrDefault();
+        }
+    }
+
+    /// <summary>Lleva el cursor al campo del aviso.</summary>
+    public Task IrAlAvisoAsync(Aviso aviso) => aviso switch
+    {
+        { Linea: > 0 } => Lineas?.IrAlCampoAsync(aviso.Linea, aviso.Campo) ?? Task.CompletedTask,
+        { Campo: "Date" } => Equipo.LlamarAsync("ingeniaTeclado.enfocarPrimero", ".encabezado-comprobante .e-date-wrapper"),
+        { Campo: "Description" } => Equipo.LlamarAsync("ingeniaTeclado.enfocar", "#comprobante-descripcion"),
+        _ => Lineas?.EnfocarPrimeraAsync() ?? Task.CompletedTask,
+    };
+
+    private VistaDeDigitacion.Contenido LoQueHay => new(Modelo.Lineas, ErroresALaVista, [.. Sucursales.Select(s => s.PublicId)], [.. Centros.Select(c => c.PublicId)],
+        Ajustes.ProposedBranchPublicId);
+
+    public IReadOnlySet<string> ColumnasALaVista => VistaDeDigitacion.Visibles(Vista.Elegidas, LoQueHay);
+
+    /// <summary>Las columnas y el detalle (en la línea, con botón u oculto) como se dibujan.</summary>
+    public ColumnasDeLaGrilla Columnas => ColumnasDeLaGrilla.De(ColumnasALaVista, VistaDeDigitacion.DetalleQueSeVe(Vista.Detalle, LoQueHay));
+
     private TablaDeComandos ArmarComandosDeEdicion() => new(
     [
         new("F2", "buscar", BuscarAsync),
@@ -128,6 +191,7 @@ public sealed class EstadoDelComprobante : IDisposable
         new("F8", "documentos cruce", () => Lineas?.DocumentosCruceAsync() ?? Task.CompletedTask,
             () => Lineas?.Activa is { Cuenta.RequiresCrossDocument: true, Tercero: not null },
             PorQueNo: () => "Elija una línea cuya cuenta exija documento cruce y ya tenga tercero."),
+        new("Ctrl+E", "detalle", () => Lineas?.DetalleAsync() ?? Task.CompletedTask, () => Lineas?.HayActiva == true, PorQueNo: () => "Elija primero una línea."),
         // F9 y F10 son los botones principales del pie: siguen como teclas pero no se repiten en la barra (2026-12-02, pedido del dueño).
         new("F9", "guardar borrador", Guardado.GuardarAsync, () => PuedeCrear && !Ocupado, PorQueNo: () => PuedeCrear ? null : "No tiene el permiso de digitar comprobantes.",
             EnBarra: false),
@@ -149,7 +213,7 @@ public sealed class EstadoDelComprobante : IDisposable
         var centros = http.TryGetListAsync<ItemDeCatalogo>("/api/core/cost-centers?PageNumber=1&PageSize=500");
         var crear = permisos.TieneAsync("Accounting.Vouchers.Create");
         var contabilizar = permisos.TieneAsync("Accounting.Vouchers.Post");
-        await Task.WhenAll(tipos, cruces, sucursales, centros, crear, contabilizar);
+        await Task.WhenAll(tipos, cruces, sucursales, centros, crear, contabilizar, Vista.LeerAsync());
         PuedeCrear = crear.Result;
         PuedeContabilizar = contabilizar.Result;
         if (PuedeCrear)

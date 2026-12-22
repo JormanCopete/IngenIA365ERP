@@ -8,7 +8,7 @@ src/Presentation/IngenIA365ERP.Shared/Components/Cartera/BandejaDeEmitidos.razor
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/EditorDeVersionDeLinea.razor = 704
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/SesionDialog.razor = 572
 src/Presentation/IngenIA365ERP.Shared/Components/Inventario/SelectorDeProducto.razor = 483
-src/Presentation/IngenIA365ERP.Shared/Components/Shared/PersonSearchPicker.razor = 492
+src/Presentation/IngenIA365ERP.Shared/Components/Shared/PersonSearchPicker.razor = 491
 src/Presentation/IngenIA365ERP.Shared/Components/Ventas/EditorDelCiclo.razor = 870
 src/Presentation/IngenIA365ERP.Shared/Layout/NavMenu.razor = 1323
 src/Presentation/IngenIA365ERP.Shared/Pages/Administracion/IntegracionesDeEntrada.razor = 598

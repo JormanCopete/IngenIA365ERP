@@ -1,0 +1,25 @@
+@* 2026-12-21 (pedido del dueño): un solo botón «Exportar»; al pulsarlo ofrece Excel, PDF y Word a su lado y se recoge al elegir. *@
+<Boton Texto="Exportar" Icono="@(_abierto ? "e-icons e-chevron-right" : "e-icons e-download")" Deshabilitado="@Deshabilitado"
+       AlPulsar="@(() => _abierto = !_abierto)" aria-expanded="@(_abierto ? "true" : "false")" />
+@if (_abierto)
+{
+    @foreach (var (formato, nombre) in Formatos)
+    {
+        <Boton @key="formato" Texto="@nombre" Variante="VarianteDeBoton.Plano" Deshabilitado="@Deshabilitado" AlPulsar="@(() => ElegirAsync(formato))" />
+    }
+}
+
+@code {
+    private static readonly (string Formato, string Nombre)[] Formatos = [("xlsx", "Excel"), ("pdf", "PDF"), ("docx", "Word")];
+    private bool _abierto;
+
+    [Parameter] public bool Deshabilitado { get; set; }
+    /// <summary>El formato elegido: <c>xlsx</c>, <c>pdf</c> o <c>docx</c>.</summary>
+    [Parameter] public EventCallback<string> Exportar { get; set; }
+
+    private async Task ElegirAsync(string formato)
+    {
+        _abierto = false;
+        await Exportar.InvokeAsync(formato);
+    }
+}

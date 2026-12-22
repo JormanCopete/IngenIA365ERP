@@ -164,3 +164,11 @@ Los balances, estados financieros, libros, terceros, impuestos, presupuesto, act
 los centavos estaban en el libro y se perdían al pintar. Regla: **un valor de un informe contable es `TipoDeColumna.MontoContable`**
 (1,234,567.89), nunca `Moneda`. Siguen en pesos enteros los renglones de los formularios de impuestos, la exógena y la plantilla de apertura.
 Lo vigila `LosInformesContablesLlevanCentavosTests`.
+
+## Comprobante sin desplazamiento horizontal (2026-12-21)
+
+Los avisos escritos dentro de las celdas ensanchaban la grilla y las listas del buscador quedaban recortadas por ella. Reglas: **ningún aviso va
+dentro de una celda** (la celda se marca y el texto va en `FranjaDeAvisos`, de alto fijo); las columnas llevan ancho en porcentaje y las que se
+ven las decide `VistaDeDigitacion` (Shared, sin interfaz): nunca se oculta algo exigido, con error o con un dato propio; la lista de cuentas y la
+de terceros **flotan** sobre la grilla (`ingeniaTeclado.flotar`). Los valores que admiten las cinco preferencias `contabilidad.comprobante.*`
+están en `Domain/Accounting/VistaDeDigitacion` y los compara `LaVistaDelComprobanteEsLaMisma`. Lo recorre `SinDesplazamientoHorizontalRecorrido`.
