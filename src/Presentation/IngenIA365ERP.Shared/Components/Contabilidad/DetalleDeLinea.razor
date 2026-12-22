@@ -1,0 +1,57 @@
+@inject IJSRuntime JS
+@* 2026-12-21 (pedido del dueño): el detalle de una línea en su ventana, para que la grilla no gaste una columna ancha en él. Se abre con el botón de la línea o
+   con Ctrl+E; Enter acepta y Esc cierra sin cambiarlo. *@
+<SfDialog Visible="@Visible" VisibleChanged="@VisibleChanged" Header="@($"Detalle de la línea {Numero}")" Width="480px" IsModal="true" ShowCloseIcon="true" CloseOnEscape="true">
+    <DialogEvents Closed="@(() => OnCerrada.InvokeAsync())" />
+    <DialogTemplates>
+        <Content>
+            @if (Visible)
+            {
+                <div data-zona-teclado>
+                    <label class="campo">Detalle
+                        <input id="comprobante-detalle" class="e-input" maxlength="200" value="@_texto" data-enter="avanza" @oninput="@(e => _texto = e.Value?.ToString())" />
+                    </label>
+                    <p class="texto-tenue">@((_texto ?? "").Length) de 200. Enter pasa a Aceptar, Esc cierra sin cambiar.</p>
+                    <div class="toolbar">
+                        <SfButton CssClass="e-primary" OnClick="@AceptarAsync">Aceptar</SfButton>
+                        <SfButton CssClass="e-outline" OnClick="@(() => VisibleChanged.InvokeAsync(false))">Cancelar</SfButton>
+                    </div>
+                </div>
+            }
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public int Numero { get; set; }
+    [Parameter] public string? Texto { get; set; }
+    [Parameter] public EventCallback<string?> OnAceptar { get; set; }
+
+    /// <summary>La ventana ya terminó de cerrarse: hasta entonces Syncfusion mueve el cursor.</summary>
+    [Parameter] public EventCallback OnCerrada { get; set; }
+
+    private string? _texto;
+    private bool _abierta, _enfocar;
+
+    protected override void OnParametersSet()
+    {
+        if (Visible && !_abierta) (_texto, _enfocar) = (Texto, true);
+        _abierta = Visible;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!Visible || !_enfocar) return;
+        _enfocar = false;
+        try { await JS.InvokeAsync<bool>("ingeniaTeclado.enfocar", "#comprobante-detalle"); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException) { /* sin teclado.js se usa el mouse */ }
+    }
+
+    private async Task AceptarAsync()
+    {
+        await OnAceptar.InvokeAsync(string.IsNullOrWhiteSpace(_texto) ? null : _texto.Trim());
+        await VisibleChanged.InvokeAsync(false);
+    }
+}

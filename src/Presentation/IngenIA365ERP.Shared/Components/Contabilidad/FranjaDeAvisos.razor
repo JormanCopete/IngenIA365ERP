@@ -1,0 +1,108 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@* 2026-12-21 (pedido del dueño): la franja sobre las líneas del comprobante. Dice cuántas cosas hay por corregir y el aviso del campo donde está el cursor;
+   al abrirla, la lista completa, y cada renglón lleva a su campo. Tiene siempre el mismo alto y lo que abre va encima de las líneas: ninguna fila se corre
+   ni se ensancha por un aviso. A la derecha, «Columnas» y «Tamaño», que cada usuario ajusta y quedan guardados. *@
+<div class="franja-del-comprobante" data-enter="avanza" @onkeydown="AlTeclear">
+    <div class="franja-del-comprobante-fila">
+        @if (Avisos.Count == 0)
+        {
+            <span class="texto-tenue">Nada por corregir.</span>
+        }
+        else
+        {
+            <SfButton type="button" CssClass="e-flat e-small" OnClick="@AlternarListaAsync" tabindex="-1" title="Ver todo lo que hay por corregir"
+                      aria-expanded="@(VerErrores ? "true" : "false")">@Resumen @(VerErrores ? "▾" : "▸")</SfButton>
+            @if (Leido is { } leido)
+            {
+                <span class="franja-del-comprobante-texto @(leido.Bloquea ? "texto-peligro" : "texto-alerta")" title="@leido.Texto" aria-live="polite">@leido.Lugar: @leido.Texto</span>
+            }
+        }
+        <span class="franja-del-comprobante-opciones">
+            <SfButton type="button" CssClass="e-outline e-small" tabindex="-1" OnClick="@(() => AbrirAsync(VistaDelComprobante.Menu.Columnas))" aria-expanded="@Expandido(VistaDelComprobante.Menu.Columnas)">Columnas</SfButton>
+            <SfButton type="button" CssClass="e-outline e-small" tabindex="-1" OnClick="@(() => AbrirAsync(VistaDelComprobante.Menu.Tamano))" aria-expanded="@Expandido(VistaDelComprobante.Menu.Tamano)">Tamaño</SfButton>
+        </span>
+    </div>
+    @if (HayAlgoAbierto)
+    {
+        <div class="franja-del-comprobante-fondo" @onclick="@CerrarTodoAsync"></div>
+    }
+    @if (VerLista)
+    {
+        <ul class="lista-de-errores franja-del-comprobante-lista">
+            @foreach (var aviso in Avisos)
+            {
+                <li>
+                    <button type="button" class="enlace" title="Ir a corregirlo" @onclick="@(() => IrAsync(aviso))">@aviso.Lugar</button>
+                    <span class="@(aviso.Bloquea ? "texto-peligro" : "texto-alerta")">@aviso.Texto</span>
+                </li>
+            }
+        </ul>
+    }
+    <CascadingValue Value="@AlCambiar" Name="RedibujarElComprobante">
+    @if (Vista.Abierto == VistaDelComprobante.Menu.Columnas)
+    {
+        <ColumnasDelComprobante Vista="@Vista" ALaVista="@ALaVista" />
+    }
+    else if (Vista.Abierto == VistaDelComprobante.Menu.Tamano)
+    {
+        <TamanosDelComprobante Vista="@Vista" />
+    }
+    </CascadingValue>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public VistaDelComprobante Vista { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<AvisoDelComprobante> Avisos { get; set; } = [];
+    /// <summary>El aviso del campo donde está el cursor o, si no tiene, el primero.</summary>
+    [Parameter] public AvisoDelComprobante? Leido { get; set; }
+    [Parameter] public IReadOnlySet<string> ALaVista { get; set; } = new HashSet<string>();
+    [Parameter] public bool VerErrores { get; set; }
+    [Parameter] public EventCallback<bool> VerErroresChanged { get; set; }
+    [Parameter] public EventCallback<AvisoDelComprobante> OnIr { get; set; }
+
+    /// <summary>Lo que se hace aquí y se ve en otra pieza (columnas, tamaños): lo corre la ventana, que se vuelve a dibujar entera.</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
+    private bool VerLista => VerErrores && Avisos.Count > 0;
+    private bool HayAlgoAbierto => VerLista || Vista.Abierto != VistaDelComprobante.Menu.Ninguno;
+
+    private string Resumen
+    {
+        get
+        {
+            var (errores, avisos) = (Avisos.Count(a => a.Bloquea), Avisos.Count(a => !a.Bloquea));
+            var textos = new List<string>();
+            if (errores > 0) textos.Add($"{errores} por corregir");
+            if (avisos > 0) textos.Add(avisos == 1 ? "1 aviso" : $"{avisos} avisos");
+            return string.Join(" · ", textos);
+        }
+    }
+
+    private string Expandido(VistaDelComprobante.Menu menu) => Vista.Abierto == menu ? "true" : "false";
+
+    private Task AlternarListaAsync()
+    {
+        Vista.Abierto = VistaDelComprobante.Menu.Ninguno;
+        return VerErroresChanged.InvokeAsync(!VerErrores);
+    }
+
+    private Task AbrirAsync(VistaDelComprobante.Menu menu)
+    {
+        Vista.Alternar(menu);
+        return VerErroresChanged.InvokeAsync(false);
+    }
+
+    private Task CerrarTodoAsync()
+    {
+        Vista.Abierto = VistaDelComprobante.Menu.Ninguno;
+        return VerErroresChanged.InvokeAsync(false);
+    }
+
+    private Task AlTeclear(KeyboardEventArgs e) => e.Key == "Escape" ? CerrarTodoAsync() : Task.CompletedTask;
+
+    private async Task IrAsync(AvisoDelComprobante aviso)
+    {
+        await CerrarTodoAsync();
+        await OnIr.InvokeAsync(aviso);
+    }
+}

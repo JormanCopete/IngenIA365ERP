@@ -13,57 +13,59 @@
     <td></td>
     @if (Linea?.Cuenta is not { } cuenta)
     {
-        <td colspan="@(Columnas - 1)"><span class="texto-tenue">Elija la cuenta para ver su saldo.</span></td>
+        <td colspan="@(Columnas.Cuantas - 1)"><span class="texto-tenue">Elija la cuenta para ver su saldo.</span></td>
     }
     else if (_error is not null)
     {
-        <td colspan="@(Columnas - 1)"><span class="texto-alerta">@_error</span></td>
+        <td colspan="@(Columnas.Cuantas - 1)"><span class="texto-alerta">@_error</span></td>
     }
     else if (_saldos is not { } s)
     {
-        <td colspan="@(Columnas - 1)"><span class="texto-tenue">Consultando saldos…</span></td>
+        <td colspan="@(Columnas.Cuantas - 1)"><span class="texto-tenue">Consultando saldos…</span></td>
     }
     else
     {
         var efectoCuenta = Efecto(s, l => l.Cuenta?.Code == cuenta.Code);
         var quedaria = s.Account + efectoCuenta;
         <td title="Saldo de la cuenta @cuenta.Code al @s.Date.ToString("yyyy-MM-dd"), naturaleza @s.NaturalezaTexto">@Saldo("Saldo", s.Account)</td>
+        @if (Columnas.Tercero)
+        {
         <td>
             @if (s.ThirdParty is { } t)
             {
                 @Saldo("Saldo tercero", t)
             }
         </td>
+        }
+        @if (Columnas.Cruce)
+        {
         <td>
             @if (s.CrossDocument is { } d)
             {
                 @Saldo("Saldo doc.", d)
             }
         </td>
+        }
+        @if (Columnas.Centro)
+        {
         <td>
             @if (s.CostCenter is { } cc)
             {
                 @Saldo("Saldo centro", cc)
             }
         </td>
-        <td></td>
-        <td colspan="2" class="numero" title="El saldo de la cuenta con lo que suma este comprobante">
+        }
+        @if (Columnas.Sucursal) { <td></td> }
+        <td colspan="@Columnas.DesdeElDebito" title="El saldo de la cuenta con lo que suma este comprobante">
             @if (efectoCuenta != 0)
             {
                 <span class="@(quedaria < 0 ? "texto-peligro" : null)">Quedaría <strong>@quedaria.ToString("N2")</strong></span>
             }
-        </td>
-        <td></td>
-        <td>
             @if (quedaria < 0 && efectoCuenta < 0)
             {
-                <span class="texto-alerta">Sobregira la naturaleza @s.NaturalezaTexto (sólo aviso)</span>
+                <text> · </text><span class="texto-alerta">Sobregira la naturaleza @s.NaturalezaTexto (sólo aviso)</span>
             }
         </td>
-        @if (Columnas > 10)
-        {
-            <td></td>
-        }
     }
 </tr>
 
@@ -73,8 +75,8 @@
     /// <summary>Todas las líneas: lo que suma este comprobante en la misma cuenta.</summary>
     [Parameter] public IReadOnlyList<LineaDeComprobanteModelo> Lineas { get; set; } = [];
     [Parameter] public DateTime Fecha { get; set; }
-    /// <summary>Cuántas columnas tiene la grilla (11 con la de acciones).</summary>
-    [Parameter] public int Columnas { get; set; } = 11;
+    /// <summary>Las columnas de la grilla que están a la vista: cada saldo va bajo la suya.</summary>
+    [Parameter] public ColumnasDeLaGrilla Columnas { get; set; } = ColumnasDeLaGrilla.Todas;
 
     /// <summary>De dónde salen los saldos; nula = Contabilidad.</summary>
     [Parameter] public IFuenteDeSaldosContables? Fuente { get; set; }
