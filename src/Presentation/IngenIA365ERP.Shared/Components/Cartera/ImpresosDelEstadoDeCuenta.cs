@@ -87,16 +87,16 @@ public static class ImpresosDelEstadoDeCuenta
         switch (detalle.Ver)
         {
             case VistaDelDetalle.Movimientos when p.EsCredito:
-                html.Append("<thead><tr><th>Fecha valor</th><th>Movimiento</th><th>Rubro</th><th class=\"n\">Cuota</th><th class=\"n\">Débito</th><th class=\"n\">Crédito</th><th class=\"n\">Saldo</th></tr></thead><tbody>");
+                html.Append("<thead><tr><th>Fecha valor</th><th>Movimiento</th><th>Rubro</th><th class=\"n\">Cuota</th><th class=\"n\">Débito</th><th class=\"n\">Crédito</th><th class=\"n\">Saldo</th><th>Comprobante</th></tr></thead><tbody>");
                 foreach (var m in detalle.MovimientosDeCredito)
-                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(m.Fila.ValueDate)}</td><td>{H(TextosDeCreditos.ClaseDeMovimiento(m.Fila.Kind) + (m.Fila.Description is { } dm ? $" · {dm}" : ""))}</td><td>{H(TextosDeCreditos.Concepto(m.Fila.Concept))}</td><td class=\"n\">{m.Fila.Installment}</td><td class=\"n\">{(m.Debito > 0 ? V(m.Debito) : "")}</td><td class=\"n\">{(m.Credito > 0 ? V(m.Credito) : "")}</td><td class=\"n\">{V(m.Saldo)}</td></tr>");
+                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(m.Fila.ValueDate)}</td><td>{H(TextosDeCreditos.ClaseDeMovimiento(m.Fila.Kind) + (m.Fila.Description is { } dm ? $" · {dm}" : ""))}</td><td>{H(TextosDeCreditos.Concepto(m.Fila.Concept))}</td><td class=\"n\">{m.Fila.Installment}</td><td class=\"n\">{(m.Debito > 0 ? V(m.Debito) : "")}</td><td class=\"n\">{(m.Credito > 0 ? V(m.Credito) : "")}</td><td class=\"n\">{V(m.Saldo)}</td><td>{H(detalle.Comprobantes.De(m.Fila.MessagePublicId).Texto)}</td></tr>");
                 break;
             case VistaDelDetalle.Movimientos:
-                html.Append("<thead><tr><th>Fecha valor</th><th>Movimiento</th><th class=\"n\">Débito</th><th class=\"n\">Crédito</th><th class=\"n\">Saldo</th></tr></thead><tbody>");
+                html.Append("<thead><tr><th>Fecha valor</th><th>Movimiento</th><th class=\"n\">Débito</th><th class=\"n\">Crédito</th><th class=\"n\">Saldo</th><th>Comprobante</th></tr></thead><tbody>");
                 if (detalle.SaldoInicialDeCuenta is { } inicial)
-                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(inicial.Desde)}</td><td><b>Saldo inicial</b></td><td></td><td></td><td class=\"n\">{V(inicial.Saldo)}</td></tr>");
+                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(inicial.Desde)}</td><td><b>Saldo inicial</b></td><td></td><td></td><td class=\"n\">{V(inicial.Saldo)}</td><td></td></tr>");
                 foreach (var l in detalle.MovimientosDeCuenta)
-                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(l.ValueDate)}</td><td>{H(DetalleDelProductoElegido.ClaseDeMovimientoDeCuenta(l.Kind) + (l.Description is { } dc ? $" · {dc}" : ""))}</td><td class=\"n\">{(l.Amount < 0 ? V(-l.Amount) : "")}</td><td class=\"n\">{(l.Amount > 0 ? V(l.Amount) : "")}</td><td class=\"n\">{V(l.Balance)}</td></tr>");
+                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(l.ValueDate)}</td><td>{H(DetalleDelProductoElegido.ClaseDeMovimientoDeCuenta(l.Kind) + (l.Description is { } dc ? $" · {dc}" : ""))}</td><td class=\"n\">{(l.Amount < 0 ? V(-l.Amount) : "")}</td><td class=\"n\">{(l.Amount > 0 ? V(l.Amount) : "")}</td><td class=\"n\">{V(l.Balance)}</td><td>{H(detalle.Comprobantes.De(l.Messages).Texto)}</td></tr>");
                 break;
             case VistaDelDetalle.Plan or VistaDelDetalle.Extras:
                 html.Append("<thead><tr><th class=\"n\">Cuota</th><th>Vence</th><th class=\"n\">Capital</th><th class=\"n\">Interés</th><th class=\"n\">Seguro</th><th class=\"n\">Otros</th><th class=\"n\">Total</th><th class=\"n\">Saldo final</th></tr></thead><tbody>");

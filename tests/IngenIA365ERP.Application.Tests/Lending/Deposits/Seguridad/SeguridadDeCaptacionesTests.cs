@@ -287,7 +287,15 @@ public sealed class SeguridadDeCaptacionesTests : IDisposable
             [10] = new(Guid.NewGuid(), "CON-1", "Deposit"), [11] = new(Guid.NewGuid(), "LQI-1", "InterestSettlement"),
         };
 
+        Guid delDia1 = Guid.NewGuid(), delDia2 = Guid.NewGuid(), deLaLiquidacion = Guid.NewGuid();
+        filas[1] = filas[1] with { Mensaje = delDia1 };
+        filas[2] = filas[2] with { Mensaje = delDia2 };
+        for (var i = 3; i < 7; i++) filas[i] = filas[i] with { Mensaje = deLaLiquidacion };
+
         var e = ExtractosDeCuenta.Armar(LineNature.Deposit, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), filas, operaciones);
+
+        e.Lineas[0].Messages.Should().Equal([delDia1, delDia2], "039: lo causado del mes lleva los hechos de cada día");
+        e.Lineas[1].Messages.Should().Equal([deLaLiquidacion], "039: una operación, un hecho");
 
         e.SaldoInicial.Should().Be(500_000m);
         e.Lineas.Select(l => (l.ValueDate, l.Kind)).Should().Equal((new DateOnly(2026, 11, 30), ExtractosDeCuenta.CausadoDelMes),

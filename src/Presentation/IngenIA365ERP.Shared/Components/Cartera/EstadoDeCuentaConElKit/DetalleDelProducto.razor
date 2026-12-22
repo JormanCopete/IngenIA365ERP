@@ -9,7 +9,7 @@
             {
                 @if (Detalle.Ver == VistaDelDetalle.Movimientos)
                 {
-                    <MovimientosDelProducto Estado="@Estado" Filtrar="@Detalle.CargarMovimientosAsync" />
+                    <MovimientosDelProducto Estado="@Estado" Filtrar="@Detalle.CargarMovimientosAsync" AbrirComprobante="@Detalle.Comprobantes.AbrirAsync" />
                 }
                 else if (elegido.EsCredito && Detalle.Ver is VistaDelDetalle.Plan or VistaDelDetalle.Extras)
                 {
@@ -40,6 +40,8 @@
         <Boton Texto="Cerrar (Esc)" Variante="VarianteDeBoton.Plano" AlPulsar="@Detalle.Cerrar" />
     </Pie>
 </Dialogo>
+
+<VentanaDelComprobanteDelMovimiento Estado="@Detalle.Comprobantes" />
 
 @code {
     [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;

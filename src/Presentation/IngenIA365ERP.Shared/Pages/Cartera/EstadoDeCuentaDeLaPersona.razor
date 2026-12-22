@@ -10,6 +10,7 @@
 @inject CreditosClient Creditos
 @inject CaptacionesClient Captaciones
 @inject InformesDeCarteraClient Informes
+@inject IngenIA365ERP.Shared.Services.Contabilidad.IntegracionContableDeCarteraClient Contabilidad
 @inject PreferenciasClient Preferencias
 @inject PermisosDelUsuario Permisos
 @inject DescargaDeArchivos Descargas
@@ -141,17 +142,17 @@
                                 <p class="texto-apoyo">Débito: aumenta lo que debe (desembolso, causación, cargos). Crédito: lo disminuye (pagos, condonaciones). El saldo corre sobre lo que se ve.</p>
                                 <div class="tabla-desplazable">
                                     <table class="data-grid tabla-compacta">
-                                        <thead><tr><th>Fecha valor</th><th>Movimiento</th><th>Rubro</th><th class="numero">Cuota</th><th>Recibo</th><th class="numero">Débito</th><th class="numero">Crédito</th><th class="numero">Saldo</th></tr></thead>
+                                        <thead><tr><th>Fecha valor</th><th>Movimiento</th><th>Rubro</th><th class="numero">Cuota</th><th>Recibo</th><th class="numero">Débito</th><th class="numero">Crédito</th><th class="numero">Saldo</th><th>Comprobante</th></tr></thead>
                                         <tbody>
                                             @foreach (var m in _estado.Detalle.MovimientosDeCredito)
                                             {
                                                 <tr><td>@TextosDeCreditos.Fecha(m.Fila.ValueDate)</td><td>@TextosDeCreditos.ClaseDeMovimiento(m.Fila.Kind)@(m.Fila.ReversesTransaction is not null ? " (reverso)" : "")@(m.Fila.Description is { } d ? $" · {d}" : "")</td>
                                                     <td>@TextosDeCreditos.Concepto(m.Fila.Concept)</td><td class="numero">@(m.Fila.Installment?.ToString() ?? "—")</td><td>@(m.Fila.ReceiptNumber ?? "")</td>
                                                     <td class="numero">@(m.Debito > 0 ? _estado.V(m.Debito) : "")</td><td class="numero">@(m.Credito > 0 ? _estado.V(m.Credito) : "")</td>
-                                                    <td class="numero">@_estado.V(m.Saldo)</td></tr>
+                                                    <td class="numero">@_estado.V(m.Saldo)</td><td><CeldaDelComprobante Comprobante="@_estado.Detalle.Comprobantes.De(m.Fila.MessagePublicId)" AlAbrir="@_estado.Detalle.Comprobantes.AbrirAsync" /></td></tr>
                                             }
                                         </tbody>
-                                        <tfoot><tr><th colspan="5">Totales</th><th class="numero">@_estado.V(_estado.Detalle.MovimientosDeCredito.Sum(m => m.Debito))</th><th class="numero">@_estado.V(_estado.Detalle.MovimientosDeCredito.Sum(m => m.Credito))</th><th></th></tr></tfoot>
+                                        <tfoot><tr><th colspan="5">Totales</th><th class="numero">@_estado.V(_estado.Detalle.MovimientosDeCredito.Sum(m => m.Debito))</th><th class="numero">@_estado.V(_estado.Detalle.MovimientosDeCredito.Sum(m => m.Credito))</th><th colspan="2"></th></tr></tfoot>
                                     </table>
                                 </div>
                                 @if (_estado.Detalle.MovimientosDeCredito.Count == 0) { <p class="texto-tenue">Sin movimientos con esos filtros.</p> }
@@ -161,17 +162,17 @@
                             {
                                 <div class="tabla-desplazable">
                                     <table class="data-grid tabla-compacta">
-                                        <thead><tr><th>Fecha valor</th><th>Operación</th><th>Movimiento</th><th class="numero">Débito</th><th class="numero">Crédito</th><th class="numero">Retención</th><th class="numero">GMF</th><th class="numero">Saldo</th></tr></thead>
+                                        <thead><tr><th>Fecha valor</th><th>Operación</th><th>Movimiento</th><th class="numero">Débito</th><th class="numero">Crédito</th><th class="numero">Retención</th><th class="numero">GMF</th><th class="numero">Saldo</th><th>Comprobante</th></tr></thead>
                                         <tbody>
                                             @if (_estado.Detalle.SaldoInicialDeCuenta is { } inicial)
                                             {
-                                                <tr><td>@TextosDeCreditos.Fecha(inicial.Desde)</td><td>—</td><td><strong>Saldo inicial</strong></td><td></td><td></td><td></td><td></td><td class="numero"><strong>@_estado.V(inicial.Saldo)</strong></td></tr>
+                                                <tr><td>@TextosDeCreditos.Fecha(inicial.Desde)</td><td>—</td><td><strong>Saldo inicial</strong></td><td></td><td></td><td></td><td></td><td class="numero"><strong>@_estado.V(inicial.Saldo)</strong></td><td></td></tr>
                                             }
                                             @foreach (var l in _estado.Detalle.MovimientosDeCuenta)
                                             {
                                                 <tr><td>@TextosDeCreditos.Fecha(l.ValueDate)</td><td>@(l.OperationNumber ?? "—")</td><td>@DetalleDelProductoElegido.ClaseDeMovimientoDeCuenta(l.Kind)@(l.Description is { } dc ? $" · {dc}" : "")</td>
                                                     <td class="numero">@(l.Amount < 0 ? _estado.V(-l.Amount) : "")</td><td class="numero">@(l.Amount > 0 ? _estado.V(l.Amount) : "")</td>
-                                                    <td class="numero">@_estado.V(l.Withholding)</td><td class="numero">@_estado.V(l.Gmf)</td><td class="numero">@_estado.V(l.Balance)</td></tr>
+                                                    <td class="numero">@_estado.V(l.Withholding)</td><td class="numero">@_estado.V(l.Gmf)</td><td class="numero">@_estado.V(l.Balance)</td><td><CeldaDelComprobante Comprobante="@_estado.Detalle.Comprobantes.De(l.Messages)" AlAbrir="@_estado.Detalle.Comprobantes.AbrirAsync" /></td></tr>
                                             }
                                         </tbody>
                                     </table>
@@ -279,7 +280,7 @@
             </div>
         </Content>
     </DialogTemplates>
-</SfDialog>
+</SfDialog><VentanaDelComprobanteDelMovimiento Estado="@_estado.Detalle.Comprobantes" />
 
 @* ------------------------------------------------------------------------------------------------ Las secciones por persona *@
 <SfDialog Visible="@(_estado.Seccion is not null)" VisibleChanged="@(v => { if (!v) _estado.Seccion = null; })" Width="@(_estado.Seccion == "installments" ? "1100px" : "960px")"
@@ -399,8 +400,7 @@
 
     protected override Task OnInitializedAsync()
     {
-        _estado = new EstadoDeLaVentanaEstadoDeCuenta(EstadoDeCuenta, Creditos, Captaciones, Informes, Preferencias, Permisos, Descargas, Impresion,
-            Notification, BuscarPersonaAsync);
+        _estado = new EstadoDeLaVentanaEstadoDeCuenta(EstadoDeCuenta, Creditos, Captaciones, Informes, Contabilidad, Preferencias, Permisos, Descargas, Impresion, Notification, BuscarPersonaAsync);
         return _estado.IniciarAsync();
     }
 
