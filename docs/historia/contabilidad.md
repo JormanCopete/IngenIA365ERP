@@ -157,3 +157,18 @@ movimiento; con filtro va el bloque «Referencia de las cuentas»; el usuario es
 rango es por cooperativa (`Accounting.UserModuleLedger.MaxRangeMonths`, 12). Las vistas guardadas van en la preferencia
 `contabilidad.auxiliar-usuario-modulo.vistas`, con lista cerrada de claves y sin fechas. El kit ganó `TablaDeInforme` (`SfTreeGrid`).
 Receta: `docs/manual/contabilidad-auxiliar-por-usuario-y-modulo.md`.
+
+## Centavos en los informes contables (2026-12-21)
+
+Los balances, estados financieros, libros, terceros, impuestos, presupuesto, activos y la exportación de comprobantes mostraban pesos enteros:
+los centavos estaban en el libro y se perdían al pintar. Regla: **un valor de un informe contable es `TipoDeColumna.MontoContable`**
+(1,234,567.89), nunca `Moneda`. Siguen en pesos enteros los renglones de los formularios de impuestos, la exógena y la plantilla de apertura.
+Lo vigila `LosInformesContablesLlevanCentavosTests`.
+
+## Comprobante sin desplazamiento horizontal (2026-12-21)
+
+Los avisos escritos dentro de las celdas ensanchaban la grilla y las listas del buscador quedaban recortadas por ella. Reglas: **ningún aviso va
+dentro de una celda** (la celda se marca y el texto va en `FranjaDeAvisos`, de alto fijo); las columnas llevan ancho en porcentaje y las que se
+ven las decide `VistaDeDigitacion` (Shared, sin interfaz): nunca se oculta algo exigido, con error o con un dato propio; la lista de cuentas y la
+de terceros **flotan** sobre la grilla (`ingeniaTeclado.flotar`). Los valores que admiten las cinco preferencias `contabilidad.comprobante.*`
+están en `Domain/Accounting/VistaDeDigitacion` y los compara `LaVistaDelComprobanteEsLaMisma`. Lo recorre `SinDesplazamientoHorizontalRecorrido`.

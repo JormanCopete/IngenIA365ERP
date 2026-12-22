@@ -271,6 +271,6 @@
         return Task.CompletedTask;
     }
 
-    private static string Moneda(decimal v) => v.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("es-CO"));
+    private static string Moneda(decimal v) => v.ToString("N2", System.Globalization.CultureInfo.InvariantCulture);
     private static DateOnly? Fecha(Microsoft.AspNetCore.Components.ChangeEventArgs e) => DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : null;
 }

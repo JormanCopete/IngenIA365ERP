@@ -97,6 +97,7 @@ public sealed class GuardadoDelBorrador(EstadoDelComprobante comprobante, Contab
     public async Task<Guid?> GuardarAhoraAsync()
     {
         _debounce?.Cancel();
+        comprobante.LineaRevisada = comprobante.Lineas?.Activa?.Clave;
         var modelo = comprobante.Modelo;
         if (string.IsNullOrEmpty(modelo.TipoCode)) { await notification.WarningAsync("Elija el tipo de comprobante."); return null; }
         if (modelo.LineasAGuardar.Count == 0) { await notification.WarningAsync("Digite al menos una línea."); return null; }

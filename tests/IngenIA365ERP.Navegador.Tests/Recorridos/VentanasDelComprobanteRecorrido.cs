@@ -95,6 +95,9 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await ListaAsync();
         Cuantos("POST", "/documents/validate$").Should().BePositive();
         await Expect(Contenido).Not.ToContainTextAsync("al menos dos líneas"); // la validación con la segunda línea ya puesta
+        // 2026-12-21: la celda del tercero dice el nombre, no sólo el documento.
+        var nombre = await Contenido.Locator(".grilla-del-comprobante .persona-nombre").First.BoundingBoxAsync();
+        Assert.True(nombre is { Width: > 40, Height: > 8 }, $"El nombre del tercero no se ve en la línea: {nombre?.Width} × {nombre?.Height}.");
         await FotoAsync("linea-con-saldos", LoQueCambia);
 
         // ---- F9 crea el borrador ----
@@ -151,12 +154,13 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await ListaAsync();
         await TeclaAsync("F10");
         await AvisoAsync("No se contabilizó:");
-        await Expect(Pie.Locator(".lista-de-errores")).ToContainTextAsync("Línea 2");
+        await Expect(Franja.Locator(".lista-de-errores")).ToContainTextAsync("Línea 2");
         await FotoAsync("errores", LoQueCambia);
         await Celda(1, Detalle).Locator("input").FocusAsync();
         await Expect(Lineas.Nth(0)).ToHaveClassAsync(new Regex("linea-activa"));
-        await Pie.Locator("button", new() { HasText = "Línea 2" }).First.ClickAsync();
-        await Expect(Lineas.Nth(1)).ToHaveClassAsync(new Regex("linea-activa"));
+        await Franja.Locator(".lista-de-errores button", new() { HasText = "Línea 2" }).First.ClickAsync();
+        await CursorEnCeldaAsync(2, Debito, "el aviso del valor que falta");
+        await Expect(Franja.Locator(".lista-de-errores")).ToHaveCountAsync(0);
 
         // ---- Varias líneas: Shift+↑, el encabezado y quitar con confirmación ----
         await Celda(2, Detalle).Locator("input").FocusAsync();
@@ -722,18 +726,6 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await EsperarAsync(() => Cuantos("PUT", Borradores) > antes, "el cambio se guarda solo");
         await ListaAsync();
         await Expect(Pie.Locator(".estado-guardado")).ToContainTextAsync("Borrador guardado");
-    }
-
-    /// <summary>
-    /// El cursor que ya llegó a su campo sigue ahí pasado un segundo. El diálogo de Syncfusion termina de cerrarse 400 ms después y se lo quitaba: con F7 y
-    /// F8 quedaba en la página y con F2 volvía al campo desde el que se abrió.
-    /// </summary>
-    private async Task ElCursorSigueAsync(string ventana)
-    {
-        await Pagina.EvaluateAsync("() => { window.__cursor = document.activeElement; }");
-        await Task.Delay(1100);
-        (await Pagina.EvaluateAsync<bool>("() => document.activeElement === window.__cursor")).Should()
-            .BeTrue($"un segundo después de cerrar la ventana de {ventana} el cursor sigue en su campo, y está en «{await Teclado.FocoAsync(Pagina)}»");
     }
 
     private static async Task EsperarAsync(Func<bool> listo, string que)

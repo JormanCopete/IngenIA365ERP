@@ -151,6 +151,24 @@ public static class UserSettingKeys
     public const string ColumnasComprobantes = "contabilidad.comprobantes.columnas";
 
     /// <summary>
+    /// 2026-12-21 (pedido del dueño): las columnas a la vista al digitar un comprobante, JSON con los códigos de
+    /// <see cref="Accounting.VistaDeDigitacion"/>; sin fila = automático (se ocultan las de una sola opción y la base que ninguna cuenta exige).
+    /// </summary>
+    public const string ComprobanteColumnas = "contabilidad.comprobante.columnas";
+
+    /// <summary>2026-12-21: el detalle de la línea al digitar (<c>boton</c> | <c>linea</c> | <c>oculto</c>; sin fila = botón).</summary>
+    public const string ComprobanteDetalle = "contabilidad.comprobante.detalle";
+
+    /// <summary>2026-12-21: cinco tamaños (<see cref="Accounting.VistaDeDigitacion.Tamanos"/>) del ancho de los campos; sin fila = normal.</summary>
+    public const string ComprobanteAnchoDeCampos = "contabilidad.comprobante.ancho-de-campos";
+
+    /// <inheritdoc cref="ComprobanteAnchoDeCampos"/>
+    public const string ComprobanteTamanoDeLetra = "contabilidad.comprobante.tamano-de-letra";
+
+    /// <inheritdoc cref="ComprobanteAnchoDeCampos"/>
+    public const string ComprobanteTamanoDeBotones = "contabilidad.comprobante.tamano-de-botones";
+
+    /// <summary>
     /// Feature 036 (T400): las ventanas del piloto que este usuario ve con la versión nueva de la interfaz en esta cooperativa, JSON con los
     /// códigos de <see cref="Platform.VentanasNuevas"/>; sin fila = ninguna (se suman a las que encienda la cooperativa).
     /// </summary>
@@ -174,6 +192,7 @@ public static class UserSettingKeys
             PaginaInicio, Favoritos, Accesos, Tablero, ColumnasEstadoDeCuenta, ColumnasLibroAuxiliar, LibroAuxiliarSoloMovimiento, LibroAuxiliarMovimientosPorCuenta, LibroAuxiliarTamanoDeLetra,
             TamanoTextoEstadoDeCuenta, DecimalesEstadoDeCuenta, ColumnasHojaEstadoDeCuenta, HojaEstadoDeCuenta, ImpresionReciboCaja, BalanceDePruebaPresentacion, ColumnasComprobantes,
             VentanasNuevas, VistasAuxiliarPorUsuario,
+            ComprobanteColumnas, ComprobanteDetalle, ComprobanteAnchoDeCampos, ComprobanteTamanoDeLetra, ComprobanteTamanoDeBotones,
         };
 
     public static bool EsValida(string clave) =>
@@ -201,6 +220,10 @@ public static class UserSettingKeys
                 { IngenIA365ERP.Domain.Lending.PersonStatement.HojaDelEstadoDeCuenta.Vertical, IngenIA365ERP.Domain.Lending.PersonStatement.HojaDelEstadoDeCuenta.Horizontal },
             [ImpresionReciboCaja] = new HashSet<string>(StringComparer.Ordinal) { "preguntar", "tirilla", "carta" },
             [BalanceDePruebaPresentacion] = new HashSet<string>(StringComparer.Ordinal) { "debito-credito", "naturaleza" },
+            [ComprobanteDetalle] = IngenIA365ERP.Domain.Accounting.VistaDeDigitacion.ModosDeDetalle,
+            [ComprobanteAnchoDeCampos] = IngenIA365ERP.Domain.Accounting.VistaDeDigitacion.Tamanos,
+            [ComprobanteTamanoDeLetra] = IngenIA365ERP.Domain.Accounting.VistaDeDigitacion.Tamanos,
+            [ComprobanteTamanoDeBotones] = IngenIA365ERP.Domain.Accounting.VistaDeDigitacion.Tamanos,
         };
 }
 

@@ -82,9 +82,9 @@ public sealed class ThirdPartyStatementQueryHandler(
         new("Cuenta"),
         new("Documento cruce"),
         new("Detalle"),
-        new("Débito", TipoDeColumna.Moneda),
-        new("Crédito", TipoDeColumna.Moneda),
-        new("Saldo", TipoDeColumna.Moneda),
+        new("Débito", TipoDeColumna.MontoContable),
+        new("Crédito", TipoDeColumna.MontoContable),
+        new("Saldo", TipoDeColumna.MontoContable),
         new("Comprobante (id)", Clave: "_comprobante"),
         new("Cuenta (id)", Clave: "_cuenta"),
         new("Nodo", Clave: "_nodo"),
@@ -194,9 +194,9 @@ public sealed class PendingDocumentsQueryHandler(
         new("Documento"),
         new("Número"),
         new("Fecha primer mov.", TipoDeColumna.Fecha),
-        new("Débitos", TipoDeColumna.Moneda),
-        new("Créditos", TipoDeColumna.Moneda),
-        new("Saldo", TipoDeColumna.Moneda),
+        new("Débitos", TipoDeColumna.MontoContable),
+        new("Créditos", TipoDeColumna.MontoContable),
+        new("Saldo", TipoDeColumna.MontoContable),
         new("Nodo", Clave: "_nodo"),
         new("Cuenta (id)", Clave: "_cuenta"),
     ];
@@ -294,9 +294,9 @@ public sealed class DailyAverageBalanceQueryHandler(
     private static readonly IReadOnlyList<ColumnaExportable> Columnas =
     [
         new("Fecha", TipoDeColumna.Fecha),
-        new("Débitos", TipoDeColumna.Moneda),
-        new("Créditos", TipoDeColumna.Moneda),
-        new("Saldo", TipoDeColumna.Moneda),
+        new("Débitos", TipoDeColumna.MontoContable),
+        new("Créditos", TipoDeColumna.MontoContable),
+        new("Saldo", TipoDeColumna.MontoContable),
     ];
 
     public async Task<Result<TablaExportable>> Handle(DailyAverageBalanceQuery request, CancellationToken ct)

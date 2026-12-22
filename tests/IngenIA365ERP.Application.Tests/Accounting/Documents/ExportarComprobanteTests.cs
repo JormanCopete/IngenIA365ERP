@@ -28,7 +28,7 @@ public class ExportarComprobanteTests
         t.Titulo.Should().Be("Comprobante NM-7");
         t.Subtitulo.Should().Contain("Contabilizado").And.Contain("15/11/2026");
         t.Columnas.Select(c => c.Nombre).Should().StartWith(["Línea", "Cuenta", "Nombre de la cuenta", "Identificación del tercero", "Tercero"]);
-        t.Columnas.Single(c => c.Nombre == "Débito").Tipo.Should().Be(TipoDeColumna.Moneda);
+        t.Columnas.Single(c => c.Nombre == "Débito").Tipo.Should().Be(TipoDeColumna.MontoContable);
         t.Filas.Select(f => f.Valores[0]).Should().Equal(1, 2);
         t.Filas[1].Valores[1].Should().Be("27100501");
         t.Filas[1].Valores[4].Should().Be("PEREZ");

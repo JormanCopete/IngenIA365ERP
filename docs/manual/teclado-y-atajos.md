@@ -135,12 +135,13 @@ proponen como en la última factura del equipo. Al confirmar, Enter abre una nue
 | F6 | Balancear: poner en la línea activa lo que falta para cuadrar |
 | F7 | Terceros con saldo en la cuenta de la línea activa (desde el 2026-12-02) |
 | F8 | Documentos cruce del tercero de la línea activa, con su saldo (desde el 2026-12-02) |
+| Ctrl+E | Escribir el detalle de la línea activa (desde el 2026-12-21) |
 | Ctrl+Supr | Quitar las líneas seleccionadas o, si no hay selección, la activa. Si son varias, pide confirmación |
 | F9 | Guardar el borrador. Desde ese momento cada cambio se guarda solo. Es el botón «Guardar borrador» del pie |
 | F10 | Contabilizar: guarda, toma el número y deja listo un comprobante nuevo con el mismo tipo y fecha. Es el botón «Contabilizar» del pie |
 | Ctrl+P | Imprimir el comprobante abierto o, en uno nuevo, el último contabilizado |
 
-**Enter.** Pasa de campo en campo: tipo, fecha, descripción y después cada campo de la línea. Al elegir una cuenta o un tercero, el cursor sigue al campo siguiente. En «Detalle», Enter pasa a la línea siguiente; en la última línea abre una nueva.
+**Enter.** Pasa de campo en campo: tipo, fecha, descripción y después cada campo de la línea. Al elegir una cuenta o un tercero, el cursor sigue al campo siguiente. Las columnas ocultas se saltan. En el último campo —el crédito o, si va en la línea, el detalle— Enter pasa a la línea siguiente; en la última línea abre una nueva.
 
 **F2 en el campo o en una ventana.** Lo decide el parámetro `Accounting.VoucherSearchMode`, en **Administración › Parámetros del sistema**:
 
@@ -193,7 +194,17 @@ Al pasar a otra línea, la segunda línea se va con el cursor: cada línea ya di
 
 **Documento cruce nuevo** pone en la línea un tipo, un número, un valor y si va al débito o al crédito.
 
-**Una fila por línea.** Desde el 2026-12-03 las líneas ya no se convierten en tarjetas cuando el espacio se angosta: cada línea ocupa un renglón y, si no cabe, la grilla se desplaza a lo ancho.
+**Avisos (desde el 2026-12-21).** Lo que falta por corregir no se escribe dentro de las celdas: la celda se marca en rojo (error) o en ámbar (aviso) y el motivo se lee al pasar el mouse o al poner el cursor. Encima de las líneas hay una franja que dice cuántos hay, por ejemplo «3 por corregir · 1 aviso». Al abrirla sale la lista, y cada renglón lleva al campo exacto. Que a la línea le falte el débito o el crédito no se avisa mientras se digita esa línea, sólo al salir de ella.
+
+**Columnas y detalle (desde el 2026-12-21).** Cada línea ocupa un renglón y la grilla muestra sólo lo que hace falta:
+
+- **Sucursal** y **Centro** se ocultan si sólo hay una opción, que se pone sola.
+- **Base** sale cuando alguna cuenta la pide.
+- El **detalle** se escribe en una ventana, con el botón de la línea o Ctrl+E. El botón queda marcado si hay texto.
+
+El botón **Columnas** deja elegir otras columnas, poner el detalle en la línea u ocultarlo, y **Volver a lo automático**. Cuenta, Débito y Crédito siempre se ven. Una columna oculta vuelve a salir si la cuenta la exige, si tiene un error o si ya lleva un dato distinto del propuesto.
+
+**Tamaño (desde el 2026-12-21).** El botón **Tamaño** cambia por separado el ancho de los campos, el texto y los botones de abajo, en cinco pasos de «muy pequeño» a «muy grande». Sólo cambia esta ventana. Las columnas y los tamaños se guardan por usuario.
 
 Los pasos y la ayuda de la derecha van ocultos. **Pasos y ayuda** los muestra, y el equipo lo recuerda. Los soportes se adjuntan desde el botón **Soportes** del pie.
 

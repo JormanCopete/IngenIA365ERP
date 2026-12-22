@@ -200,7 +200,7 @@ internal static class DisenoDeInformeCompuesto
 
     /// <summary>El ancho relativo de una columna: el que trae o, sin él, el que le toca por su tipo.</summary>
     internal static float AnchoDe(ColumnaExportable col) =>
-        col.Ancho ?? (ExportadorDeTablas.EsNumerica(col.Tipo) || col.Tipo == TipoDeColumna.Fecha ? 2 : 3);
+        col.Ancho ?? (col.Tipo == TipoDeColumna.MontoContable ? 3 : ExportadorDeTablas.EsNumerica(col.Tipo) || col.Tipo == TipoDeColumna.Fecha ? 2 : 3);
 
     /// <summary>Una tabla: encabezado en banda de color, cuadrícula completa, renglones resaltados en ámbar y totales sombreados.</summary>
     private static void TablaPdf(TableDescriptor t, TablaExportable tabla)

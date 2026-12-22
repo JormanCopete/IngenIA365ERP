@@ -1,0 +1,37 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@* 2026-12-21 (pedido del dueño): el menú «Tamaño» de la franja: el ancho de los campos, el texto de las líneas y los botones de abajo, cada uno en cinco
+   tamaños. Sólo cambia esta ventana, al instante, y queda guardado para el usuario. *@
+<div class="franja-del-comprobante-menu" role="group" aria-label="Tamaño de la ventana">
+    @foreach (var (titulo, actual, cambiar) in Controles)
+    {
+        <div class="tamano-del-comprobante" role="group" aria-label="@titulo">
+            <span class="tamano-del-comprobante-titulo">@titulo</span>
+            <Boton Texto="−" Pequeno="true" Deshabilitado="@(VistaDeDigitacion.Vecino(actual, -1) is null)" title="Más pequeño" aria-label="@($"{titulo}: más pequeño")"
+                   AlPulsar="@(() => CambiarAsync(() => cambiar(VistaDeDigitacion.Vecino(actual, -1)!)))" />
+            <span class="tamano-del-comprobante-nombre" aria-live="polite">@VistaDeDigitacion.NombreDelTamano(actual)</span>
+            <Boton Texto="+" Pequeno="true" Deshabilitado="@(VistaDeDigitacion.Vecino(actual, 1) is null)" title="Más grande" aria-label="@($"{titulo}: más grande")"
+                   AlPulsar="@(() => CambiarAsync(() => cambiar(VistaDeDigitacion.Vecino(actual, 1)!)))" />
+        </div>
+    }
+    <Boton Texto="Todo normal" Pequeno="true" Deshabilitado="@Controles.All(c => c.Actual == VistaDeDigitacion.Normal)" AlPulsar="@(() => CambiarAsync(Vista.TamanosNormalesAsync))" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public VistaDelComprobante Vista { get; set; } = default!;
+
+    [CascadingParameter(Name = "RedibujarElComprobante")] public EventCallback Redibujar { get; set; }
+
+    private IReadOnlyList<(string Titulo, string Actual, Func<string, Task> Cambiar)> Controles =>
+    [
+        ("Ancho de los campos", Vista.Ancho, Vista.CambiarAnchoAsync),
+        ("Texto", Vista.Letra, Vista.CambiarLetraAsync),
+        ("Botones de abajo", Vista.Botones, Vista.CambiarBotonesAsync),
+    ];
+
+    private async Task CambiarAsync(Func<Task> cambio)
+    {
+        var guardado = cambio();
+        await Redibujar.InvokeAsync();
+        await guardado;
+    }
+}
