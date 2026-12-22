@@ -46,7 +46,7 @@
                                         <input class="e-input campo-valor" type="number" step="0.01" min="0.01" max="@l.Disponible.ToString(CultureInfo.InvariantCulture)"
                                                value="@l.Valor.ToString(CultureInfo.InvariantCulture)" @onchange="@(e => CambiarValor(indice, e.Value))"
                                                aria-label="@($"Valor a programar de {l.Cuenta.Document}")" />
-                                        @if (l.Valor <= 0m || l.Valor > l.Disponible) { <div class="problema-de-linea">Entre 0,01 y @l.Disponible.ToString("N2", Co).</div> }
+                                        @if (l.Valor <= 0m || l.Valor > l.Disponible) { <div class="problema-de-linea">Entre 0.01 y @l.Disponible.ToString("N2", Co).</div> }
                                         @if (l.Problema is { } p) { <div class="problema-de-linea">@p</div> }
                                     </td>
                                 </tr>
