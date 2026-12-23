@@ -627,7 +627,9 @@ func recurrentes(t *testing.T, pool *pgxpool.Pool) {
 	if registrados(lleno) != nil || *leer(lleno).Proxima != "2027-06-12" {
 		t.Errorf("sin espacio espera: próxima %v", *leer(lleno).Proxima)
 	}
-	if !slices.ContainsFunc(p.cola.jobs, func(a avisos.ArgsEnviarAviso) bool { return a.Llave == "recurrente-sin-espacio:"+lleno.String()+":2027-06-12" }) {
+	if !slices.ContainsFunc(p.cola.jobs, func(a avisos.ArgsEnviarAviso) bool {
+		return a.Llave == "recurrente-sin-espacio:"+lleno.String()+":2027-06-12"
+	}) {
 		t.Errorf("sin espacio avisa: %+v", p.cola.jobs)
 	}
 	// Y al descargar salen todos, aunque no quepan en una lectura.
