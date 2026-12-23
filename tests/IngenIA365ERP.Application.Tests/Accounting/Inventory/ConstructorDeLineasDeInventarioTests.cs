@@ -42,6 +42,16 @@ public class ConstructorDeLineasDeInventarioTests
         c.Request!.Lines.Single(l => l.AccountCode == inventario.Code).PersonId.Should().Be(configurado ? persona.Id : null);
     }
 
+    /// <summary>El costo de venta y su devolución sin persona en el sobre (así llega el costo al cierre del mes) también lo llevan; las que siempre traen proveedor o cliente, no.</summary>
+    [Theory]
+    [InlineData("CostoDeVenta", true)]
+    [InlineData("DevolucionDeCliente", true)]
+    [InlineData("DevolucionAProveedor", false)]
+    [InlineData("Compra", false)]
+    [InlineData("Venta", false)]
+    public void El_costo_sin_cliente_admite_el_tercero_por_defecto(string operacion, bool admite) =>
+        TerceroPorDefectoDeInventario.OperacionesSinTercero.Contains(operacion).Should().Be(admite);
+
     [Theory]
     [MemberData(nameof(Casos))]
     public async Task El_caso_dorado_da_el_comprobante_esperado(string nombre)

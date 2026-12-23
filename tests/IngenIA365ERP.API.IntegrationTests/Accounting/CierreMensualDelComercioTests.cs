@@ -43,6 +43,8 @@ public class CierreMensualDelComercioTests(CentralIdentityApiFixture fx)
         foreach (var grupo in new[] { "ASEO", "ABARROTES" })
             await ReglaAsync(http, t, "Baja", "Transito", Transito, enero, new { accountingGroupCode = grupo });
 
+        await CuentasConTerceroAsync(esc);
+
         // ------------------------------------------------------------------------------------ (1) el movimiento del mes
         var proveedor = await ContabilidadE2E.CrearPersonaAsync(http, t, "ProveedorCierre");
         await InventarioE2E.ExitoAsync(http, t, HttpMethod.Post, "/api/inventory/purchases/direct", new
@@ -159,6 +161,7 @@ public class CierreMensualDelComercioTests(CentralIdentityApiFixture fx)
         var lineas = detalle.GetProperty("lines").EnumerateArray().ToList();
         lineas.Where(l => ContabilidadDeVentasE2E.Cuenta(l) == ContabilidadDeVentasE2E.CostoDeVentas).Sum(ContabilidadDeVentasE2E.Debito).Should().Be(costoDelMes, "las dos ventas vigentes; la anulada se compensa");
         lineas.Where(l => ContabilidadDeVentasE2E.Cuenta(l) == Inventario).Sum(ContabilidadDeVentasE2E.Credito).Should().Be(costoDelMes);
+        (await LineasDelCostoSinTerceroAsync(esc)).Should().Be(0, "el costo del mes lleva el tercero por defecto");
         await ConciliadoAsync(http, t, finDeMes, 0m, 0m, "cerrado el mes");
 
         var contable = await CerrarContabilidadAsync(http, t, hoy);
@@ -203,6 +206,36 @@ public class CierreMensualDelComercioTests(CentralIdentityApiFixture fx)
         conjuntos.Sum(f => c.Numero(f, "Costo al cierre del mes")).Should().Be(alCierre, $"el costo que espera, {cuando}");
         conjuntos.Should().OnlyContain(f => c.Numero(f, "Sin explicar") == 0m, $"nada sin explicar, {cuando}: {string.Join(" | ", conjuntos)}");
     }
+
+    /// <summary>
+    /// 2026-12-23: las cuentas de mercancía y de costo exigen tercero, como en una cooperativa implantada, y el tercero por defecto está puesto.
+    /// Va por SQL porque las cuentas ya tienen movimiento y sus reglas no se cambian por la pantalla.
+    /// </summary>
+    private async Task CuentasConTerceroAsync(EscenarioDeInventario esc)
+    {
+        await InventarioE2E.EscalarEnLaCooperativaAsync(fx, esc.Coop,
+            $"""UPDATE dbo."ACC_ChartOfAccounts" SET "RequiresThirdParty" = true WHERE "Code" IN ('{Inventario}', '{ContabilidadDeVentasE2E.CostoDeVentas}')""",
+            $"UPDATE [dbo].[ACC_ChartOfAccounts] SET [RequiresThirdParty] = 1 WHERE [Code] IN ('{Inventario}', '{ContabilidadDeVentasE2E.CostoDeVentas}')");
+        await InventarioE2E.EscalarEnLaCooperativaAsync(fx, esc.Coop,
+            """
+            UPDATE dbo."COR_SystemSettings" SET "SettingValue" = (SELECT "TaxId" FROM dbo."COR_People" WHERE NOT "IsDeleted" ORDER BY "Id" LIMIT 1)
+            WHERE "SettingKey" = 'Accounting.DefaultThirdPartyDocument'
+            """,
+            """
+            UPDATE [dbo].[COR_SystemSettings] SET [SettingValue] = (SELECT TOP 1 [TaxId] FROM [dbo].[COR_People] WHERE [IsDeleted] = 0 ORDER BY [Id])
+            WHERE [SettingKey] = 'Accounting.DefaultThirdPartyDocument'
+            """);
+    }
+
+    private Task<int> LineasDelCostoSinTerceroAsync(EscenarioDeInventario esc) => EnteroAsync(fx, esc,
+        """
+        SELECT COUNT(*) FROM dbo."ACC_JournalEntries" e WHERE e."PersonId" IS NULL AND e."DocumentId" IN
+        (SELECT p."AccountingDocumentId" FROM dbo."ACC_InventoryPostings" p WHERE p."MessageType" = 'CostoDelPeriodoReconocido')
+        """,
+        """
+        SELECT COUNT(*) FROM [dbo].[ACC_JournalEntries] e WHERE e.[PersonId] IS NULL AND e.[DocumentId] IN
+        (SELECT p.[AccountingDocumentId] FROM [dbo].[ACC_InventoryPostings] p WHERE p.[MessageType] = 'CostoDelPeriodoReconocido')
+        """);
 
     /// <summary>Los comprobantes que nacieron del costo del período (cierre o reversión).</summary>
     private async Task<List<Guid>> ComprobantesDelCostoAsync(EscenarioDeInventario esc)

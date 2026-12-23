@@ -74,3 +74,10 @@ recalcula si entra una compra con fecha anterior. Al cierre, el total queda muy 
   (`ConstructorDeLineasDeInventario.Desglosar`).
 - Migración aditiva `CostoDeVentaAlCierre`.
 - Pruebas: `CostoAlCierreTests`, `CostoAlCierreEnLaConfirmacionTests` y, de punta a punta, `CierreMensualDelComercioTests`.
+
+## El tercero del comprobante del costo
+
+El costo del mes suma documentos de muchos clientes, así que su envío no lleva tercero. Si las cuentas de mercancía o de costo de la
+matriz exigen tercero, hay que poner antes del cierre el número de documento del tercero por defecto en el parámetro del sistema
+`Accounting.DefaultThirdPartyDocument`. Tiene que existir una sola persona con ese número. Con el parámetro vacío, Contabilidad rechaza el
+comprobante del costo y también los ajustes de inventario, que tampoco traen tercero.
