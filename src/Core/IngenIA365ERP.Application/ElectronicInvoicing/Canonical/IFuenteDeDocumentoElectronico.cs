@@ -1,5 +1,5 @@
 using IngenIA365ERP.Application.Common.Models;
-using IngenIA365ERP.Domain.Entities.Inventory.Documents;
+using IngenIA365ERP.Domain.ElectronicInvoicing;
 using IngenIA365ERP.Domain.Enums.ElectronicInvoicing;
 
 namespace IngenIA365ERP.Application.ElectronicInvoicing.Canonical;
@@ -45,7 +45,7 @@ public interface IFuenteDeDocumentoElectronico
     /// número del rechazado sin consumir la resolución. (nuevo, T724)
     /// </param>
     Task<Result<ReemplazoConfirmado>> ConfirmarReemplazoAsync(Guid rejectedSourceDocumentPublicId, Guid replacementDocumentPublicId,
-        Action<InventoryDocument> asignarNumeroFiscal, CancellationToken ct);
+        Action<IDocumentoConNumeroFiscal> asignarNumeroFiscal, CancellationToken ct);
 
     /// <summary>
     /// Caso a (T722): la contraparte del documento tal como está <b>hoy</b> en el maestro de personas, en la forma de la copia fiscal y

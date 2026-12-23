@@ -115,7 +115,6 @@ src/Presentation/IngenIA365ERP.Shared/Pages/Compras/DevolucionProveedor.razor = 
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/DocumentoSoporte.razor = 1
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/FacturaProveedor.razor = 2
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/NotaProveedor.razor = 1
-src/Presentation/IngenIA365ERP.Shared/Pages/Compras/NotasProveedor.razor = 1
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/Ordenes.razor = 2
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/Recepcion.razor = 1
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/Solicitudes.razor = 1

@@ -100,6 +100,23 @@
         return Array.from(document.querySelectorAll('.e-popup-open, .e-dialog')).some(visible);
     }
 
+    let saldosSeguidos = null;
+
+    /** Baja la caja que contiene la fila hasta que se vea entera, sin esconder la línea bajo el encabezado. No hace nada si falta más de «maximo». */
+    function bajarHasta(fila, linea, maximo) {
+        let caja = fila.parentElement;
+        while (caja && caja !== document.body && !(caja.scrollHeight > caja.clientHeight && /auto|scroll/.test(window.getComputedStyle(caja).overflowY))) caja = caja.parentElement;
+        if (!caja || caja === document.body) return;
+        const arriba = caja.getBoundingClientRect().top + caja.clientTop;
+        const falta = fila.getBoundingClientRect().bottom - (arriba + caja.clientHeight);
+        if (falta <= 0 || falta > maximo) return;
+        const encabezado = fila.closest('table').tHead;
+        const libre = linea.getBoundingClientRect().top - arriba - (encabezado ? encabezado.offsetHeight : 0);
+        // Con la última línea se llega al final de la caja, no sólo al borde de la fila.
+        const pedido = fila.nextElementSibling ? Math.ceil(falta) : caja.scrollHeight;
+        if (libre > 0) caja.scrollTop += Math.min(pedido, libre);
+    }
+
     function enfocarElemento(el, seleccionar) {
         if (!el) return false;
         el.focus();
@@ -736,6 +753,31 @@
         /** Deja a la vista lo último de una zona que crece (la conversación del asistente). */
         bajarAlFinal(zona) {
             if (zona) zona.scrollTop = zona.scrollHeight;
+        },
+
+        /**
+         * 2026-12-22 (pedido del dueño): al pasar a una línea del comprobante, su fila de saldos (la que va debajo) queda a la vista: se desplaza
+         * sólo la caja de las líneas y sólo lo que falte; en la última línea, hasta el final. Si después la línea crece (al elegir el tercero ocupa
+         * dos renglones), la sigue, salvo que quien digita ya se haya desplazado a otra parte.
+         */
+        mostrarSaldos(fila) {
+            if (saldosSeguidos) { saldosSeguidos.disconnect(); saldosSeguidos = null; }
+            const linea = fila && fila.previousElementSibling;
+            if (!linea) return false;
+            const alto = () => linea.offsetHeight + fila.offsetHeight;
+            let antes = alto();
+            bajarHasta(fila, linea, Infinity);
+            if (typeof ResizeObserver === 'function') {
+                saldosSeguidos = new ResizeObserver(() => {
+                    if (!fila.isConnected) { if (saldosSeguidos) { saldosSeguidos.disconnect(); saldosSeguidos = null; } return; }
+                    const ahora = alto(), crecio = ahora - antes;
+                    antes = ahora;
+                    if (crecio > 0) bajarHasta(fila, linea, crecio + 1);
+                });
+                saldosSeguidos.observe(linea);
+                saldosSeguidos.observe(fila);
+            }
+            return true;
         },
 
         /** Cierra la ayuda de campo si está abierta. */

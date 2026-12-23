@@ -248,6 +248,13 @@ public sealed class LendingAuditEmitter(IServiceProvider servicios, ILogger<Lend
     public Task<Guid?> EmitirMovimientosDePersonaVistosAsync(Guid personPublicId, object filtros, int filas, CancellationToken ct = default) =>
         EmitAsync(AuditEventTypes.LendingSavingsTransactionsViewed, "Person", personPublicId, new { filters = filtros, rows = filas }, ct);
 
+    /// <summary>
+    /// Feature 039: la cuenta quedó abierta, o con las partes nuevas, sin la autorización de tratamiento de datos de estas personas
+    /// (<c>Autorizaciones.CuentaSinAutorizacion</c> = «Advertir»). Sólo identificadores: ni nombres ni documentos.
+    /// </summary>
+    public Task<Guid?> EmitirCuentaSinAutorizacionAsync(Guid accountPublicId, string operacion, IReadOnlyList<Guid> personas, CancellationToken ct = default) =>
+        EmitAsync(AuditEventTypes.LendingAccountWithoutAuthorization, "MemberAccount", accountPublicId, new { operation = operacion, persons = personas }, ct);
+
     private async Task<Guid?> EmitAsync(string action, string entityType, Guid? entityPublicId, object? after, CancellationToken ct, bool aparte = false)
     {
         try

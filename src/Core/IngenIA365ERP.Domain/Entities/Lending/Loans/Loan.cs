@@ -51,6 +51,12 @@ public class Loan : AuditableEntity
     /// <summary>Factura; la conciliación de FR-143 cruza por ella.</summary>
     public string? SourceInvoiceNumber { get; set; }
 
+    /// <summary>
+    /// 2026-12-21 (feature 039, B1): el texto con que la persona reconoce esta obligación («ABC123 · 045 · DIC-2026»), como lo mandó quien la
+    /// originó; queda fijo al nacer. Nulo en las que no lo traen. Cartera lo muestra y lo busca, no lo interpreta.
+    /// </summary>
+    public string? DisplayReference { get; set; }
+
     /// <summary>Mensaje de venta que la creó (bandeja, sin FK).</summary>
     public Guid? SourceMessagePublicId { get; set; }
 

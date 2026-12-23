@@ -183,6 +183,22 @@ public sealed class GuardiaDeEmisionFiscal(
         return Decidir(await FotografiarAsync(fecha, tipo, electronico.Value, caja, ct));
     }
 
+    /// <summary>
+    /// El documento soporte y su nota de ajuste de un módulo que no usa los tipos de documento de Inventario (feature 039, D2): los mismos motivos y las
+    /// mismas reglas, con el prefijo en la mano. No depende de que la empresa esté obligada a facturar: el soporte se exige a quien compra.
+    /// </summary>
+    public async Task<EvaluacionFiscal> EvaluarSoporteAsync(DateOnly fecha, ElectronicDocumentKind electronico, string prefijo, CancellationToken ct)
+    {
+        var clase = electronico switch
+        {
+            ElectronicDocumentKind.SupportDocument => DocumentClass.SupportDocument,
+            ElectronicDocumentKind.SupportDocumentAdjustmentNote => DocumentClass.SupportDocumentAdjustmentNote,
+            _ => throw new ArgumentOutOfRangeException(nameof(electronico), electronico, "Sólo el documento soporte y su nota de ajuste."),
+        };
+        var tipo = new InventoryDocumentType { Class = clase, FiscalPrefix = prefijo, Code = prefijo, Name = electronico.ToString() };
+        return Decidir(await FotografiarAsync(fecha, tipo, electronico, null, ct));
+    }
+
     /// <summary>Arma la <see cref="FotoDeEmision"/> leyendo la configuración, las resoluciones y la contingencia a la fecha.</summary>
     public async Task<FotoDeEmision> FotografiarAsync(DateOnly fecha, InventoryDocumentType tipo, ElectronicDocumentKind electronico, CashRegister? caja, CancellationToken ct)
     {

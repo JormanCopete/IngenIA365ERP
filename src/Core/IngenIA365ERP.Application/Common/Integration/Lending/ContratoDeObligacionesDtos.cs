@@ -59,6 +59,12 @@ public sealed record ObligacionListadaDto(
     bool ValidationFailed)
 {
     /// <summary>
+    /// 2026-12-21 (feature 039, B1): con qué se reconoce la obligación («ABC123 · 045 · DIC-2026»): sólo texto para mostrar, nulo si no tiene. Campo nuevo y
+    /// opcional: no cambia la versión del contrato. (nuevo)
+    /// </summary>
+    public string? DisplayReference { get; init; }
+
+    /// <summary>
     /// 2026-11-16 (pedido del dueño; feature 024, fase 4): lo reconocido al inicio del ciclo y todavía no causado de la cuota del ciclo. Con algo reconocido,
     /// la cuota del ciclo es la del período y la caja la precarga como exigible (F4). Campo nuevo y opcional: no cambia la versión del contrato. (nuevo)
     /// </summary>

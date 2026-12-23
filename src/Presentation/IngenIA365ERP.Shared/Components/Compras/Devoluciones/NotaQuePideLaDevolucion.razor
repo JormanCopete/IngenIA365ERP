@@ -1,0 +1,66 @@
+@* Feature 039: lo que una devolución confirmada pide corregir en lo facturado —la nota crédito del proveedor (de una factura del ERP o anterior) o la nota
+   de ajuste del documento soporte—, con lo que se debe acreditar y su estado. La usan la pantalla de devoluciones, al confirmar, y el detalle. *@
+@if (Propuesta is { Invoices.Count: > 0 } propuesta)
+{
+    <div class="info-card">
+        <h4>@(propuesta.Invoices.All(f => f.Covered) ? "Las notas de esta devolución" : "Falta la nota de lo devuelto")</h4>
+        @if (propuesta.SupportDocumentAdjustmentNoteRequired)
+        {
+            <p class="aviso aviso-alerta">Lo devuelto lo cubrió un documento soporte: emita su <strong>nota de ajuste</strong> (obligatoria; el documento soporte no se anula, se corrige con ella).</p>
+        }
+        @if (propuesta.SupplierCreditNoteRequired)
+        {
+            <p class="aviso aviso-info">El proveedor ya facturó lo devuelto: registre su <strong>nota crédito</strong> cuando la reciba, con su número y su CUDE. Mientras tanto el IVA, la retención y lo que se le debe siguen igual y no hay saldo a favor.</p>
+        }
+        <TablaDeDetalle TFila="NotaPorFacturaDto" Filas="@propuesta.Invoices" Titulo="Notas que pide la devolución">
+            <ColumnaDeDetalle Titulo="Corrige a" Context="f">
+                @if (f.IsPriorInvoice)
+                {
+                    <span>Factura anterior @f.DisplayNumber</span>
+                }
+                else
+                {
+                    <span>@(EsSoporte(f) ? "Documento soporte" : "Factura") </span>
+                    @if (DestinoDeDocumentoDeInventario.Documento(f.Class, f.InvoicePublicId) is { } ruta) { <a href="@ruta">@(f.DisplayNumber ?? "—")</a> } else { @f.DisplayNumber }
+                    @if (f.SupplierDocument is { Length: > 0 } delProveedor) { <span class="texto-tenue"> · @delProveedor</span> }
+                }
+            </ColumnaDeDetalle>
+            <ColumnaDeDetalle Titulo="Líneas" Valor="@(f => string.Join("; ", f.Lines.Select(l => $"línea {l.InvoiceLineNumber} {l.ProductCode}: {l.Quantity:0.####} × {l.UnitNetPrice:N2}")))" />
+            <ColumnaDeDetalle Titulo="Valor sin IVA" Valor="@(f => f.Amount)" Formato="FormatoDeColumna.Dinero" Total="true" />
+            <ColumnaDeDetalle Titulo="IVA" Valor="@(f => f.TaxAmount)" Formato="FormatoDeColumna.Dinero" Total="true" Visible="@ConImpuestos" />
+            <ColumnaDeDetalle Titulo="Retención" Valor="@(f => f.WithholdingAmount)" Formato="FormatoDeColumna.Dinero" Total="true" Visible="@ConImpuestos" />
+            <ColumnaDeDetalle Titulo="A favor" Valor="@(f => f.AmountDue)" Formato="FormatoDeColumna.Dinero" Total="true" Visible="@ConImpuestos" />
+            <ColumnaDeDetalle Titulo="Estado" Valor="@(f => Estado(f))" />
+            <ColumnaDeDetalle Titulo="" Context="f">
+                @if (!f.Covered)
+                {
+                    <PermissionGate Required="Inventory.Purchases.Create">
+                        <a class="e-btn @(EsLaPrimera(f) ? "e-primary" : "e-outline")" href="@EstadoDeLaDevolucion.RutaDeLaNota(propuesta.ReturnPublicId, f)">
+                            @(EsSoporte(f) ? "Emitir la nota de ajuste" : "Registrar la nota crédito")@(ConTecla && EsLaPrimera(f) ? " (F10)" : "")</a>
+                    </PermissionGate>
+                }
+            </ColumnaDeDetalle>
+        </TablaDeDetalle>
+        <p class="texto-tenue">La nota sale prellenada con lo facturado que se devolvió, al precio neto de la factura, y con la referencia «@propuesta.Reference».</p>
+    </div>
+}
+
+@code {
+    private const int NotaConfirmada = 2;
+
+    [Parameter] public NotaPorDevolucionDto? Propuesta { get; set; }
+
+    /// <summary>La página registra F10 para ir a la primera nota que falta.</summary>
+    [Parameter] public bool ConTecla { get; set; }
+
+    private bool ConImpuestos => Propuesta?.Invoices.Any(f => f.AmountDue is not null) == true;
+
+    private static bool EsSoporte(NotaPorFacturaDto f) => f.Class == ClasesDeCompra.DocumentoSoporte && !f.IsPriorInvoice;
+
+    private bool EsLaPrimera(NotaPorFacturaDto f) => ReferenceEquals(f, Propuesta?.Invoices.FirstOrDefault(x => !x.Covered));
+
+    private static string Estado(NotaPorFacturaDto f) =>
+        f.Covered ? $"Registrada: {string.Join(", ", f.Notes.Where(n => n.Status == NotaConfirmada).Select(n => n.DisplayNumber))}"
+        : f.Notes.Count > 0 ? $"En curso: {string.Join(", ", f.Notes.Select(n => $"{n.DisplayNumber ?? "(borrador)"} · {TextosDeInventario.Estado(n.Status)}"))}"
+        : "Pendiente de nota";
+}

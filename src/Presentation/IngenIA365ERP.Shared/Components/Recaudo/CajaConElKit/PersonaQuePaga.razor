@@ -6,8 +6,8 @@
                       Ayuda="Muestra también las obligaciones donde la persona es codeudora." />
     </div>
     <PersonSearchPicker @ref="Caja.Buscador" Selected="@Caja.Persona" SelectedChanged="@(p => Hacer.InvokeAsync(() => Caja.PersonaElegidaAsync(p)))" PermitirCrear="true"
-                        OnCrearPersona="@((string d) => Cambiar(() => Caja.PedirPersonaNueva(d)))" Compacto="true" AutoEnfocar="true" BuscarNumero="@(n => Hacer.InvokeAsync(() => Caja.BuscarPorNumeroAsync(n)))"
-                        Ayuda="Escriba el documento, el nombre o el número del crédito o de la cuenta. ↑ ↓ recorren, Enter elige; con el documento completo Enter lo elige de una. ↓ con el campo vacío muestra los recientes; Alt+N crea la persona." />
+                        OnCrearPersona="@((string d) => Cambiar(() => Caja.PedirPersonaNueva(d)))" Compacto="true" AutoEnfocar="true" TextoDeBuscarNumero="Crédito, cuenta o referencia {0}" BuscarNumero="@(n => Hacer.InvokeAsync(() => Caja.BuscarPorNumeroAsync(n)))"
+                        Ayuda="Escriba el documento, el nombre, el número del crédito o de la cuenta, o la placa de la obligación. ↑ ↓ recorren, Enter elige; con el documento completo Enter lo elige de una. ↓ con el campo vacío muestra los recientes; Alt+N crea la persona." />
 
     <IndicadorDeCarga Cargando="@Caja.CargaDePagables.Activa" Texto="Consultando lo que puede pagar…">
         @if (Caja.LoQuePuedePagar is { } p)

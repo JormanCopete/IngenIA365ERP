@@ -84,7 +84,7 @@ public class PagoDeLoCausadoTests
             .Returns([new CuentaPorPagarDto(Guid.NewGuid(), _t.Beneficiaria.PublicId, "CXP-PSE", EscenarioDeRecaudo.Hoy, 250_000m)]);
         _t.E.Como(_t.E.Cajera);
 
-        var r = await new ConvertAccountingPayableCommandHandler(_t.E.Db, _t.Contabilidad, _t.E.Actor, _t.Cerrojo, _t.Numerador, _t.Validador, _t.Parametros, Auditoria, _t.E.Reloj)
+        var r = await new ConvertAccountingPayableCommandHandler(_t.E.Db, _t.Deuda, _t.E.Actor, _t.Cerrojo, _t.Numerador, _t.Validador, _t.Parametros, Auditoria, _t.E.Reloj)
             .Handle(new ConvertAccountingPayableCommand(_t.Beneficiaria.PublicId, "CXP-PSE", 250_000m, Form: PaymentForm.AlreadyPaid) { OperationKey = Guid.NewGuid() }, default);
 
         r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);

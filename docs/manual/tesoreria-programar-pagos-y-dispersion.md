@@ -75,4 +75,10 @@ Técnico:
 - Rutas: `POST /api/treasury/payment-orders/group`, `/{id}/ungroup` y `/{id}/reschedule` (con `bankAccountPublicId`), todas con
   `Treasury.Orders.Manage`.
 
+## Saldos a favor de proveedores (feature 039)
+
+Si una nota crédito deja saldo a favor del proveedor, «Pagar lo causado» y la bandeja lo muestran y permiten aplicarlo a otra
+factura: baja lo que se gira. La lista con su origen y sus usos está en **Tesorería → Saldos a favor de proveedores**. El caso
+completo: [comercial-devolucion-a-proveedor.md](comercial-devolucion-a-proveedor.md).
+
 <!-- asistente: usuario-final | Tesorería | programar pagos, dispersión, transferencia -->

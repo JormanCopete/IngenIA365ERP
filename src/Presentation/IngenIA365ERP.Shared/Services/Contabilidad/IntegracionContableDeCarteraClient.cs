@@ -126,6 +126,22 @@ public sealed class IntegracionContableDeCarteraClient(HttpClient http, CentralA
 
     // ------------------------------------------------------------------------------------------------ envío --
 
+    // -------------------------------------------------------------- el comprobante de los movimientos (feature 039) --
+
+    /// <summary>Cuántos mensajes admite cada consulta.</summary>
+    public const int MaximoDeMensajes = 1000;
+
+    /// <summary>El comprobante de cada mensaje; el que no existe no sale.</summary>
+    public Task<ResultadoDeInventario<IReadOnlyList<ComprobanteContableDelMovimientoDto>>> ComprobantesDeMovimientosAsync(IReadOnlyList<Guid> mensajes, CancellationToken ct = default) =>
+        Enviar<IReadOnlyList<ComprobanteContableDelMovimientoDto>>(HttpMethod.Post, $"{Base}/movement-vouchers", new { messages = mensajes }, null, ct);
+
+    /// <summary>Las líneas de un comprobante, por páginas; <paramref name="soloSuyas"/> nulo: las de lo consultado, si las hay.</summary>
+    public Task<ResultadoDeInventario<DetalleDeComprobanteDeMovimientoDto>> DetalleDelComprobanteAsync(Guid id, string? producto, Guid? persona, bool? soloSuyas,
+        int pagina, int tamano, CancellationToken ct = default) =>
+        Enviar<DetalleDeComprobanteDeMovimientoDto>(HttpMethod.Get, ConQuery($"{Base}/movement-vouchers/{id}", Query(("product", producto),
+            ("person", persona?.ToString()), ("onlyOwn", soloSuyas is { } s ? (s ? "true" : "false") : null), ("page", Texto(pagina)), ("pageSize", Texto(tamano)))),
+            null, null, ct);
+
     private Task<ResultadoDeInventario<T>> Enviar<T>(HttpMethod metodo, string url, object? cuerpo, ClaveDeOperacion? clave, CancellationToken ct) =>
         EnvioDeVentas.EnviarAsync<T>(http, auth, metodo, url, cuerpo, clave, ct);
 }

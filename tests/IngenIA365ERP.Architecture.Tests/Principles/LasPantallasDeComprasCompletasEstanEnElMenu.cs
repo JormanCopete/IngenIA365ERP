@@ -73,7 +73,7 @@ public class LasPantallasDeComprasCompletasEstanEnElMenu
     [InlineData("Pages/Compras/Recepcion.razor")]
     [InlineData("Pages/Compras/FacturaProveedor.razor")]
     [InlineData("Pages/Inventario/AjusteDetalle.razor")]
-    [InlineData("Pages/Compras/Devoluciones.razor")]
+    [InlineData("Components/Compras/Devoluciones/NuevaDevolucion.razor")]
     public void El_impacto_en_costos_se_ve_antes_de_confirmar(string archivo)
     {
         var texto = File.ReadAllText(Path.Combine(Shared, archivo.Replace('/', Path.DirectorySeparatorChar)));

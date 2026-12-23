@@ -1,6 +1,7 @@
 @using IngenIA365ERP.Shared.Models.Contabilidad
 @using IngenIA365ERP.Shared.Services.Contabilidad
 @inject ContabilidadClient Contabilidad
+@inject IJSRuntime JS
 @implements IDisposable
 
 @* 2026-12-03 (pedido del dueño): una segunda línea, de sólo lectura, bajo la línea que se está digitando. Cada saldo sale debajo de su campo:
@@ -8,8 +9,9 @@
    Bajo «Débito» y «Crédito», cómo quedaría la cuenta con lo que suma este comprobante. Sale sólo en la línea activa: al pasar a otra, se
    va con ella. Los saldos son los contabilizados a la fecha del comprobante, por naturaleza de la cuenta (sin borradores); el sobregiro es
    sólo un aviso.
-   2026-12-09 (feature 035, entrega E): la lectura con espera es LecturaDeSaldosDeLinea, la misma del medio renglón de la nota de ajuste. *@
-<tr class="fila-de-saldos" aria-live="polite">
+   2026-12-09 (feature 035, entrega E): la lectura con espera es LecturaDeSaldosDeLinea, la misma del medio renglón de la nota de ajuste.
+   2026-12-22 (pedido del dueño): al pasar a una línea, la caja de las líneas baja lo necesario para que esta fila también se vea. *@
+<tr @ref="_fila" class="fila-de-saldos" aria-live="polite">
     <td></td>
     @if (Linea?.Cuenta is not { } cuenta)
     {
@@ -81,6 +83,8 @@
     /// <summary>De dónde salen los saldos; nula = Contabilidad.</summary>
     [Parameter] public IFuenteDeSaldosContables? Fuente { get; set; }
 
+    private ElementReference _fila;
+    private Guid? _mostrada;
     private readonly LecturaDeSaldosDeLinea _lectura = new();
     private SaldosDeLaLineaDto? _saldos => _lectura.Saldos;
     private string? _error => _lectura.Error;
@@ -90,6 +94,20 @@
         var l = Linea;
         _lectura.Pedir(Fuente ?? Contabilidad, l?.Cuenta?.PublicId, l?.Cuenta?.Code, DateOnly.FromDateTime(Fecha), l?.Tercero?.PublicId, l?.TipoCruce,
             l?.NumeroCruce, l?.CentroPublicId, () => InvokeAsync(StateHasChanged));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Linea?.Clave is not { } clave || clave == _mostrada) return;
+        _mostrada = clave;
+        try
+        {
+            await JS.InvokeVoidAsync("ingeniaTeclado.mostrarSaldos", _fila);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            // La fila ya no está o el circuito se cerró: sin el desplazamiento los saldos se ven bajando a mano.
+        }
     }
 
     private decimal Efecto(SaldosDeLaLineaDto s, Func<LineaDeComprobanteModelo, bool> coincide) =>

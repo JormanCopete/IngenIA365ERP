@@ -243,6 +243,9 @@ public static class MatricesDeRecaudoYTesoreria
             // Feature 034, D-04 (2026-12-04): el espejo de un pago confirmado por error. Sólo el banco es suyo: cada otra línea trae el hecho del pago que deshace y
             // se resuelve con las reglas de ése (LineaDeHecho.TipoDelOriginal), así no pide reglas nuevas ni ensucia la completitud.
             H(PagoGiradoReversadoV1.Type, "Pago girado reversado", "TP", [RolesDeTesoreria.Banco]),
+            // Feature 039: mueve el cruce dentro de la cuenta por pagar. La cuenta por pagar contable sólo interviene si lo que se paga es contable.
+            H(SaldoAFavorDeProveedorAplicadoV1.Type, "Saldo a favor de proveedor aplicado", "TP", [RolesDeTesoreriaT2.CuentasPorPagarProveedores],
+                RolesDeTesoreriaT2.CuentaPorPagarContable),
         ]);
 
     public static IReadOnlyList<ModuloDeLaMatriz> Todas { get; } = [Recaudo, Tesoreria];
