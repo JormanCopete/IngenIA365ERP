@@ -41,12 +41,17 @@ public sealed class ConsolidacionDeMigracionesTests(CentralIdentityApiFixture fx
         consolidacion.Should().NotBeNull("el árbol operativo está consolidado en los dos motores");
         var historial = db.GetService<IHistoryRepository>();
 
-        // (1) Base nueva: EF aplica sólo la base y después se sellan las absorbidas.
+        // Las del compilado: la base y las posteriores a la consolidación. Ninguna absorbida.
+        var delCompilado = db.Database.GetMigrations().ToList();
+        delCompilado[0].Should().Be(consolidacion.IdDeLaBase, "la base es la primera");
+        delCompilado.Should().NotIntersectWith(consolidacion.Absorbidas);
+
+        // (1) Base nueva: EF aplica la base y las posteriores, y después se sellan las absorbidas.
         (await ConsolidacionDeMigraciones.AlinearAsync(db, nombre, registro, CancellationToken.None)).Should().Be(EstadoDeConsolidacion.BaseNueva);
-        (await db.Database.GetPendingMigrationsAsync()).Should().Equal(consolidacion.IdDeLaBase);
+        (await db.Database.GetPendingMigrationsAsync()).Should().Equal(delCompilado);
         await db.Database.MigrateAsync();
         (await ConsolidacionDeMigraciones.AlinearAsync(db, nombre, registro, CancellationToken.None)).Should().Be(EstadoDeConsolidacion.PorSellar);
-        (await db.Database.GetAppliedMigrationsAsync()).Should().HaveCount(consolidacion.Absorbidas.Count + 1);
+        (await db.Database.GetAppliedMigrationsAsync()).Should().BeEquivalentTo(consolidacion.Absorbidas.Concat(delCompilado));
         (await ConsolidacionDeMigraciones.DiagnosticarAsync(db, CancellationToken.None)).Estado.Should().Be(EstadoDeConsolidacion.Alineada);
 
         // (2) Base que vino por las absorbidas (sin la fila de la base): se marca y no queda nada pendiente. Migrar no hace nada.

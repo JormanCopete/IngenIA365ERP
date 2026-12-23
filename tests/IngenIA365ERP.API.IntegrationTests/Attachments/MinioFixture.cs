@@ -1,7 +1,8 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
-using Testcontainers.Minio;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 
 namespace IngenIA365ERP.API.IntegrationTests.Attachments;
 
@@ -24,17 +25,28 @@ public sealed class MinioFixture : IAsyncLifetime
     /// La de Chainguard, no la que trae el paquete por defecto (<c>minio/minio</c>) ni la de quay.io: MinIO
     /// dejó de publicar en Docker Hub (el 2026-09-23 ya no bajaba, «repository does not exist») y desde
     /// octubre de 2026 <c>quay.io/minio/minio</c> responde 401. Su entrypoint es <c>/usr/bin/minio</c>, así
-    /// que el <c>server /data</c> que pone <see cref="MinioBuilder"/> sirve tal cual.
+    /// que <c>server /data</c> sirve tal cual.
     /// </summary>
     public const string Imagen = "cgr.dev/chainguard/minio:latest";
 
-    private readonly MinioContainer _minio = new MinioBuilder(Imagen).Build();
+    private const ushort Puerto = 9000;
+    private const string Usuario = "minioadmin";
+    private const string Clave = "minioadmin";
+
+    // El contenedor genérico, no Testcontainers.Minio: ese paquete se quedó en la 4.15 y no carga con el núcleo que traen los demás.
+    private readonly IContainer _minio = new ContainerBuilder(Imagen)
+        .WithPortBinding(Puerto, true)
+        .WithEnvironment("MINIO_ROOT_USER", Usuario)
+        .WithEnvironment("MINIO_ROOT_PASSWORD", Clave)
+        .WithCommand("server", "/data")
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPath("/minio/health/ready").ForPort(Puerto)))
+        .Build();
 
     /// <summary>Cliente administrativo del contenedor: puede listar versiones, a diferencia del ERP.</summary>
     public IAmazonS3 Cliente { get; private set; } = null!;
 
     /// <summary>La URL base del contenedor, para armar <c>AttachmentStorage:S3:ServiceUrl</c>.</summary>
-    public string Endpoint => _minio.GetConnectionString();
+    public string Endpoint => new UriBuilder(Uri.UriSchemeHttp, _minio.Hostname, _minio.GetMappedPublicPort(Puerto)).ToString();
 
     public async Task InitializeAsync()
     {
@@ -50,7 +62,7 @@ public sealed class MinioFixture : IAsyncLifetime
 
     /// <summary>Un cliente nuevo contra el contenedor, igual al que arma <c>S3BlobStore</c> con <c>ServiceUrl</c>.</summary>
     public IAmazonS3 CrearCliente() => new AmazonS3Client(
-        new BasicAWSCredentials(_minio.GetAccessKey(), _minio.GetSecretKey()),
+        new BasicAWSCredentials(Usuario, Clave),
         new AmazonS3Config { ServiceURL = Endpoint, ForcePathStyle = true, AuthenticationRegion = "us-east-1" });
 
     public async Task DisposeAsync()
