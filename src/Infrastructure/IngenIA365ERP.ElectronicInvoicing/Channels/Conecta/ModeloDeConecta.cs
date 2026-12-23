@@ -127,6 +127,18 @@ public sealed record EmisionConecta(
     TotalesConecta? Totals,
     bool Replayed);
 
+/// <summary><c>IssuePayrollResult</c> (<c>POST /v1/payrolls</c> y <c>/v1/payroll-adjustments</c>).</summary>
+public sealed record EmisionDeNominaConecta(
+    Guid Id,
+    string DocumentNumber,
+    string? Cune,
+    string? QrUrl,
+    string Status,
+    string Environment,
+    decimal? TotalEarnings,
+    decimal? TotalDeductions,
+    bool Replayed);
+
 /// <summary>
 /// <c>DocumentSummary</c>. <c>QrUrl</c> (2026-12-12, Conecta v0.1.11): el QR tal como va en el XML firmado (la URL del catálogo de la DIAN con el
 /// CUFE/CUDE), desde que hay código único; con una versión anterior de Conecta llega nulo y el QR se lee del XML.

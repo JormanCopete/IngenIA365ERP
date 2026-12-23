@@ -356,7 +356,8 @@ con la habilitación incompleta, «Transmitir» se niega nombrando lo que falta 
 > - [x] **N4** Documento mensual por empleado: `Domain/Payroll/ElectronicPayroll/ElectronicPayrollTranslator.cs` (puro) y
 >   `Application/Payroll/ElectronicPayroll/{ElectronicPayrollMonthLoader,GenerateElectronicPayrollCommand,ElectronicPayrollQueries}.cs`;
 >   migración par `NominaElectronicaPorConecta`.
-> - [ ] **N5** Cliente de Conecta, cola con arrendamiento y reintentos, y archivos guardados.
+> - [x] **N5** Cliente de Conecta (`ElectronicInvoicing/Channels/Conecta/NominaEnConecta.cs`), cola con arrendamiento y reintentos
+>   (`ProcessElectronicPayrollCommand`, `ProcesadorDeNominaElectronica`) y archivos guardados.
 > - [ ] **N6** Endpoints, pantalla `/nomina/nomina-electronica`, notas de ajuste y habilitación mínima.
 
 ### Lado ERP

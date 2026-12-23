@@ -510,8 +510,7 @@ public sealed class CanalConecta : ICanalDeEmisionElectronica, IDeclaraParametro
             return new(null, No(ChannelOutcome.ChannelUnavailable, TraductorDeResultadosConecta.ReglaTenant,
                 "Falta la cooperativa de Conecta en la configuración de emisión."));
         var clave = contexto.Canal.Endpoint?.Trim();
-        var url = clave is null ? null : Opciones.Endpoints.FirstOrDefault(e => string.Equals(e.Key, clave, StringComparison.OrdinalIgnoreCase)).Value;
-        if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var extremo) || !ExtremoSeguro(extremo))
+        if (ExtremoDe(clave) is not { } extremo)
             return new(null, No(ChannelOutcome.ChannelUnavailable, ReglaExtremo,
                 $"El servicio «{clave}» no está habilitado para el canal {ChannelCode} en esta instalación."));
         if (contexto.Credenciales?.Valores is not { } valores
@@ -520,6 +519,13 @@ public sealed class CanalConecta : ICanalDeEmisionElectronica, IDeclaraParametro
             return new(null, No(ChannelOutcome.ChannelUnavailable, ReglaCredencial,
                 "Falta la credencial de Conecta (clientId y clientSecret) en el secreto de facturación electrónica."));
         return new(new Sesion(extremo, clave!.ToUpperInvariant(), tenant, clientId.Trim(), secreto, contexto.Canal.CanalEntregaCorreo), null);
+    }
+
+    /// <summary>La URL de una clave de la lista blanca de este canal; nula si no está o no es segura. La nómina electrónica usa la misma lista.</summary>
+    internal Uri? ExtremoDe(string? clave)
+    {
+        var url = clave is null ? null : Opciones.Endpoints.FirstOrDefault(e => string.Equals(e.Key, clave, StringComparison.OrdinalIgnoreCase)).Value;
+        return url is not null && Uri.TryCreate(url, UriKind.Absolute, out var extremo) && ExtremoSeguro(extremo) ? extremo : null;
     }
 
     /// <summary>Sólo https, salvo un servidor local (pruebas y desarrollo).</summary>

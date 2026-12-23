@@ -26,6 +26,9 @@ public static class ElectronicPayrollErrors
             string.Join(" ", issues.Where(i => i.Severity == ElectronicPayrollIssueSeverity.Blocking).Select(i => i.Message)),
             new { issues = issues.Select(ElectronicPayrollIssueDto.From).ToList() });
     public static readonly Error NotRetryable = new("Payroll.ElectronicPayroll.NotRetryable", "El documento no está esperando un reintento.");
+    public static Error EndpointUnknown(string key) =>
+        new("Payroll.ElectronicPayroll.EndpointUnknown", $"El servicio «{key}» no está disponible en esta instalación para el ambiente elegido: revise la Habilitación.");
+    public static readonly Error Changed = new("Payroll.ElectronicPayroll.Changed", "Otra persona o proceso cambió el documento a la vez: actualice la pantalla y repita.");
 }
 
 public sealed record ElectronicPayrollIssueDto(string Severity, string Code, string Message)

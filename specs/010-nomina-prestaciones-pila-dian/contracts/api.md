@@ -340,6 +340,19 @@ transmite, y guarda lo que vuelve. Los secretos (certificado, PIN) **no pasan po
 habilitación referencia el **nombre** del Secret de Kubernetes que el dueño creó con
 `tools/scripts/crear-secreto-nomina-electronica.ps1`.
 
+### 8.0 Contrato vigente: por IngenIA Conecta (2026-12-22)
+
+Conecta reemplaza al servicio central: lo que sigue rige, y §8.1–§8.3 quedan como historia del diseño anterior. El ERP arma el
+contenido, Conecta numera, firma, transmite y devuelve número, CUNE y archivos. Transmitir pone el documento en la cola
+`payroll.electronic`; el resultado se ve al consultar el mes.
+
+Errores: `Payroll.ElectronicPayroll.DocumentNotFound`, `Payroll.ElectronicPayroll.NothingPaid` (sin corridas aprobadas y pagadas en el
+mes), `Payroll.ElectronicPayroll.NotEnabled` (apagada), `Payroll.ElectronicPayroll.SettingsIncomplete` (`data: { missing[] }`),
+`Payroll.ElectronicPayroll.EndpointUnknown` (el servicio elegido no está en la lista blanca de la instalación),
+`Payroll.ElectronicPayroll.Blocked` (`data: { issues[] }`), `Payroll.ElectronicPayroll.Changed` (otra persona o proceso lo cambió a la
+vez), `Payroll.ElectronicPayroll.NotRetryable`, y en las notas `Payroll.ElectronicPayroll.NotAccepted`,
+`Payroll.ElectronicPayroll.NoChange` y `Payroll.ElectronicPayroll.AdjustmentPending`.
+
 ### 8.1 Habilitación
 
 | Ruta | Permiso | Cuerpo / respuesta |
