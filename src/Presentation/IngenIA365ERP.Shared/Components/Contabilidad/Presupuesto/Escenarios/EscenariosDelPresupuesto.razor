@@ -1,0 +1,78 @@
+@* Feature 042, P2: proyectar. Un escenario no es un presupuesto: se arma con la historia, unos supuestos y unas reglas; se calcula, se ajusta, se
+   compara con otros y uno se pasa al presupuesto. *@
+@if (Estado.Error is { } error)
+{
+    <div class="aviso aviso-alerta">@error</div>
+}
+else if (Estado.Abierto is not null)
+{
+    <EscenarioAbierto @key="Estado.Abierto.Summary.PublicId" Estado="@Estado" AlCerrar="@StateHasChanged" />
+}
+else
+{
+    <div class="presupuesto-seccion">
+    <p class="texto-apoyo">Proyecte @Estado.Presupuesto.Anio con lo que se ha movido en años anteriores y un aumento: IPC, salario mínimo o un porcentaje. Puede armar varios y compararlos.</p>
+    <div class="toolbar">
+        <PermissionGate Required="Accounting.Budget.Manage">
+            <Boton Texto="Nuevo escenario" Icono="e-icons e-plus" Variante="VarianteDeBoton.Principal" Deshabilitado="@(Estado.Lista is null)" AlPulsar="@AbrirNuevo" />
+        </PermissionGate>
+        <Boton Texto="Historia disponible" Icono="e-icons e-history" AlPulsar="@(() => _historia = true)" />
+    </div>
+    <TablaDeDatos TFila="ResumenDeEscenarioDto" Filas="@Estado.Lista?.Scenarios" Filtrar="false" Paginar="false" ElegirColumnas="false"
+                  SinFilas="@($"Aún no hay escenarios para {Estado.Presupuesto.Anio}.")" AlAbrir="@((ResumenDeEscenarioDto e) => Estado.AbrirAsync(e.PublicId))">
+        <Columna Campo="@nameof(ResumenDeEscenarioDto.Name)" Titulo="Escenario" Ancho="AnchoDeColumna.Larga">@context.Name @(context.ConvertedAt is null ? "" : "· ya pasó al presupuesto")</Columna>
+        <Columna Campo="@nameof(ResumenDeEscenarioDto.Income)" Titulo="Ingresos" Formato="FormatoDeColumna.Dinero" />
+        <Columna Campo="@nameof(ResumenDeEscenarioDto.Expense)" Titulo="Gastos y costos" Formato="FormatoDeColumna.Dinero" />
+        <Columna Campo="@nameof(ResumenDeEscenarioDto.Result)" Titulo="Resultado" Formato="FormatoDeColumna.Dinero" />
+        <Columna Campo="@nameof(ResumenDeEscenarioDto.Pending)" Titulo="Por revisar" Ancho="AnchoDeColumna.Corta" Formato="FormatoDeColumna.Entero" />
+        <Columna Campo="@nameof(ResumenDeEscenarioDto.CalculatedAt)" Titulo="Calculado" Formato="FormatoDeColumna.FechaHora">@(context.CalculatedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Sin calcular")</Columna>
+        <Columna Campo="@nameof(ResumenDeEscenarioDto.PublicId)" Titulo="Abrir" Ancho="AnchoDeColumna.Corta" Ordenable="false" EsClave="true">
+            <Boton Texto="Abrir" Pequeno="true" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.AbrirAsync(context.PublicId))" />
+        </Columna>
+    </TablaDeDatos>
+    </div>
+}
+
+<Dialogo @bind-Visible="_nuevo" Titulo="Nuevo escenario" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Trabajo.Activa">
+    <ChildContent>
+        <div class="rejilla-campos">
+            <CampoTexto Etiqueta="Nombre" Obligatorio="true" Maximo="80" Placeholder="Esperado" @bind-Valor="_nombre" AlEscribir="@((string? t) => _nombre = t)" />
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Empezar con" Opciones="@Origenes" @bind-Valor="_copia" Placeholder="@DeCero"
+                        Nota="Una copia trae los supuestos y las reglas, sin los valores." />
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => _nuevo = false)" />
+        <Boton Texto="Crear" Variante="VarianteDeBoton.Principal" Deshabilitado="@string.IsNullOrWhiteSpace(_nombre)" AlPulsar="@CrearAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+<HistoriaDelPresupuesto @bind-Visible="_historia" />
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLosEscenarios Estado { get; set; } = default!;
+
+    private bool _nuevo, _historia;
+    private string? _nombre;
+    private Guid? _copia;
+
+    private string DeCero => Estado.Lista?.TemplateRules > 0 ? "Las reglas guardadas de la empresa" : "Sin reglas";
+    private List<OpcionDeLista<Guid?>> Origenes => Estado.Lista?.Scenarios.Select(e => new OpcionDeLista<Guid?>(e.PublicId, $"Copia de {e.Name}")).ToList() ?? [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Estado.AnioLeido != Estado.Presupuesto.Anio) await Estado.CargarAsync();
+    }
+
+    private void AbrirNuevo()
+    {
+        _nombre = Estado.Lista!.Scenarios.Count == 0 ? "Esperado" : null;
+        _copia = null;
+        _nuevo = true;
+    }
+
+    private async Task CrearAsync()
+    {
+        if (await Estado.CrearAsync(_nombre!.Trim(), _copia)) _nuevo = false;
+    }
+}

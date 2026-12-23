@@ -1,0 +1,80 @@
+@inject ContabilidadClient Contabilidad
+@inject INotificationService Notification
+@inject NavigationManager Navigation
+@* Feature 042, P4: por qué se desvió una cuenta. La escribe quien elabora (con responsables, cada uno la de sus cuentas) y sale en el informe. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="@Titulo" Tamano="TamanoDeDialogo.M" Cargando="@_carga.Activa">
+    <ChildContent>
+        <TablaDeDetalle TFila="ExplicacionDto" Filas="@_notas" SinFilas="Nadie ha explicado esta cuenta.">
+            <ColumnaDeDetalle TFila="ExplicacionDto" Titulo="Mes">@MesesDelPresupuesto.Corto(context.Month - 1)</ColumnaDeDetalle>
+            <ColumnaDeDetalle TFila="ExplicacionDto" Titulo="Explicación">@context.Text</ColumnaDeDetalle>
+            <ColumnaDeDetalle TFila="ExplicacionDto" Titulo="Quién">@context.CreatedBy</ColumnaDeDetalle>
+            <ColumnaDeDetalle TFila="ExplicacionDto" Titulo="">@if (context.Mine) { <Boton Texto="Quitar" Pequeno="true" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => QuitarAsync(context))" /> }</ColumnaDeDetalle>
+        </TablaDeDetalle>
+        <PermissionGate Required="Accounting.Budget.Manage">
+            <div class="rejilla-campos">
+                <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Mes" Obligatorio="true" Opciones="@MesesDelPresupuesto.Opciones" @bind-Valor="_mes" />
+                <CampoNota Etiqueta="Explicación" Maximo="500" @bind-Valor="_texto" AlEscribir="@((string? t) => _texto = t)" />
+            </div>
+        </PermissionGate>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Ver el libro auxiliar" Icono="e-icons e-table" AlPulsar="@AbrirLibro" />
+        <PermissionGate Required="Accounting.Budget.Manage">
+            <Boton Texto="Guardar explicación" Variante="VarianteDeBoton.Principal" Deshabilitado="@string.IsNullOrWhiteSpace(_texto)" AlPulsar="@GuardarAsync" data-principal />
+        </PermissionGate>
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLosInformes Estado { get; set; } = default!;
+    [Parameter] public FilaReporteDto? Fila { get; set; }
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private IReadOnlyList<ExplicacionDto> _notas = [];
+    private bool _abierto;
+    private int _mes;
+    private string? _texto;
+
+    private string Titulo => Fila is null || Estado.Tabla is null ? "Explicación" : $"{TablaDeReporte.Valor(Estado.Tabla, Fila, "Código")} {TablaDeReporte.Valor(Estado.Tabla, Fila, "Nombre")}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var seAbre = Visible && !_abierto;
+        _abierto = Visible;
+        if (!seAbre) return;
+        (_mes, _texto, _notas) = (Estado.HastaMes, null, []);
+        await LeerAsync();
+    }
+
+    private async Task LeerAsync()
+    {
+        if (Fila is null || Estado.Cuenta(Fila) is not { } cuenta) return;
+        using var carga = _carga.Iniciar();
+        var r = await Contabilidad.ExplicacionesAsync(Estado.Anio, cuenta);
+        if (r.IsSuccess) _notas = r.Value!;
+        else await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron leer las explicaciones.");
+    }
+
+    private async Task GuardarAsync()
+    {
+        if (Fila is null || Estado.Cuenta(Fila) is not { } cuenta) return;
+        var r = await Contabilidad.ExplicarAsync(Estado.Anio, _mes, cuenta, Estado.Filtros.Branch, Estado.Filtros.CostCenter, _texto!.Trim());
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar la explicación."); return; }
+        await VisibleChanged.InvokeAsync(false);
+        await Estado.ConsultarAsync();
+    }
+
+    private async Task QuitarAsync(ExplicacionDto nota)
+    {
+        var r = await Contabilidad.QuitarExplicacionAsync(nota.PublicId);
+        if (!r.IsSuccess) await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo quitar.");
+        await LeerAsync();
+    }
+
+    private void AbrirLibro()
+    {
+        if (Fila is not null && Estado.RutaDelLibro(Fila) is { } ruta) Navigation.NavigateTo(ruta);
+    }
+}

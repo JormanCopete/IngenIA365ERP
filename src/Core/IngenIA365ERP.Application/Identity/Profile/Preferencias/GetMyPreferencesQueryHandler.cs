@@ -70,6 +70,9 @@ public sealed class GetMyPreferencesQueryHandler(
             BalanceDePruebaPresentacion: Valor(UserSettingKeys.BalanceDePruebaPresentacion) ?? "debito-credito",
             // 2026-12-02: las columnas de la lista de comprobantes (vacía = las de por defecto).
             ColumnasComprobantes: LeerFavoritos(Valor(UserSettingKeys.ColumnasComprobantes), centralUserId),
+            // Feature 036 (T400): las ventanas nuevas del usuario; un código que ya no exista se deja de lado (sin fila = ninguna).
+            VentanasNuevas: LeerFavoritos(Valor(UserSettingKeys.VentanasNuevas), centralUserId)
+                .Where(Domain.Platform.VentanasNuevas.EsCodigo).Distinct(StringComparer.Ordinal).ToList(),
             // Feature 037: las vistas guardadas del auxiliar por usuario y módulo; una que ya no valga se deja de lado.
             VistasAuxiliarPorUsuario: LeerVistas(Valor(UserSettingKeys.VistasAuxiliarPorUsuario), centralUserId),
             // 2026-12-20: si el libro auxiliar abre con los movimientos de cada cuenta.

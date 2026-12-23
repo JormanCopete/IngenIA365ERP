@@ -40,11 +40,11 @@ public class BudgetsTests
             Ingreso = D.Cuenta("4135051", AccountNature.Credit);
         }
 
-        public CreateBudgetCommandHandler Creador() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor);
-        public UpdateBudgetCommandHandler Modificador() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor);
-        public ApproveBudgetCommandHandler Aprobador() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor);
-        public CopyBudgetCommandHandler Copiador() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor);
-        public DistributeBudgetCommandHandler Distribuidor() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor);
+        public CreateBudgetCommandHandler Creador() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor, PresupuestoDePrueba.Guarda(D));
+        public UpdateBudgetCommandHandler Modificador() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor, PresupuestoDePrueba.Guarda(D));
+        public ApproveBudgetCommandHandler Aprobador() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor, PresupuestoDePrueba.Guarda(D));
+        public CopyBudgetCommandHandler Copiador() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor, PresupuestoDePrueba.Guarda(D));
+        public DistributeBudgetCommandHandler Distribuidor() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor, PresupuestoDePrueba.Guarda(D));
         public GetBudgetQueryHandler Consulta() => new(D.Db, D.Alcance);
 
         /// <summary>Vuelve a ver todas las sucursales (para comprobar, desde fuera, qué dejó un usuario restringido).</summary>

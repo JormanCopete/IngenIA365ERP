@@ -17,7 +17,12 @@ namespace IngenIA365ERP.Shared.Services.Contabilidad;
 public static class FiltrosPorVista
 {
     public static bool MuestraNivel(string vista) =>
-        vista is ContabilidadClient.Vistas.BalanceDePrueba or ContabilidadClient.Vistas.LibroMayor;
+        vista is ContabilidadClient.Vistas.BalanceDePrueba or ContabilidadClient.Vistas.LibroMayor || EsDePresupuesto(vista);
+
+    /// <summary>Los informes del presupuesto (feature 042): <c>budget/{informe}</c>.</summary>
+    public static bool EsDePresupuesto(string vista) => vista.StartsWith(ContabilidadClient.Vistas.Presupuesto + "/", StringComparison.Ordinal);
+
+    private static bool EsDelAnioCompleto(string vista) => vista is "budget/forecast" or "budget/previous-years" or "budget/comparison" or "budget/approved";
 
     public static bool MuestraConTerceros(string vista) => vista == ContabilidadClient.Vistas.BalanceDePrueba;
 
@@ -25,9 +30,9 @@ public static class FiltrosPorVista
     public static bool MuestraOpcionesDeBalance(string vista) => vista == ContabilidadClient.Vistas.BalanceDePrueba;
 
     /// <summary>2026-12-21: los informes a una fecha de corte ya son acumulados; el inventario de activos es a hoy.</summary>
-    public static bool MuestraAcumulado(string vista) => !EsALaFecha(vista) && vista != ContabilidadClient.Vistas.Activos;
+    public static bool MuestraAcumulado(string vista) => !EsALaFecha(vista) && vista != ContabilidadClient.Vistas.Activos && !EsDelAnioCompleto(vista);
 
-    public static bool MuestraComparacion(string vista) => vista != ContabilidadClient.Vistas.Activos;
+    public static bool MuestraComparacion(string vista) => vista != ContabilidadClient.Vistas.Activos && (!EsDePresupuesto(vista) || vista == "budget/execution");
 
     public static bool EsALaFecha(string vista) => vista is ContabilidadClient.Vistas.SituacionFinanciera or ContabilidadClient.Vistas.DocumentosPendientes;
 

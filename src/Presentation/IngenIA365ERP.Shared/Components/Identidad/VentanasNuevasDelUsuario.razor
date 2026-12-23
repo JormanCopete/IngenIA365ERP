@@ -1,0 +1,80 @@
+@using System.Text.Json
+@using IngenIA365ERP.Shared.Services.Interfaz
+@using IngenIA365ERP.Shared.Services.Security
+@inject InterruptorDeVentanas Interruptor
+@inject PreferenciasClient ClientePreferencias
+@* Feature 036 (T400): el interruptor por usuario. Una casilla por ventana que ya tiene su versión nueva; marcada, esa ventana se abre
+   con la versión nueva para esta persona en esta cooperativa. Las que encienda la cooperativa salen marcadas y sin poder cambiarlas.
+   Mientras ninguna ventana tenga versión nueva, la sección no aparece. *@
+@if (Ofrecidas.Count > 0)
+{
+    <section class="tarjeta grupo" data-ventanas-nuevas>
+        <h3>Ventanas nuevas</h3>
+        <p class="texto-apoyo">
+            Las ventanas que se están pasando a la interfaz nueva. Marca una para verla así en esta cooperativa; desmárcala para volver
+            a la de hoy. Lo que escribas en una o en otra queda igual.
+        </p>
+        <IndicadorDeCarga Cargando="@_carga.Activa">
+            @foreach (var ventana in Ofrecidas)
+            {
+                var deLaCooperativa = _deLaCooperativa.Contains(ventana.Codigo);
+                <CampoCasilla Etiqueta="@ventana.Nombre" Valor="@(deLaCooperativa || _delUsuario.Contains(ventana.Codigo))"
+                              ValorChanged="@((bool marcada) => CambiarAsync(ventana.Codigo, marcada))" Deshabilitado="@deLaCooperativa"
+                              Nota="@(deLaCooperativa ? "Encendida para toda la cooperativa." : null)" data-ventana="@ventana.Codigo" />
+            }
+        </IndicadorDeCarga>
+        @if (_mensaje is { } mensaje)
+        {
+            <div class="aviso @(_error ? "aviso-error" : "aviso-ok")" role="status">@mensaje</div>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>Las ventanas que se ofrecen. Sin poner, las que ya tienen versión nueva (<see cref="VentanasNuevas.ConVersionNueva"/>).</summary>
+    [Parameter] public IReadOnlyList<VentanasNuevas.Ventana>? Ventanas { get; set; }
+
+    private IReadOnlyList<VentanasNuevas.Ventana> Ofrecidas =>
+        Ventanas ?? VentanasNuevas.Todas.Where(v => VentanasNuevas.ConVersionNueva.Contains(v.Codigo)).ToList();
+
+    private readonly EstadoDeCarga _carga = new();
+    private IReadOnlySet<string> _deLaCooperativa = new HashSet<string>(StringComparer.Ordinal);
+    private HashSet<string> _delUsuario = new(StringComparer.Ordinal);
+    private string? _mensaje;
+    private bool _error;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // En OnAfterRender, como el resto de Preferencias: la sesión se lee del navegador, que en el prerenderizado no existe.
+        if (!firstRender || Ofrecidas.Count == 0) return;
+        using (_carga.Iniciar())
+        {
+            StateHasChanged();
+            _deLaCooperativa = await Interruptor.DeLaCooperativaAsync();
+            _delUsuario = new HashSet<string>(await Interruptor.DelUsuarioAsync(), StringComparer.Ordinal);
+        }
+        StateHasChanged();
+    }
+
+    private async Task CambiarAsync(string codigo, bool marcada)
+    {
+        if (marcada) _delUsuario.Add(codigo); else _delUsuario.Remove(codigo);
+        var elegidas = VentanasNuevas.Todas.Select(v => v.Codigo).Where(_delUsuario.Contains).ToList();
+        var guardado = await ClientePreferencias.EstablecerAsync(new Dictionary<string, string?>
+        {
+            [PreferenciasClient.ClaveVentanasNuevas] = elegidas.Count == 0 ? "" : JsonSerializer.Serialize(elegidas),
+        });
+        _error = !guardado.IsSuccess;
+        if (guardado.IsSuccess)
+        {
+            Interruptor.Recordar(elegidas);
+            _mensaje = "Guardado: la próxima vez que abras esa ventana se verá así.";
+        }
+        else
+        {
+            // No quedó guardado: la casilla vuelve a como estaba, para no hacer creer lo contrario.
+            if (marcada) _delUsuario.Remove(codigo); else _delUsuario.Add(codigo);
+            _mensaje = $"No se pudo guardar: {guardado.ErrorMessage}";
+        }
+    }
+}

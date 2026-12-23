@@ -84,6 +84,14 @@ public interface IApplicationDbContext
     DbSet<BankStatementLine> BankStatementLines { get; }
     DbSet<Budget> Budgets { get; }
     DbSet<BudgetLine> BudgetLines { get; }
+    DbSet<BudgetHistory> BudgetHistory { get; }
+    DbSet<BudgetScenario> BudgetScenarios { get; }
+    DbSet<BudgetScenarioLine> BudgetScenarioLines { get; }
+    DbSet<BudgetAssumption> BudgetAssumptions { get; }
+    DbSet<BudgetRule> BudgetRules { get; }
+    DbSet<BudgetOwner> BudgetOwners { get; }
+    DbSet<BudgetNote> BudgetNotes { get; }
+    DbSet<ReportView> ReportViews { get; }
     DbSet<WithholdingCertificate> WithholdingCertificates { get; }
     DbSet<WithholdingCertificateLine> WithholdingCertificateLines { get; }
     DbSet<TaxForm> TaxForms { get; }

@@ -22,6 +22,8 @@ namespace IngenIA365ERP.Application.Identity.Profile.Preferencias;
 /// <param name="VistaDelComprobante">2026-12-21: columnas, detalle y tamaños de la ventana del comprobante contable.</param>
 /// <param name="PresentacionContable">2026-12-21: unidad, acumulado y comparación de los informes contables.</param>
 /// <param name="ImpresionReciboCaja">2026-11-23: preguntar | tirilla | carta, cómo imprime la caja el recibo al confirmarlo.</param>
+/// <param name="VentanasNuevas">Feature 036 (T400): las ventanas que este usuario ve con la versión nueva en esta cooperativa (códigos de
+/// <c>Domain.Platform.VentanasNuevas</c>). Campo nuevo: un cliente viejo lo ignora y su ausencia vale «ninguna».</param>
 public sealed record PreferenciasUsuarioDto(
     string? Tema,
     string? Densidad,
@@ -41,6 +43,7 @@ public sealed record PreferenciasUsuarioDto(
     string ImpresionReciboCaja = "preguntar",
     string BalanceDePruebaPresentacion = "debito-credito",
     IReadOnlyList<string>? ColumnasComprobantes = null,
+    IReadOnlyList<string>? VentanasNuevas = null,
     IReadOnlyList<VistaGuardadaDto>? VistasAuxiliarPorUsuario = null,
     bool LibroAuxiliarMovimientosPorCuenta = false,
     string LibroAuxiliarTamanoDeLetra = "normal",

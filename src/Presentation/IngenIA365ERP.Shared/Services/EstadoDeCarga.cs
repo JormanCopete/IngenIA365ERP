@@ -24,10 +24,17 @@ public sealed class EstadoDeCarga
     /// <summary>Verdadero mientras haya al menos un trabajo iniciado y no terminado.</summary>
     public bool Activa => _enCurso > 0;
 
+    /// <summary>
+    /// Empezó o terminó un trabajo. Para quien pinta el indicador de un estado que trabaja en otro componente: Blazor repinta sólo a quien hizo el
+    /// clic, y sin esto la zona se quedaba «cargando» aunque el trabajo ya hubiera terminado.
+    /// </summary>
+    public event Action? Cambio;
+
     /// <summary>Marca el comienzo de un trabajo; el objeto devuelto lo da por terminado al desecharse.</summary>
     public IDisposable Iniciar()
     {
         _enCurso++;
+        Cambio?.Invoke();
         return new Fin(this);
     }
 
@@ -39,6 +46,7 @@ public sealed class EstadoDeCarga
             if (_hecho) return;
             _hecho = true;
             dueno._enCurso = Math.Max(0, dueno._enCurso - 1);
+            dueno.Cambio?.Invoke();
         }
     }
 }
