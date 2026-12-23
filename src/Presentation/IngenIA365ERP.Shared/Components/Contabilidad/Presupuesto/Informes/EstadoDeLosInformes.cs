@@ -105,6 +105,7 @@ public sealed class EstadoDeLosInformes(ContabilidadClient contabilidad, INotifi
     /// <summary>Guarda los filtros, las opciones y las columnas. El período no: la vista sirve para cualquier mes.</summary>
     public async Task<bool> GuardarVistaAsync(string nombre, bool compartir)
     {
+        using var carga = Carga.Iniciar();
         var f = Filtros.Copia();
         (f.From, f.To) = (null, null);
         var r = await contabilidad.GuardarVistaAsync(Vista, nombre, FiltrosDeInformeModelo.Unir(f.ToQuery(), Opciones.ToQuery(Vista)), compartir);
@@ -122,6 +123,7 @@ public sealed class EstadoDeLosInformes(ContabilidadClient contabilidad, INotifi
 
     public async Task QuitarVistaAsync(VistaDelPresupuestoDto v)
     {
+        using var carga = Carga.Iniciar();
         var r = await contabilidad.QuitarVistaAsync(v.PublicId);
         if (!r.IsSuccess) await notification.ErrorAsync(r.ErrorMessage ?? "No se pudo quitar la vista.");
         await LeerGuardadasAsync();

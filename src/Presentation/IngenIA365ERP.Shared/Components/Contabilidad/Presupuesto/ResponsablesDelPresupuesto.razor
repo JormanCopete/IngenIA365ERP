@@ -1,10 +1,11 @@
 @inject ContabilidadClient Contabilidad
 @inject INotificationService Notification
 @inject HttpClient Http
-@* Feature 042, P4: quién responde por qué cuentas, sucursal o centro. Sólo cuenta con «Usar responsables por área» encendido, y entonces sólo limita a
+@* Feature 042, P4: quién responde por qué cuentas, sucursal o centro. Sólo cuenta con «Presupuesto.UsaResponsables» encendido, y entonces sólo limita a
    quien esté en la lista: los demás trabajan sobre todo el presupuesto. *@
+<div class="presupuesto-seccion">
 <h4>Responsables por área</h4>
-<p class="texto-apoyo">Quien esté en esta lista sólo cambia sus cuentas; quien no esté trabaja sobre todas. Rige cuando está encendido «Usar responsables por área», y entonces el presupuesto se envía antes de aprobarlo.</p>
+<p class="texto-apoyo">Quien esté en esta lista sólo cambia sus cuentas; quien no esté trabaja sobre todas. Rige cuando está encendido «Presupuesto.UsaResponsables», y entonces el presupuesto se envía antes de aprobarlo.</p>
 <TablaDeDatos TFila="ResponsableDto" Filas="@_responsables" Cargando="@_carga.Activa" Error="@_error" ElegirColumnas="false" SinFilas="Todavía no hay responsables.">
     <Columna Campo="@nameof(ResponsableDto.UserEmail)" Titulo="Usuario" Ancho="AnchoDeColumna.Larga" />
     <Columna Campo="@nameof(ResponsableDto.AccountPrefix)" Titulo="Cuentas" Ancho="AnchoDeColumna.Amplia">@(context.AccountPrefix.Length == 0 ? "Todas" : $"{context.AccountPrefix} {context.AccountName}")</Columna>
@@ -23,6 +24,7 @@
 <BarraDeAcciones Titulo="Responsables" Deshabilitada="@_carga.Activa">
     <Accion Texto="Agregar responsable" Icono="e-icons e-plus" Variante="VarianteDeBoton.Principal" Deshabilitado="@string.IsNullOrWhiteSpace(_correo)" AlPulsar="@AgregarAsync" data-principal />
 </BarraDeAcciones>
+</div>
 
 @code {
     private readonly EstadoDeCarga _carga = new();

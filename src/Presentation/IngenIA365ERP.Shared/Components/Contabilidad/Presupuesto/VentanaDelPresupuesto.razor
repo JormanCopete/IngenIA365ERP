@@ -1,6 +1,7 @@
 @inject ContabilidadClient Contabilidad
 @inject INotificationService Notification
 @inject NavigationManager Navigation
+@implements IDisposable
 @* Feature 042: la ventana del presupuesto hecha con el kit, detrás del interruptor «presupuesto». Dibuja sobre EstadoDelPresupuesto, el mismo de la
    versión de hoy. Los permisos deciden qué se ofrece: digitar (Manage), cargar (Import) y aprobar (Approve) son tres cosas distintas. *@
 <div class="pagina ventana-del-kit">
@@ -19,11 +20,11 @@
         <Pestana Titulo="Resumen">
             <ResumenDelPresupuesto Presupuesto="@Estado" AbrirInforme="@AbrirInformeAsync" />
         </Pestana>
-        <Pestana Titulo="Elaborar" Aviso="@Estado.Sucio" Cargando="@(Estado.Carga.Activa || Estado.Guardado.Activa)">
-            <ElaborarPresupuesto Estado="@Estado" />
+        <Pestana Titulo="Elaborar" Aviso="@Estado.Sucio">
+            <ZonaDeTrabajo Trabajos="@([Estado.Carga, Estado.Guardado])"><ElaborarPresupuesto Estado="@Estado" AlCambiar="@StateHasChanged" /></ZonaDeTrabajo>
         </Pestana>
-        <Pestana Titulo="Escenarios" Aviso="@_escenarios.Sucio" Cargando="@_escenarios.Carga.Activa">
-            <EscenariosDelPresupuesto Estado="@_escenarios" />
+        <Pestana Titulo="Escenarios" Aviso="@_escenarios.Sucio">
+            <ZonaDeTrabajo Trabajos="@([_escenarios.Carga, _escenarios.Trabajo])"><EscenariosDelPresupuesto Estado="@_escenarios" /></ZonaDeTrabajo>
         </Pestana>
         <Pestana Titulo="Informes">
             <InformesDelPresupuesto Estado="@_informes" Presupuesto="@Estado" Escenarios="@_escenarios" />
@@ -59,9 +60,20 @@
         // Se entra por el resumen.
         _pestana = EnInformes ? EnLosInformes : 0;
         _escenarios = new(Contabilidad, Notification, Estado);
+        foreach (var trabajo in Trabajos) trabajo.Cambio += Repintar;
         _informes = new(Contabilidad, Notification) { Anio = Estado.Anio };
         if (MesInicial is >= 1 and <= 12) _informes.HastaMes = MesInicial;
         if (!string.IsNullOrWhiteSpace(InformeInicial)) await _informes.CambiarVistaAsync(InformeInicial);
+    }
+
+    /// <summary>Lo que las pestañas hacen sobre el estado que comparten: al empezar y al terminar se repinta la ventana, con sus avisos y sus totales.</summary>
+    private EstadoDeCarga[] Trabajos => [Estado.Carga, Estado.Guardado, _escenarios.Carga, _escenarios.Trabajo];
+
+    private void Repintar() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        foreach (var trabajo in Trabajos) trabajo.Cambio -= Repintar;
     }
 
     private async Task AbrirInformeAsync(string vista)

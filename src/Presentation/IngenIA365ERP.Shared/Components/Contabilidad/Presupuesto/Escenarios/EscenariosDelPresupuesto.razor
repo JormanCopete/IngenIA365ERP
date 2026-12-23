@@ -6,10 +6,11 @@
 }
 else if (Estado.Abierto is not null)
 {
-    <EscenarioAbierto @key="Estado.Abierto.Summary.PublicId" Estado="@Estado" />
+    <EscenarioAbierto @key="Estado.Abierto.Summary.PublicId" Estado="@Estado" AlCerrar="@StateHasChanged" />
 }
 else
 {
+    <div class="presupuesto-seccion">
     <p class="texto-apoyo">Proyecte @Estado.Presupuesto.Anio con lo que se ha movido en años anteriores y un aumento: IPC, salario mínimo o un porcentaje. Puede armar varios y compararlos.</p>
     <div class="toolbar">
         <PermissionGate Required="Accounting.Budget.Manage">
@@ -17,7 +18,7 @@ else
         </PermissionGate>
         <Boton Texto="Historia disponible" Icono="e-icons e-history" AlPulsar="@(() => _historia = true)" />
     </div>
-    <TablaDeDatos TFila="ResumenDeEscenarioDto" Filas="@Estado.Lista?.Scenarios" Cargando="@Estado.Carga.Activa" Filtrar="false" Paginar="false" ElegirColumnas="false"
+    <TablaDeDatos TFila="ResumenDeEscenarioDto" Filas="@Estado.Lista?.Scenarios" Filtrar="false" Paginar="false" ElegirColumnas="false"
                   SinFilas="@($"Aún no hay escenarios para {Estado.Presupuesto.Anio}.")" AlAbrir="@((ResumenDeEscenarioDto e) => Estado.AbrirAsync(e.PublicId))">
         <Columna Campo="@nameof(ResumenDeEscenarioDto.Name)" Titulo="Escenario" Ancho="AnchoDeColumna.Larga">@context.Name @(context.ConvertedAt is null ? "" : "· ya pasó al presupuesto")</Columna>
         <Columna Campo="@nameof(ResumenDeEscenarioDto.Income)" Titulo="Ingresos" Formato="FormatoDeColumna.Dinero" />
@@ -29,6 +30,7 @@ else
             <Boton Texto="Abrir" Pequeno="true" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.AbrirAsync(context.PublicId))" />
         </Columna>
     </TablaDeDatos>
+    </div>
 }
 
 <Dialogo @bind-Visible="_nuevo" Titulo="Nuevo escenario" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Trabajo.Activa">

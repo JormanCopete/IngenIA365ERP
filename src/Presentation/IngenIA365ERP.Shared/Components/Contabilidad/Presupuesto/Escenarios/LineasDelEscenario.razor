@@ -52,6 +52,8 @@
 
     [Parameter, EditorRequired] public EstadoDeLosEscenarios Estado { get; set; } = default!;
     [Parameter] public bool Editable { get; set; }
+    /// <summary>Se ajustó un valor: los totales del escenario están en quien lo contiene.</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
 
     private ValoresDelFormulario _valores = default!;
     private bool _visible;
@@ -71,6 +73,8 @@
     private async Task GuardarAsync(decimal?[]? meses)
     {
         if (meses is not null && await _valores.FaltaCorregirAsync()) return;
-        if (await Estado.AjustarAsync(_linea!.PublicId, meses is null ? null : [.. meses.Select(m => m ?? 0m)])) _visible = false;
+        if (!await Estado.AjustarAsync(_linea!.PublicId, meses is null ? null : [.. meses.Select(m => m ?? 0m)])) return;
+        _visible = false;
+        await AlCambiar.InvokeAsync();
     }
 }

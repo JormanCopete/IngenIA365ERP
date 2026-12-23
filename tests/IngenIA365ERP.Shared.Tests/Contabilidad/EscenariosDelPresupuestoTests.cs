@@ -69,6 +69,15 @@ public class EscenariosDelPresupuestoTests : PruebaDelKit
     }
 
     [Fact]
+    public void Volver_a_la_lista_no_deja_la_ventana_sin_escenario()
+    {
+        var c = Abrir(out var estado);
+        c.FindAll("button").Single(b => b.TextContent.Trim() == "Todos los escenarios").Click();
+        c.WaitForAssertion(() => estado.Abierto.Should().BeNull());
+        c.WaitForAssertion(() => Botones(c).Should().Contain("Nuevo escenario").And.NotContain("Todos los escenarios"));
+    }
+
+    [Fact]
     public async Task Calcular_guarda_antes_lo_escrito_y_manda_la_revision_que_se_leyo()
     {
         var e = Estado();

@@ -1,7 +1,9 @@
 @inject NavigationManager Navigation
 @inject DescargaDeArchivos Descargas
+@implements IDisposable
 @* Feature 042, P3: los ocho informes del presupuesto. Qué informes hay y qué columnas tiene cada uno lo dice el servidor; qué opciones se ofrecen,
    OpcionesDeInforme. Un clic en la cuenta abre su libro auxiliar del mismo período; en Desviaciones, su explicación. *@
+<div class="presupuesto-seccion">
 <FiltrosDeInforme Modelo="@Estado.Filtros" Aplicar="@ConsultarAsync" Ocupado="@Estado.Carga.Activa" MostrarFechas="false" MostrarTercero="false" MostrarDocumentoCruce="false"
                   MostrarComprobante="false" MostrarNivel="true" MostrarIncluirCierre="false">
     <ControlesFijos>
@@ -80,6 +82,7 @@
     <TablaDeReporte Tabla="@Estado.Tabla" FilasClicables="true" EsClicable="@(f => Estado.RutaDelLibro(f) is not null)" FilaElegida="@Elegir" Paginar="true"
                     TextoSinTabla="Elija el informe y pulse «Consultar»." TextoSinFilas="@(Estado.Vista == O.Desviaciones ? "Ninguna cuenta pasa los límites en este período." : "No hay nada que mostrar con estos filtros.")" />
 </IndicadorDeCarga>
+</div>
 
 <ColumnasDelInforme @bind-Visible="_columnas" Estado="@Estado" />
 <VistasDelInforme @bind-Visible="_vistas" Estado="@Estado" />
@@ -102,8 +105,14 @@
     private bool _columnas, _vistas, _explicar;
     private FilaReporteDto? _fila;
 
+    // Consultan también las ventanas de columnas, vistas y explicación: sin escuchar el trabajo, el velo y los botones se quedaban como al empezar.
+    private void Repintar() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Estado.Carga.Cambio -= Repintar;
+
     protected override async Task OnInitializedAsync()
     {
+        Estado.Carga.Cambio += Repintar;
         await Task.WhenAll(Estado.IniciarAsync(), Escenarios.AnioLeido == Presupuesto.Anio ? Task.CompletedTask : Escenarios.CargarAsync());
         if (Estado.Tabla is null) await Estado.ConsultarAsync();
     }

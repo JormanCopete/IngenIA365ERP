@@ -43,17 +43,29 @@ public sealed class PresupuestoRecorrido(ProductoCompleto producto, ITestOutputH
         var mes = Pagina.Locator("[data-linea] input").First;
         await mes.FillAsync("120000");
         await mes.BlurAsync();
-        await Pagina.Locator("button", new() { HasText = "Guardar 1 cambios" }).ClickAsync();
+        await Pagina.Locator("button:visible", new() { HasText = "Guardar 1 cambio" }).ClickAsync();
         await AvisoAsync("Presupuesto guardado");
         await FotoAsync("elaborar");
 
         await PestanaAsync("Escenarios");
+        await Pagina.Locator("button:visible", new() { HasText = "Nuevo escenario" }).ClickAsync();
+        var nuevo = await DialogoAbiertoAsync("«Nuevo escenario»");
+        await nuevo.Locator("button", new() { HasText = "Crear" }).ClickAsync();
+        await Pagina.Locator("button:visible", new() { HasText = "Poner las sugeridas" }).ClickAsync();
+        var ipc = Pagina.Locator(".kit-campo", new() { HasText = "IPC %" }).Locator("input").First;
+        await ipc.FillAsync("5.2");
+        await ipc.BlurAsync();
+        await FotoAsync("escenario");
+        // Cambiar un dato enciende «Guardar», que está fuera del formulario.
+        await Pagina.Locator("button:visible", new() { HasText = "Guardar" }).First.ClickAsync();
+        await Expect(Pagina.Locator("button:visible", new() { HasText = "Todos los escenarios" })).ToBeEnabledAsync();
+        await Pagina.Locator("button:visible", new() { HasText = "Todos los escenarios" }).ClickAsync();
         await FotoAsync("escenarios");
 
         await PestanaAsync("Informes");
-        await Expect(Pagina.Locator("td.tono-aviso, td.tono-alerta, td.tono-ok").First).ToBeVisibleAsync();
+        await Expect(Pagina.Locator("td.tono-aviso:visible, td.tono-alerta:visible, td.tono-ok:visible").First).ToBeVisibleAsync();
         await FotoAsync("ejecucion");
-        await Pagina.Locator("button", new() { HasText = "Columnas" }).ClickAsync();
+        await Pagina.Locator("button:visible", new() { HasText = "Columnas" }).ClickAsync();
         var columnas = await DialogoAbiertoAsync("«Columnas del informe»");
         await FotoAsync("columnas");
         await columnas.Locator("button", new() { HasText = "Las de siempre" }).ClickAsync();
@@ -61,7 +73,7 @@ public sealed class PresupuestoRecorrido(ProductoCompleto producto, ITestOutputH
 
         await IrAsync("/contabilidad/presupuesto?pestana=informes&vista=deviations");
         await ListaAsync();
-        await Pagina.Locator("tr.clicable").First.ClickAsync();
+        await Pagina.Locator("tr.clicable:visible").First.ClickAsync();
         var explicacion = await DialogoAbiertoAsync("la explicación");
         await explicacion.Locator("textarea").FillAsync("Contrato pagado por anticipado");
         await FotoAsync("explicacion");

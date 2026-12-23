@@ -57,5 +57,17 @@ public static class Sesion
     }
 
     /// <summary>Ninguna zona espera datos: .zona-cargable.esta-cargando es el IndicadorDeCarga de la aplicación mientras espera.</summary>
-    public static Task SinIndicadoresAsync(IPage pagina) => pagina.WaitForFunctionAsync("() => !document.querySelector('.zona-cargable.esta-cargando')");
+    public static async Task SinIndicadoresAsync(IPage pagina)
+    {
+        try
+        {
+            await pagina.WaitForFunctionAsync("() => !document.querySelector('.zona-cargable.esta-cargando')");
+        }
+        catch (TimeoutException)
+        {
+            var zonas = await pagina.EvaluateAsync<string[]>(
+                "() => [...document.querySelectorAll('.zona-cargable.esta-cargando')].map(z => (z.offsetParent ? 'a la vista' : 'oculta') + ' en «' + (z.parentElement?.className ?? '') + '»: ' + z.textContent.trim().replace(/\\s+/g, ' ').slice(0, 160))");
+            throw new Xunit.Sdk.XunitException("Una zona se quedó cargando:\n" + string.Join("\n", zonas));
+        }
+    }
 }

@@ -1,5 +1,6 @@
 @inject ContabilidadClient Contabilidad
 @* Feature 042: de entrada, cómo va el año. Son los mismos informes, con menos renglones: aquí no se calcula nada. *@
+<div class="presupuesto-seccion">
 @if (Presupuesto.Presupuesto is { } p)
 {
     <div class="toolbar">
@@ -8,7 +9,7 @@
             <strong>@(p.Existe ? $"v{p.Version} · {(p.SubmittedAt is null ? p.EstadoTexto : "Enviado para aprobación")}" : "Sin presupuesto")</strong>
             @if (p.SubmittedAt is not null) { <span class="texto-tenue">Lo envió @p.SubmittedBy</span> }
         </div>
-        <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="A" Obligatorio="true" Opciones="@MesesDelPresupuesto.Opciones" Valor="@_mes" ValorChanged="@(m => { _mes = m; return LeerAsync(); })" />
+        <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Hasta" Obligatorio="true" Opciones="@MesesDelPresupuesto.Opciones" Valor="@_mes" ValorChanged="@(m => { _mes = m; return LeerAsync(); })" />
         @if (p.Version > 1) { <Boton Texto="Qué cambió con la versión anterior" Icono="e-icons e-changes-track" AlPulsar="@(() => AbrirInforme.InvokeAsync(O.Comparativo))" /> }
     </div>
 }
@@ -24,6 +25,7 @@
     </div>
     <TablaDeReporte Tabla="@_desviaciones" MostrarTitulo="false" MostrarNotas="false" TextoSinTabla="" TextoSinFilas="Ninguna cuenta pasa los límites." />
 </IndicadorDeCarga>
+</div>
 
 @code {
     private const int Cuantas = 10;
@@ -34,20 +36,20 @@
 
     private readonly EstadoDeCarga _carga = new();
     private TablaReporteDto? _ejecucion, _cierre, _desviaciones;
-    private int _mes, _anioLeido, _versionLeida, _desviadas;
-    private string? _error;
+    private int _mes, _anioLeido, _desviadas;
+    private string? _error, _revisionLeida;
 
     protected override Task OnParametersSetAsync()
     {
+        if (Presupuesto.Presupuesto is null) return Task.CompletedTask;
         // Del año en curso, el último mes terminado; de otro, el año completo.
         if (_anioLeido != Presupuesto.Anio) _mes = Presupuesto.Anio == DateTime.Today.Year ? Math.Max(1, DateTime.Today.Month - 1) : 12;
-        var version = Presupuesto.Presupuesto?.Version ?? 0;
-        return _anioLeido == Presupuesto.Anio && _versionLeida == version ? Task.CompletedTask : LeerAsync();
+        return _anioLeido == Presupuesto.Anio && _revisionLeida == Presupuesto.Presupuesto?.Revision ? Task.CompletedTask : LeerAsync();
     }
 
     private async Task LeerAsync()
     {
-        (_anioLeido, _versionLeida, _error) = (Presupuesto.Anio, Presupuesto.Presupuesto?.Version ?? 0, null);
+        (_anioLeido, _revisionLeida, _error) = (Presupuesto.Anio, Presupuesto.Presupuesto?.Revision, null);
         using var carga = _carga.Iniciar();
         var periodo = $"from={_anioLeido}-01-01&to={new DateOnly(_anioLeido, _mes, DateTime.DaysInMonth(_anioLeido, _mes)):yyyy-MM-dd}";
         var ejecucion = Contabilidad.InformeDePresupuestoAsync(O.Ejecucion, $"{periodo}&level=1");

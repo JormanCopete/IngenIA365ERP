@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using IngenIA365ERP.API.IntegrationTests.Identity;
@@ -103,7 +104,13 @@ public class PresupuestoFlexibleTests(CentralIdentityApiFixture fx)
 
         // Con responsables: se envía, enviado no se edita, y devuelto trae el motivo.
         var hoy = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
-        await Bien(HttpMethod.Post, $"{Ruta}/parameters/Presupuesto.UsaResponsables/versions", new { value = "true", validFrom = hoy, reason = "Prueba" });
+        using (var pedido = new HttpRequestMessage(HttpMethod.Post, $"{Ruta}/parameters/Presupuesto.UsaResponsables/versions") { Content = JsonContent.Create(new { value = "true", validFrom = hoy, reason = "Prueba" }) })
+        {
+            pedido.Headers.Authorization = new("Bearer", admin);
+            pedido.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            var r = await http.SendAsync(pedido);
+            r.IsSuccessStatusCode.Should().BeTrue(await r.Content.ReadAsStringAsync());
+        }
         (await GetAsync(http, admin, $"{Ruta}/settings")).GetProperty("usesOwners").GetBoolean().Should().BeTrue();
         (await Falla(HttpMethod.Post, $"{Ruta}/{Anio + 1}/approve?revision={Revision(pasado)}", null)).Should().Be("Accounting.Budget.NotSubmitted");
         var enviado = await Bien(HttpMethod.Post, $"{Ruta}/{Anio + 1}/submit", new { revision = Revision(pasado) });

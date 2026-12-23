@@ -1,7 +1,8 @@
 @inject PermisosDelUsuario Permisos
 @{ var e = Estado.Abierto!; }
+<div class="presupuesto-seccion">
 <div class="toolbar">
-    <Boton Texto="Todos los escenarios" Icono="e-icons e-arrow-left" Deshabilitado="@Estado.Sucio" title="@(Estado.Sucio ? "Guarde o deshaga primero" : null)" AlPulsar="@Estado.Cerrar" />
+    <Boton Texto="Todos los escenarios" Icono="e-icons e-arrow-left" Deshabilitado="@Estado.Sucio" title="@(Estado.Sucio ? "Guarde o deshaga primero" : null)" AlPulsar="@(() => { Estado.Cerrar(); return AlCerrar.InvokeAsync(); })" />
     <div class="info-card"><span class="label">Escenario</span><strong>@e.Summary.Name</strong>
         <span class="texto-tenue">@(e.Summary.CalculatedAt is { } c ? $"Calculado el {c.ToLocalTime():dd/MM/yyyy HH:mm}" : "Sin calcular")</span></div>
     <div class="info-card"><span class="label">Ingresos</span><strong>@Pesos(e.Summary.Income)</strong></div>
@@ -16,11 +17,11 @@
 }
 
 <Pestanas Elegida="@_pestana" ElegidaChanged="@(p => _pestana = p)">
-    <Pestana Titulo="Datos y reglas" Aviso="@Estado.Sucio" Cargando="@Estado.Carga.Activa">
-        <DatosDelEscenario @ref="_datos" Estado="@Estado" Editable="@_puedeEditar" />
+    <Pestana Titulo="Datos y reglas" Aviso="@Estado.Sucio">
+        <DatosDelEscenario @ref="_datos" Estado="@Estado" Editable="@_puedeEditar" AlCambiar="@StateHasChanged" />
     </Pestana>
-    <Pestana Titulo="Valores" Aviso="@(e.Summary.Pending > 0)" Cargando="@Estado.Carga.Activa">
-        <LineasDelEscenario Estado="@Estado" Editable="@_puedeEditar" />
+    <Pestana Titulo="Valores" Aviso="@(e.Summary.Pending > 0)">
+        <LineasDelEscenario Estado="@Estado" Editable="@_puedeEditar" AlCambiar="@StateHasChanged" />
     </Pestana>
 </Pestanas>
 
@@ -37,6 +38,7 @@
         <Accion Texto="Eliminar" Icono="e-icons e-trash" Variante="VarianteDeBoton.Peligro" AlPulsar="@(() => _eliminar = true)" />
     </BarraDeAcciones>
 }
+</div>
 
 <PasarAlPresupuesto Estado="@Estado" @bind-Visible="_convertir" />
 
@@ -53,7 +55,7 @@
     <ChildContent><p>Se elimina «@e.Summary.Name» con sus reglas y valores. Lo que ya pasó al presupuesto sigue allá.</p></ChildContent>
     <Pie>
         <Boton Texto="Cancelar" AlPulsar="@(() => _eliminar = false)" />
-        <Boton Texto="Eliminar" Variante="VarianteDeBoton.Peligro" AlPulsar="@(async () => { await Estado.EliminarAsync(); })" />
+        <Boton Texto="Eliminar" Variante="VarianteDeBoton.Peligro" AlPulsar="@(async () => { if (await Estado.EliminarAsync()) await AlCerrar.InvokeAsync(); })" />
     </Pie>
 </Dialogo>
 
@@ -61,6 +63,11 @@
 
 @code {
     [Parameter, EditorRequired] public EstadoDeLosEscenarios Estado { get; set; } = default!;
+    /// <summary>Se cerró o se eliminó: quien lo contiene vuelve a la lista.</summary>
+    [Parameter] public EventCallback AlCerrar { get; set; }
+
+    /// <summary>Un botón de aquí cierra el escenario y Blazor repinta primero este componente, que ya no tiene qué mostrar.</summary>
+    protected override bool ShouldRender() => Estado.Abierto is not null;
 
     private DatosDelEscenario? _datos;
     private int _pestana;

@@ -1,5 +1,6 @@
 @inject PermisosDelUsuario Permisos
 @* Feature 042: armar el presupuesto. Tres caminos que llegan a la misma grilla y se combinan: archivo, copia y digitar. *@
+<div class="presupuesto-seccion">
 @if (Estado.Presupuesto is { } p)
 {
     <div class="toolbar">
@@ -9,7 +10,7 @@
             @if (p.EstaAprobado && p.ApprovedAt is { } cuando) { <span class="texto-tenue">Aprobado por @p.ApprovedBy el @cuando.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span> }
             @if (!string.IsNullOrWhiteSpace(p.ChangeReason)) { <span class="texto-tenue">Motivo: @p.ChangeReason</span> }
         </div>
-        <div class="info-card"><span class="label">Total del año</span><strong>@MedidasDelKit.TextoDe(Estado.Total, FormatoDeColumna.Dinero)</strong><span class="texto-tenue">@Estado.Lineas.Count filas</span></div>
+        <div class="info-card"><span class="label">Total del año</span><strong>@MedidasDelKit.TextoDe(Estado.Total, FormatoDeColumna.Dinero)</strong><span class="texto-tenue">@Estado.Lineas.Count @(Estado.Lineas.Count == 1 ? "fila" : "filas")</span></div>
         @if (Estado.VersionVista is not null) { <Boton Texto="Volver a la vigente" Icono="e-icons e-arrow-left" AlPulsar="@(() => Estado.CargarAsync(null))" /> }
         @if (p.Versions.Count > 0) { <Boton Texto="@($"Versiones ({p.Versions.Count})")" Icono="e-icons e-history" AlPulsar="@(() => _versiones = true)" /> }
     </div>
@@ -45,20 +46,20 @@
             <PermissionGate Required="Accounting.Budget.Manage">
                 <Boton Texto="Copiar otro presupuesto" Icono="e-icons e-copy" Deshabilitado="@(p.EstaAprobado || Estado.Sucio)" AlPulsar="@AbrirCopia" />
                 <Boton Texto="Cambiar en bloque" Icono="e-icons e-edit" Deshabilitado="@(Estado.Lineas.Count == 0)" AlPulsar="@(() => _bloque = true)" />
-                <Boton Texto="Deshacer" Icono="e-icons e-undo" Deshabilitado="@(!Estado.PuedeDeshacer)" AlPulsar="@Estado.Deshacer" />
+                <Boton Texto="Deshacer" Icono="e-icons e-undo" Deshabilitado="@(!Estado.PuedeDeshacer)" AlPulsar="@(() => { Estado.Deshacer(); return AvisarAsync(); })" />
             </PermissionGate>
         </div>
     }
 
     <PermissionGate Required="Accounting.Budget.Manage">
-        <ChildContent><ValoresDelFormulario @ref="_valores"><LineasDelPresupuesto Estado="@Estado" Editable="@Estado.Editable" /></ValoresDelFormulario></ChildContent>
+        <ChildContent><ValoresDelFormulario @ref="_valores"><LineasDelPresupuesto Estado="@Estado" Editable="@Estado.Editable" AlCambiar="@AvisarAsync" /></ValoresDelFormulario></ChildContent>
         <Fallback><LineasDelPresupuesto Estado="@Estado" Editable="false" /></Fallback>
     </PermissionGate>
 
     @if (Estado.Editable)
     {
         <BarraDeAcciones Titulo="Acciones del presupuesto" Deshabilitada="@Estado.Guardado.Activa">
-            <Accion Texto="@(Estado.Sucio ? $"Guardar {Estado.Cambios} cambios" : "Guardar")" TextoOcupado="Guardando…" Icono="e-icons e-save"
+            <Accion Texto="@(Estado.Sucio ? Estado.Cambios == 1 ? "Guardar 1 cambio" : $"Guardar {Estado.Cambios} cambios" : "Guardar")" TextoOcupado="Guardando…" Icono="e-icons e-save"
                     Variante="@(Estado.Sucio ? VarianteDeBoton.Principal : VarianteDeBoton.Secundario)" Deshabilitado="@(!Estado.Sucio)" AlPulsar="@GuardarAsync" data-principal />
             @if (p.EsBorrador && Estado.Reglas.UsesOwners)
             {
@@ -80,6 +81,7 @@
         </BarraDeAcciones>
     }
 }
+</div>
 
 <Dialogo @bind-Visible="_devolver" Titulo="Devolver para corregir" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
     <ChildContent><CampoNota Etiqueta="Qué hay que corregir" Obligatorio="true" Maximo="200" @bind-Valor="_motivo" AlEscribir="@((string? t) => _motivo = t)" /></ChildContent>
@@ -100,15 +102,7 @@
     </Pie>
 </Dialogo>
 
-<Dialogo @bind-Visible="_aprobar" Titulo="@($"Aprobar el presupuesto {Estado.Anio}")" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
-    <ChildContent>
-        <p>Total del año: <b>@MedidasDelKit.TextoDe(Estado.Total, FormatoDeColumna.Dinero)</b> en @Estado.Lineas.Count filas. Después de aprobarlo, todo cambio pide un motivo y crea otra versión.</p>
-    </ChildContent>
-    <Pie>
-        <Boton Texto="Cancelar" AlPulsar="@(() => _aprobar = false)" />
-        <Boton Texto="Aprobar" Variante="VarianteDeBoton.Principal" AlPulsar="@(async () => { await Estado.AprobarAsync(); _aprobar = false; })" data-principal />
-    </Pie>
-</Dialogo>
+<AprobarPresupuesto Estado="@Estado" @bind-Visible="_aprobar" />
 
 <Dialogo @bind-Visible="_copiar" Titulo="Copiar otro presupuesto" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
     <ChildContent>
@@ -146,6 +140,10 @@
 
 @code {
     [Parameter, EditorRequired] public EstadoDelPresupuesto Estado { get; set; } = default!;
+    /// <summary>Cambió algo sin guardar: la ventana lo marca en la pestaña.</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
+    private Task AvisarAsync() => AlCambiar.InvokeAsync();
     
     private ValoresDelFormulario? _valores, _valoresDeCopia;
     private bool _pedirMotivo, _aprobar, _copiar, _bloque, _versiones, _puedeAprobar, _devolver;
@@ -158,7 +156,7 @@
     private async Task GuardarAsync()
     {
         if (_valores is { } valores && await valores.FaltaCorregirAsync()) return;
-        if (!Estado.PideMotivo) { await Estado.GuardarAsync(null); return; }
+        if (!Estado.PideMotivo) { await Estado.GuardarAsync(null); await AvisarAsync(); return; }
         _motivo = null;
         _pedirMotivo = true;
     }
@@ -174,6 +172,7 @@
     {
         await Estado.GuardarAsync(_motivo);
         _pedirMotivo = false;
+        await AvisarAsync();
     }
 
     private void AbrirCopia()

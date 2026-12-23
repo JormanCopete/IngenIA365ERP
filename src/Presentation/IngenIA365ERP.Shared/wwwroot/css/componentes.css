@@ -1220,6 +1220,10 @@ input[type="checkbox"], input[type="radio"] {
 .migas .miga-separador { color: var(--texto-tenue); }
 .migas .miga-actual { font-weight: var(--peso-medio); }
 /* Filas que llevan a otro nivel o a un comprobante: se ven como enlace al pasar el mouse. */
+/* 042: el presupuesto. Los doce meses no caben: cada valor conserva un ancho en el que se lee y la tabla se desplaza de lado. */
+.presupuesto-seccion { display: flex; flex-direction: column; gap: var(--gap-md); }
+.presupuesto-seccion > * { min-width: 0; }
+.presupuesto-seccion .kit-lineas .campo-valor { width: 7.5rem; min-width: 7.5rem; }
 .data-grid td.tono-ok { color: var(--exito-texto); }
 .data-grid td.tono-aviso { color: var(--alerta-texto); font-weight: var(--peso-medio); }
 .data-grid td.tono-alerta { color: var(--peligro-texto); font-weight: var(--peso-medio); }

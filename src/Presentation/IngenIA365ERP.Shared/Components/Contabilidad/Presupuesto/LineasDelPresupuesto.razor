@@ -1,5 +1,6 @@
 @* Feature 042: las filas del presupuesto. Se digita por mes, por trimestre o por año (al digitar un trimestre o el año se reparte como ya venía); «Por
    niveles» suma por clase, grupo y cuenta. Se ve una página a la vez: cada fila lleva hasta doce campos. *@
+<div class="presupuesto-seccion">
 @if (Editable)
 {
     <div class="toolbar">
@@ -46,7 +47,7 @@ else
     var filtradas = Estado.Filtradas;
     var pagina = filtradas.Skip((_pagina - 1) * _tamano).Take(_tamano).ToList();
     <LineasDeDocumento @key="_vista" TLinea="LineaDelPresupuesto" Lineas="@pagina" Editable="@Editable" Entrada="@Entrada" Prefijo="presupuesto" ConPie="false"
-                       SinLineas="@SinLineas" EnAlerta="@(l => l.Choca)" AlQuitar="@(i => Estado.Quitar(pagina[i]))" Siguiente="@(i => SiguienteDe(i, pagina.Count))"
+                       SinLineas="@SinLineas" EnAlerta="@(l => l.Choca)" Cambio="@AlCambiar" AlQuitar="@(i => QuitarAsync(pagina[i]))" Siguiente="@(i => SiguienteDe(i, pagina.Count))"
                        Huella="@(l => (l.OrigenTexto, l.Choca, l.Total))">
         <ColumnaDeLinea TLinea="LineaDelPresupuesto" Titulo="Cuenta"><span class="codigo">@context.AccountCode</span> @context.AccountName</ColumnaDeLinea>
         <ColumnaDeLinea TLinea="LineaDelPresupuesto" Titulo="Sucursal y centro" Valor="@(l => l.Alcance)" />
@@ -60,10 +61,11 @@ else
         </ColumnaDeLinea>
     </LineasDeDocumento>
     <p>
-        <b>@filtradas.Count</b> filas@(Estado.HayFiltros ? $" de {Estado.Lineas.Count}" : "") · total <b>@MedidasDelKit.TextoDe(filtradas.Sum(l => l.Total), FormatoDeColumna.Dinero)</b>
+        <b>@filtradas.Count</b> @(filtradas.Count == 1 ? "fila" : "filas")@(Estado.HayFiltros ? $" de {Estado.Lineas.Count}" : "") · total <b>@MedidasDelKit.TextoDe(filtradas.Sum(l => l.Total), FormatoDeColumna.Dinero)</b>
     </p>
     <PaginadorDeFilas Total="@filtradas.Count" @bind-Pagina="_pagina" @bind-Tamano="_tamano" />
 }
+</div>
 
 @code {
     private const string Entrada = "presupuesto-cuenta";
@@ -79,6 +81,8 @@ else
 
     [Parameter, EditorRequired] public EstadoDelPresupuesto Estado { get; set; } = default!;
     [Parameter] public bool Editable { get; set; }
+    /// <summary>Se digitó, se agregó o se quitó algo: los totales y el botón de guardar están fuera de este componente.</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
 
     private CuentaBuscadaDto? _cuenta;
     private Guid? _sucursal, _centro;
@@ -107,6 +111,13 @@ else
         _pagina = 1;
         Estado.LimpiarFiltros();
         if (_vista == PorNiveles) _vista = (int)VistaDelPresupuesto.Mensual;
+        await AlCambiar.InvokeAsync();
+    }
+
+    private Task QuitarAsync(LineaDelPresupuesto linea)
+    {
+        Estado.Quitar(linea);
+        return AlCambiar.InvokeAsync();
     }
 
     private IEnumerable<ColumnaDeValor> ColumnasDeValor()

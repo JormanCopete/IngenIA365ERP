@@ -1,4 +1,5 @@
 @{ var c = Estado.Configuracion; }
+<div class="presupuesto-seccion">
 <ValoresDelFormulario @ref="_valores">
 <h3>1. La historia que se usa</h3>
 <div class="rejilla-campos">
@@ -63,6 +64,7 @@
         <Boton Texto="Quitar" Pequeno="true" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Cambiar(() => c.Reglas.Remove(context)))" />
     </ColumnaDeDetalle>
 </TablaDeDetalle>
+</div>
 
 <ReglaDelEscenario @bind-Visible="_regla" Original="@_original" Estado="@Estado" AlAceptar="@Poner" />
 
@@ -79,6 +81,9 @@
     private int Anio => Estado.Presupuesto.Anio;
     private List<OpcionDeLista<int>> Anios => [.. Enumerable.Range(1, 10).Select(n => Anio - n).Append(Estado.Configuracion.DesdeAnio).Distinct().OrderDescending().Select(a => new OpcionDeLista<int>(a, a.ToString()))];
 
+    /// <summary>Hay algo sin guardar: los botones están en quien lo contiene.</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
     /// <summary>Verdadero si hay un valor que no se entiende: quien guarda o calcula pregunta primero.</summary>
     public Task<bool> FaltaCorregirAsync(string queNoSeHizo) => _valores.FaltaCorregirAsync(queNoSeHizo);
 
@@ -86,6 +91,7 @@
     {
         cambio();
         Estado.Tocar();
+        _ = AlCambiar.InvokeAsync();
     }
 
     private void Abrir(ReglaDeEscenarioDto? regla)
