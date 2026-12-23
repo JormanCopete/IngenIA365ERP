@@ -10,7 +10,7 @@ digita, copia, carga desde archivo y muestra la ejecución.
 | `Accounting.Budget.View` | Ver el presupuesto, los escenarios y los informes. |
 | `Accounting.Budget.Manage` | Digitar, copiar, armar escenarios, enviar para aprobación y explicar desviaciones. |
 | `Accounting.Budget.Import` | Cargar el presupuesto o el histórico desde un archivo. |
-| `Accounting.Budget.Approve` | Aprobar o devolver. |
+| `Accounting.Budget.Approve` | Aprobar o devolver. Al aprobar otra versión se ve antes qué cambia con la anterior. |
 | `Accounting.Budget.Configure` | Límites, responsables y vistas compartidas. |
 | `Accounting.Reports.Export` | Descargar los informes en Excel, PDF o Word. |
 
