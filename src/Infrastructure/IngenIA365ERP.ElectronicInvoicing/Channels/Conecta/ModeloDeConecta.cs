@@ -187,7 +187,11 @@ public sealed record PanoramaDelCanalConecta(
 
 /// <summary><c>TenantDetail</c> (<c>GET /v1/tenants/{id}</c>), lo que el ERP lee.</summary>
 public sealed record TenantConecta(Guid Id, string Nit, string? Dv, string LegalName, string Environment, IReadOnlyList<string>? MissingToIssue,
-    IReadOnlyList<ResolucionConecta>? Resolutions = null);
+    IReadOnlyList<ResolucionConecta>? Resolutions = null)
+{
+    /// <summary>Lo que falta para emitir nómina; nulo si esa versión de Conecta todavía no lo informa.</summary>
+    public IReadOnlyList<string>? MissingForPayroll { get; init; }
+}
 
 /// <summary><c>NumberingResolutionSummary</c>, lo que el ERP lee: el prefijo y si recibe el número del emisor (pedido D1).</summary>
 public sealed record ResolucionConecta(string Prefix, bool ClientAssignsNumber, long RangeFrom, long RangeTo, long CurrentNumber);

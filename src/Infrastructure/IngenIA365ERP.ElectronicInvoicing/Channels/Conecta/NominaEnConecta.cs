@@ -130,7 +130,9 @@ public sealed class NominaEnConecta(
         var problemas = new List<string>();
         if (!TraductorDeResultadosConecta.MismoAmbiente(target.Environment, t.Environment))
             problemas.Add($"La cooperativa en Conecta está en {t.Environment} y aquí se eligió {TraductorDeResultadosConecta.Ambiente(target.Environment)}.");
-        problemas.AddRange((t.MissingToIssue ?? []).Select(m => $"Conecta dice que le falta: {m}"));
+        // MissingToIssue es de las facturas, que pueden ir por otro canal: no dice si la nómina puede salir.
+        if (t.MissingForPayroll is null) problemas.Add("Esta versión de Conecta no informa si la nómina electrónica está lista: hay que actualizarla.");
+        else problemas.AddRange(t.MissingForPayroll.Select(m => $"Conecta dice que le falta para la nómina: {m}"));
         return new PayrollGatewayCheck(problemas.Count == 0, $"{t.LegalName} · NIT {t.Nit} · {t.Environment}", problemas);
     }
 

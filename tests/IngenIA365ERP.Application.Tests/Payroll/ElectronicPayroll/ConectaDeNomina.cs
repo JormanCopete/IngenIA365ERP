@@ -40,6 +40,7 @@ public sealed class ConectaDeNomina : HttpMessageHandler
     public string? MensajeDian { get; set; }
     public string Ambiente { get; set; } = "Habilitation";
     public HashSet<string> SinArchivo { get; } = [];
+    public string[]? FaltaParaNomina { get; set; } = [];
 
     /// <summary>Lo que hace la próxima entrega en vez de responder bien. «Después» crea el documento y luego falla.</summary>
     public Queue<Func<HttpResponseMessage>> AntesDeCrear { get; } = new();
@@ -55,7 +56,7 @@ public sealed class ConectaDeNomina : HttpMessageHandler
         var ruta = request.RequestUri!.AbsolutePath;
         if (ruta.EndsWith("/token", StringComparison.Ordinal)) return Json(HttpStatusCode.OK, new { access_token = "t", expires_in = 900 });
         if (ruta.StartsWith("/v1/tenants/", StringComparison.Ordinal))
-            return Json(HttpStatusCode.OK, new { id = Guid.NewGuid(), nit = "900123456", legalName = "Cooperativa de prueba", environment = Ambiente, missingToIssue = Array.Empty<string>() });
+            return Json(HttpStatusCode.OK, new { id = Guid.NewGuid(), nit = "900123456", legalName = "Cooperativa de prueba", environment = Ambiente, missingToIssue = Array.Empty<string>(), missingForPayroll = FaltaParaNomina });
         if (request.Method == HttpMethod.Post) return Emitir(ruta, request, await request.Content!.ReadAsStringAsync(ct));
 
         var partes = ruta.Split('/', StringSplitOptions.RemoveEmptyEntries);

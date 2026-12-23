@@ -55,6 +55,21 @@ public class TransmitirNominaElectronicaTests
     }
 
     [Fact]
+    public async Task Probar_la_conexion_dice_lo_que_falta_para_la_nomina_y_no_lo_de_las_facturas()
+    {
+        var destino = new PayrollGatewayTarget(Domain.Enums.Dian.DianEnvironment.Testing, "QA", Guid.Parse("11111111-2222-3333-4444-555555555555"));
+        (await _t.Servicio.CheckAsync(destino, default)).Ok.Should().BeTrue();
+
+        _t.Conecta.FaltaParaNomina = ["software de nómina"];
+        var falta = await _t.Servicio.CheckAsync(destino, default);
+        falta.Ok.Should().BeFalse();
+        falta.Problems.Should().ContainSingle().Which.Should().Contain("software de nómina");
+
+        _t.Conecta.FaltaParaNomina = null;
+        (await _t.Servicio.CheckAsync(destino, default)).Problems.Should().ContainSingle().Which.Should().Contain("actualizarla");
+    }
+
+    [Fact]
     public async Task Nada_sale_sin_que_la_responsable_lo_pida()
     {
         await _t.P.GenerarAsync();
