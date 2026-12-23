@@ -65,7 +65,13 @@ func (u usuarioWebAuthn) WebAuthnID() []byte {
 	return b
 }
 func (u usuarioWebAuthn) WebAuthnName() string {
-	return u.cuenta.DocumentType + " " + enmascararDocumento(u.cuenta.DocumentNumber)
+	if doc := documentoDe(u.cuenta.DocumentType, u.cuenta.DocumentNumber); doc.Tiene() {
+		return doc.Tipo + " " + enmascararDocumento(doc.Numero)
+	}
+	if u.cuenta.LoginEmail != nil {
+		return enmascararCorreo(*u.cuenta.LoginEmail)
+	}
+	return "Cuenta365"
 }
 func (u usuarioWebAuthn) WebAuthnDisplayName() string {
 	return strings.TrimSpace(u.cuenta.FirstNames + " " + u.cuenta.LastNames)
@@ -258,7 +264,7 @@ func (s *Servicio) verificarIngresoConPasskey(w http.ResponseWriter, r *http.Req
 		sobre.Escribir(w, ErrPasskeyInvalida)
 		return
 	}
-	if cuenta.Status != "active" {
+	if !puedeIngresar(cuenta) {
 		sobre.Escribir(w, ErrCuentaBloqueada)
 		return
 	}

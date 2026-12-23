@@ -1,0 +1,105 @@
+@using IngenIA365ERP.Shared.Services.Canal
+@inject Cuenta365Client Cuenta365
+@inject INotificationService Notification
+
+@* Feature 039 (T036; research R12, R13): los términos y la política de datos que acepta quien se registra gratis en Cuenta365. De esos datos
+   responde la plataforma, no una cooperativa. Lo publicado no se edita: se publica otra versión y a cada persona se le pide aceptarla. *@
+<p class="texto-apoyo">
+    Los acepta quien crea una cuenta gratuita en Cuenta365, aunque no pertenezca a ninguna cooperativa. Son distintos de los textos de cada
+    cooperativa y debe revisarlos un abogado antes de publicarlos.
+</p>
+@if (!_carga.Activa && _error is null && Faltantes.Count > 0)
+{
+    <p class="texto-apoyo" role="status"><strong>El registro gratuito está cerrado.</strong> Falta publicar: @string.Join(" y ", Faltantes).</p>
+}
+<BarraDeAcciones>
+    @foreach (var tipo in TextosDeLaPlataforma.Tipos)
+    {
+        <Accion Texto="@($"Publicar {EnMinuscula(tipo.Etiqueta)}")" Icono="e-icons e-plus" Deshabilitado="@(_carga.Activa || _error is not null)" AlPulsar="@(() => Nueva(tipo))" />
+    }
+    <Accion Texto="Ver" Icono="e-icons e-eye" Deshabilitado="@(_elegida is null)" AlPulsar="@(() => _verAbierto = true)" />
+</BarraDeAcciones>
+
+<TablaDeDetalle TFila="TextoLegalDePlataformaDto" Filas="@_textos" Cargando="@_carga.Activa" Error="@_error" Elegida="@_elegida"
+                SinFilas="Todavía no se ha publicado ningún texto." AlElegir="@(t => _elegida = t)" AlAbrir="@(t => { _elegida = t; _verAbierto = true; })">
+    <ColumnaDeDetalle Titulo="Texto" Valor="@(t => Etiqueta(t.Kind))" />
+    <ColumnaDeDetalle Titulo="Versión" Valor="@(t => t.Version)" />
+    <ColumnaDeDetalle Titulo="Estado" Valor="@(t => t.Version == Vigente(t.Kind) ? "Vigente" : "Anterior")" />
+    <ColumnaDeDetalle Titulo="Publicada" Valor="@(t => t.PublishedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))" />
+    <ColumnaDeDetalle Titulo="Por" Valor="@(t => t.PublishedBy)" />
+</TablaDeDetalle>
+
+<Dialogo @bind-Visible="_verAbierto" Titulo="@(_elegida is { } e ? $"{Etiqueta(e.Kind)}, versión {e.Version}" : "Texto legal")" Tamano="TamanoDeDialogo.L">
+    <ChildContent><div class="texto-legal-vigente">@_elegida?.Content</div></ChildContent>
+    <Pie><Boton Texto="Cerrar" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => _verAbierto = false)" data-principal /></Pie>
+</Dialogo>
+
+<Dialogo @bind-Visible="_fichaAbierta" Titulo="@($"Publicar {EnMinuscula(_tipo.Etiqueta)}, versión {_version}")" Tamano="TamanoDeDialogo.L"
+         Cargando="@_guardado.Activa" Error="@_errorAlGuardar">
+    <ChildContent>
+        <p class="texto-apoyo">Al publicarla no se puede cambiar. A quien ya tiene cuenta se le pide aceptarla la próxima vez que entre a sus finanzas.</p>
+        <div class="rejilla-campos">
+            <CampoNota Etiqueta="Contenido" Obligatorio="true" Ancho="true" Renglones="16" Maximo="@TextosDeLaPlataforma.MaximoDelContenido" @bind-Valor="_contenido"
+                       Error="@_errorDelContenido" Nota="# título, **negrilla**, - lista, [texto](https://…)." />
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _fichaAbierta = false)" />
+        <Boton Texto="Publicar" TextoOcupado="Publicando…" Variante="VarianteDeBoton.Principal" AlPulsar="@PublicarAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    private readonly EstadoDeCarga _carga = new(), _guardado = new();
+    private IReadOnlyList<TextoLegalDePlataformaDto> _textos = [];
+    private TextoLegalDePlataformaDto? _elegida;
+    private ValorDelCanal _tipo = TextosDeLaPlataforma.Tipos[0];
+    private int _version;
+    private bool _fichaAbierta, _verAbierto;
+    private string? _contenido, _error, _errorAlGuardar, _errorDelContenido;
+
+    private IReadOnlyList<string> Faltantes => [.. TextosDeLaPlataforma.Tipos.Where(t => Vigente(t.Numero) == 0).Select(t => EnMinuscula(t.Etiqueta))];
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private int Vigente(int tipo) => _textos.Where(t => t.Kind == tipo).Select(t => t.Version).DefaultIfEmpty(0).Max();
+
+    private static string Etiqueta(int tipo) => EnumsDelCanal.Etiqueta(TextosDeLaPlataforma.Tipos, tipo);
+
+    private static string EnMinuscula(string texto) => char.ToLowerInvariant(texto[0]) + texto[1..];
+
+    private async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        _error = null;
+        var r = await Cuenta365.TextosLegalesAsync();
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudieron consultar los textos legales."; return; }
+        _textos = r.Value ?? [];
+        _elegida = null;
+    }
+
+    /// <summary>Parte del texto vigente: casi siempre se corrige algo de él.</summary>
+    private void Nueva(ValorDelCanal tipo)
+    {
+        _tipo = tipo;
+        _version = Vigente(tipo.Numero) + 1;
+        _contenido = _textos.FirstOrDefault(t => t.Kind == tipo.Numero && t.Version == _version - 1)?.Content;
+        _errorAlGuardar = _errorDelContenido = null;
+        _fichaAbierta = true;
+    }
+
+    private async Task PublicarAsync()
+    {
+        _errorDelContenido = string.IsNullOrWhiteSpace(_contenido) ? "Escriba el texto." : null;
+        if (_errorDelContenido is not null) return;
+        using (_guardado.Iniciar())
+        {
+            _errorAlGuardar = null;
+            var r = await Cuenta365.PublicarTextoLegalAsync(_tipo.Nombre, _version, _contenido!.Trim());
+            if (!r.IsSuccess) { _errorAlGuardar = r.ErrorMessage ?? "No se pudo publicar."; return; }
+            _fichaAbierta = false;
+            await Notification.SuccessAsync($"Quedó publicada la versión {_version}. Llega a la app en unos cinco minutos.");
+        }
+        await CargarAsync();
+    }
+}

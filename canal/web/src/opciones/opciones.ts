@@ -23,6 +23,8 @@ export const PAGOS = 'payments'
 export const DOCUMENTOS = 'documents'
 export const CREDITO = 'credit'
 export const SERVICIOS_DEL_VEHICULO = 'vehicle-services'
+/** De la plataforma, no de una entidad: «Mis finanzas» (M2). */
+export const MIS_FINANZAS = 'finances'
 
 /** Código con el que el servicio niega una opción que la entidad apagó. */
 export const CODIGO_OPCION_NO_DISPONIBLE = 'Canal.Opcion.NoDisponible'
@@ -36,6 +38,9 @@ const PANTALLAS = new Map<string, string>([
   [CREDITO, '/cooperativa/credito'],
   [SERVICIOS_DEL_VEHICULO, '/cooperativa/servicios'],
 ])
+
+/** Pantalla de cada opción de la plataforma. */
+const PANTALLAS_DE_LA_PLATAFORMA = new Map<string, string>([[MIS_FINANZAS, '/finanzas']])
 
 /** Dominio de un enlace que se puede abrir (sólo https); `null` si no. */
 export function dominioDe(url: string | null | undefined): string | null {
@@ -52,7 +57,7 @@ export function dominioDe(url: string | null | undefined): string | null {
 /** A dónde lleva una opción; `null` si esta versión no sabe abrirla. */
 export function destinoDe(o: Opcion, zona: Zona): DestinoDeOpcion | null {
   if (o.kind === 'System') {
-    const ruta = zona === 'entidad' ? PANTALLAS.get(o.code) : undefined
+    const ruta = (zona === 'entidad' ? PANTALLAS : PANTALLAS_DE_LA_PLATAFORMA).get(o.code)
     return ruta ? { tipo: 'ruta', ruta } : null
   }
   if (o.kind === 'Page') {

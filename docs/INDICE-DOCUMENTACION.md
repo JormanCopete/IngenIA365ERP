@@ -277,7 +277,7 @@ como dato por el maestro.
 
 ### Feature 021: Canal digital del asociado (CONSTRUIDA — fases 1 a 18; en develop desde el 2026-11-15; el satélite no se despliega hasta que GitOps tenga su workload, sale después del 01/12)
 Un sistema satélite en `canal/` (servicio Go, PWA React y app MAUI de tiendas) donde el asociado consulta, paga en línea por la pasarela,
-descarga documentos, recibe avisos y solicita créditos; nunca toca la base de la cooperativa (constitución v2.1.0, «Sistemas satélite»).
+descarga documentos, recibe avisos y solicita créditos; nunca toca la base de la cooperativa (constitución, «Sistemas satélite»).
 El índice para la cooperativa es [docs/manual/canal-digital.md](manual/canal-digital.md).
 Desde la **feature 039** se llama **Cuenta365** y cada empresa decide qué opciones muestra: `specs/039-cuenta365-multiempresa/` (la entrega M1
 está construida; faltan finanzas personales, contenido, medios de pago, votaciones y eventos) y la historia en `docs/historia/canal-digital.md`.

@@ -1,5 +1,15 @@
 import { createBrowserRouter, createHashRouter, type RouteObject } from 'react-router'
 import { Armazon } from './componentes/Armazon'
+import { EliminarCuenta } from './pantallas/cuenta/EliminarCuenta'
+import { LigarDocumento } from './pantallas/cuenta/LigarDocumento'
+import { Registro } from './pantallas/cuenta/Registro'
+import { UnirCuentas } from './pantallas/cuenta/UnirCuentas'
+import { Ajustes } from './pantallas/finanzas/Ajustes'
+import { Movimientos } from './pantallas/finanzas/Movimientos'
+import { Presupuestos } from './pantallas/finanzas/Presupuestos'
+import { Recurrentes } from './pantallas/finanzas/Recurrentes'
+import { RequiereFinanzas } from './pantallas/finanzas/RequiereFinanzas'
+import { Tablero } from './pantallas/finanzas/Tablero'
 import { Inicio } from './pantallas/Inicio'
 import { Activacion } from './pantallas/activacion/Activacion'
 import { InicioDeEntidad } from './pantallas/entidad/InicioDeEntidad'
@@ -20,7 +30,7 @@ import { Personal } from './pantallas/personal/Personal'
 import { Selector } from './pantallas/selector/Selector'
 import { CREDITO, DOCUMENTOS, PAGAR, PAGOS, PRODUCTOS, SERVICIOS_DEL_VEHICULO } from './opciones/opciones'
 import { RequiereOpcion } from './opciones/RequiereOpcion'
-import { RequiereCooperativa, RequiereSesion } from './sesion/sesion'
+import { RequiereCooperativa, RequiereSesion, RequiereSesionCompleta } from './sesion/sesion'
 import { PaginaLegal } from './pantallas/PaginaLegal'
 import { PaginaNoEncontrada } from './pantallas/PaginaNoEncontrada'
 import { PantallaDeError } from './pantallas/PantallaDeError'
@@ -46,30 +56,52 @@ export const rutas: RouteObject[] = [
           { path: 'ingreso', element: <Ingreso /> },
           { path: 'activar', element: <Activacion /> },
           { path: 'recuperar', element: <Recuperar /> },
+          { path: 'registro', element: <Registro /> },
+          // Pública: la piden las tiendas y la abre quien ya no tiene la app.
+          { path: 'cuenta/eliminar', element: <EliminarCuenta /> },
           {
             element: <RequiereSesion />,
             children: [
-              { path: 'cooperativas', element: <Selector /> },
-              { path: 'perfil', element: <Perfil /> },
+              // Lo personal: abierto también cuando la sesión baja (feature 039).
               { path: 'menu', element: <Menu /> },
               { path: 'personal', element: <Personal /> },
               {
-                element: <RequiereCooperativa />,
+                path: 'finanzas',
+                element: <RequiereFinanzas />,
                 children: [
-                  { path: 'cooperativa', element: <InicioDeEntidad /> },
-                  con(
-                    [PRODUCTOS],
-                    { path: 'cooperativa/productos', element: <Conceptos /> },
-                    { path: 'cooperativa/conceptos/:clave', element: <DetalleDeConcepto /> },
-                  ),
-                  con([PAGAR], { path: 'cooperativa/pagar', element: <Pagar /> }),
-                  con([SERVICIOS_DEL_VEHICULO], { path: 'cooperativa/servicios', element: <PagarServicios /> }),
-                  con([PAGOS, PAGAR, SERVICIOS_DEL_VEHICULO], { path: 'cooperativa/pagos', element: <Historial /> }),
-                  con([DOCUMENTOS], { path: 'cooperativa/documentos', element: <Documentos /> }),
-                  con([CREDITO], { path: 'cooperativa/credito', element: <Credito /> }),
-                  { path: 'cooperativa/informacion/:codigo', element: <PaginaInformativa zona="entidad" /> },
-                  // Retorno de la pasarela (contracts/canal-api.md): en la app es la misma URL por App Link.
-                  { path: 'pagos/:id/retorno', element: <Retorno /> },
+                  { index: true, element: <Tablero /> },
+                  { path: 'movimientos', element: <Movimientos /> },
+                  { path: 'presupuestos', element: <Presupuestos /> },
+                  { path: 'recurrentes', element: <Recurrentes /> },
+                  { path: 'ajustes', element: <Ajustes /> },
+                ],
+              },
+              {
+                element: <RequiereSesionCompleta />,
+                children: [
+                  { path: 'cooperativas', element: <Selector /> },
+                  { path: 'perfil', element: <Perfil /> },
+                  { path: 'perfil/documento', element: <LigarDocumento /> },
+                  { path: 'perfil/unir', element: <UnirCuentas /> },
+                  {
+                    element: <RequiereCooperativa />,
+                    children: [
+                      { path: 'cooperativa', element: <InicioDeEntidad /> },
+                      con(
+                        [PRODUCTOS],
+                        { path: 'cooperativa/productos', element: <Conceptos /> },
+                        { path: 'cooperativa/conceptos/:clave', element: <DetalleDeConcepto /> },
+                      ),
+                      con([PAGAR], { path: 'cooperativa/pagar', element: <Pagar /> }),
+                      con([SERVICIOS_DEL_VEHICULO], { path: 'cooperativa/servicios', element: <PagarServicios /> }),
+                      con([PAGOS, PAGAR, SERVICIOS_DEL_VEHICULO], { path: 'cooperativa/pagos', element: <Historial /> }),
+                      con([DOCUMENTOS], { path: 'cooperativa/documentos', element: <Documentos /> }),
+                      con([CREDITO], { path: 'cooperativa/credito', element: <Credito /> }),
+                      { path: 'cooperativa/informacion/:codigo', element: <PaginaInformativa zona="entidad" /> },
+                      // Retorno de la pasarela (contracts/canal-api.md): en la app es la misma URL por App Link.
+                      { path: 'pagos/:id/retorno', element: <Retorno /> },
+                    ],
+                  },
                 ],
               },
             ],

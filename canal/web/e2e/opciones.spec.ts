@@ -12,7 +12,7 @@ test('la zona pública se ve sin ingresar y lleva a una página informativa', as
   await instalarCanalFalso(page)
   await page.goto('/')
   await expect(page.getByRole('banner')).toContainText('Cuenta365')
-  await expect(page.getByRole('link', { name: 'Ingresa con tu documento' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ingresar' })).toBeVisible()
   await page.getByRole('link', { name: 'Quiénes somos' }).click()
   await expect(page.getByRole('heading', { name: 'Quiénes somos', level: 1 })).toBeVisible()
   await expect(page.getByText('entidades', { exact: true })).toBeVisible()

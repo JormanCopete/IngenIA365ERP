@@ -43,6 +43,7 @@ public sealed class TestAdminDbContext : Microsoft.EntityFrameworkCore.DbContext
     // --- Opciones de Cuenta365 (feature 039) ---
     public DbSet<ChannelOptionAvailability> ChannelOptionAvailability => Set<ChannelOptionAvailability>();
     public DbSet<ChannelPlatformOption> ChannelPlatformOptions => Set<ChannelPlatformOption>();
+    public DbSet<ChannelPlatformLegalText> ChannelPlatformLegalTexts => Set<ChannelPlatformLegalText>();
 
     // Feature 041: el asistente.
     public DbSet<AssistantModelRate> AssistantModelRates => Set<AssistantModelRate>();
@@ -94,6 +95,7 @@ public sealed class TestAdminDbContext : Microsoft.EntityFrameworkCore.DbContext
         modelBuilder.Entity<TenantConnector>(b => b.Ignore("RowVersion"));
         modelBuilder.Entity<ChannelOptionAvailability>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<ChannelPlatformOption>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<ChannelPlatformLegalText>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<AssistantModelRate>(b => b.Ignore("RowVersion"));
         modelBuilder.Entity<AssistantTenantSetting>(b => b.Ignore("RowVersion"));
         modelBuilder.Entity<AssistantAcceptance>(b => b.Ignore("RowVersion"));

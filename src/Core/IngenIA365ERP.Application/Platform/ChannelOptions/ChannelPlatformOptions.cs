@@ -91,9 +91,9 @@ public sealed class SetTenantChannelOptionCommandHandler(IAdminDbContext admin, 
 
 // ------------------------------------------------------------------------------------------- zonas pública y personal --
 
-/// <summary>Un enlace o una página de la plataforma.</summary>
+/// <summary>Un enlace, una página o una función de la plataforma; sólo la función lleva <see cref="Code"/>.</summary>
 public sealed record ChannelPlatformOptionDto(Guid PublicId, ChannelOptionZone Zone, ChannelOptionKind Kind, string Name, string Icon, string? Url, string? Content,
-    int SortOrder, bool IsActive);
+    int SortOrder, bool IsActive, string? Code = null);
 
 public sealed record ListChannelPlatformOptionsQuery : IRequest<Result<IReadOnlyList<ChannelPlatformOptionDto>>>;
 
@@ -106,16 +106,16 @@ public sealed class ListChannelPlatformOptionsQueryHandler(IAdminDbContext admin
         if (maestro.IsFailure) return Result.Failure<IReadOnlyList<ChannelPlatformOptionDto>>(maestro.Error);
         return Result.Success<IReadOnlyList<ChannelPlatformOptionDto>>(await admin.ChannelPlatformOptions.AsNoTracking()
             .OrderBy(o => o.Zone).ThenBy(o => o.SortOrder).ThenBy(o => o.Id)
-            .Select(o => new ChannelPlatformOptionDto(o.PublicId, o.Zone, o.Kind, o.Name, o.Icon, o.Url, o.Content, o.SortOrder, o.IsActive))
+            .Select(o => new ChannelPlatformOptionDto(o.PublicId, o.Zone, o.Kind, o.Name, o.Icon, o.Url, o.Content, o.SortOrder, o.IsActive, o.Code))
             .ToListAsync(ct));
     }
 }
 
 /// <summary>
-/// Crea o cambia un enlace o una página de la plataforma. El identificador lo pone la pantalla: repetir la petición no crea otra.
+/// Crea o cambia un enlace, una página o una función de la plataforma. El identificador lo pone la pantalla: repetir la petición no crea otra.
 /// </summary>
 public sealed record SaveChannelPlatformOptionCommand(Guid PublicId, ChannelOptionZone Zone, ChannelOptionKind Kind, string Name, string Icon, string? Url,
-    string? Content, int SortOrder, bool IsActive) : IRequest<Result>;
+    string? Content, int SortOrder, bool IsActive, string? Code = null) : IRequest<Result>;
 
 public sealed class SaveChannelPlatformOptionCommandValidator : AbstractValidator<SaveChannelPlatformOptionCommand>
 {
@@ -123,7 +123,11 @@ public sealed class SaveChannelPlatformOptionCommandValidator : AbstractValidato
     {
         RuleFor(x => x.PublicId).NotEmpty();
         RuleFor(x => x.Zone).IsInEnum().WithMessage("Elija la zona: pública o personal.");
-        RuleFor(x => x.Kind).Must(k => k is ChannelOptionKind.Link or ChannelOptionKind.Page).WithMessage("La plataforma agrega enlaces o páginas.");
+        RuleFor(x => x.Kind).IsInEnum().WithMessage("Elija si es un enlace, una página o una función.");
+        RuleFor(x => x.Code).Must(c => OpcionesDeLaPlataforma.Buscar(c) is not null).When(x => x.Kind == ChannelOptionKind.System)
+            .WithMessage(x => $"«{x.Code}» no es una función de Cuenta365.");
+        RuleFor(x => x.Code).Empty().When(x => x.Kind != ChannelOptionKind.System).WithMessage("Un enlace o una página no llevan código de función.");
+        RuleFor(x => x.Name).NotEmpty().When(x => x.Kind == ChannelOptionKind.System).WithMessage("Escriba el nombre de la función.");
         RuleFor(x => x.Name).MaximumLength(OpcionPropia.MaximoDelNombre).WithMessage($"El nombre admite hasta {OpcionPropia.MaximoDelNombre} caracteres.");
         RuleFor(x => x.Icon).Must(IconosDeOpciones.Existe).WithMessage("Elija un ícono de la lista.");
         RuleFor(x => x.SortOrder).InclusiveBetween(1, 999).WithMessage("El orden va de 1 a 999.");
@@ -144,6 +148,9 @@ public sealed class SaveChannelPlatformOptionCommandHandler(IAdminDbContext admi
         if (r.IsActive && await admin.ChannelPlatformOptions.CountAsync(o => o.Zone == r.Zone && o.IsActive && o.PublicId != r.PublicId, ct) >= OpcionPropia.MaximoPorLista)
             return Result.Failure(ErroresDeOpciones.DemasiadasPropias, $"Cada zona admite hasta {OpcionPropia.MaximoPorLista} opciones activas.");
 
+        if (r.Code is not null && await admin.ChannelPlatformOptions.AnyAsync(o => o.Zone == r.Zone && o.Code == r.Code && o.PublicId != r.PublicId, ct))
+            return Result.Failure(ErroresDeOpciones.Repetida, $"«{OpcionesDeLaPlataforma.Buscar(r.Code)?.Nombre ?? r.Code}» ya está en esa zona.");
+
         var antes = fila is null ? null : Foto(fila);
         if (fila is null)
         {
@@ -152,6 +159,7 @@ public sealed class SaveChannelPlatformOptionCommandHandler(IAdminDbContext admi
         }
         fila.Zone = r.Zone;
         fila.Kind = r.Kind;
+        fila.Code = r.Code;
         fila.Name = r.Name.Trim();
         fila.Icon = r.Icon;
         fila.Url = r.Kind == ChannelOptionKind.Link ? r.Url!.Trim() : null;
@@ -168,11 +176,11 @@ public sealed class SaveChannelPlatformOptionCommandHandler(IAdminDbContext admi
 
     internal static object Foto(ChannelPlatformOption o) => new
     {
-        zone = o.Zone.ToString(), kind = o.Kind.ToString(), name = o.Name, icon = o.Icon, url = o.Url, content = o.Content, order = o.SortOrder, active = o.IsActive,
+        zone = o.Zone.ToString(), kind = o.Kind.ToString(), code = o.Code, name = o.Name, icon = o.Icon, url = o.Url, content = o.Content, order = o.SortOrder, active = o.IsActive,
     };
 }
 
-/// <summary>Retira un enlace o una página de la plataforma (baja lógica).</summary>
+/// <summary>Retira un enlace, una página o una función de la plataforma (baja lógica).</summary>
 public sealed record DeleteChannelPlatformOptionCommand(Guid PublicId) : IRequest<Result>;
 
 public sealed class DeleteChannelPlatformOptionCommandValidator : AbstractValidator<DeleteChannelPlatformOptionCommand>

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -31,6 +32,7 @@ var (
 // Lector es lo que se lee de la base (lo cumple *gen.Queries).
 type Lector interface {
 	GetPlatformOptions(ctx context.Context, zone string) (json.RawMessage, error)
+	PlatformReadiness(ctx context.Context) (gen.PlatformReadinessRow, error)
 	GetTenantByID(ctx context.Context, id uuid.UUID) (gen.Tenant, error)
 	GetTenantLogo(ctx context.Context, tenantPublicID uuid.UUID) (gen.GetTenantLogoRow, error)
 }
@@ -73,7 +75,33 @@ func (s *Servicio) zona(ctx context.Context, zona string) ([]erp.Opcion, error) 
 	return Leer(crudo)
 }
 
+// RespuestaDePlataforma es lo que la app muestra antes de ingresar y en la zona personal.
+type RespuestaDePlataforma struct {
+	Public   []erp.Opcion `json:"public"`
+	Personal []erp.Opcion `json:"personal"`
+	// RegistrationOpen: se puede crear una cuenta gratis.
+	RegistrationOpen bool `json:"registrationOpen"`
+}
+
+// Finanzas dice si la plataforma ofrece «Mis finanzas» (feature 039, FR-018; research R17): encendida en la zona personal y con los dos textos
+// legales publicados, porque sin ellos no hay a qué dar el consentimiento.
+func (s *Servicio) Finanzas(ctx context.Context) (bool, error) {
+	l, err := s.q.PlatformReadiness(ctx)
+	if err != nil || !l.LegalReady {
+		return false, err
+	}
+	personal, err := s.zona(ctx, ZonaPersonal)
+	return slices.ContainsFunc(personal, esFinanzas), err
+}
+
+func esFinanzas(o erp.Opcion) bool { return o.Code == MisFinanzas }
+
 func (s *Servicio) plataforma(w http.ResponseWriter, r *http.Request) {
+	l, err := s.q.PlatformReadiness(r.Context())
+	if err != nil {
+		s.fallo(w, r, "no se pudo saber qué tiene lista la plataforma", err)
+		return
+	}
 	publica, err := s.zona(r.Context(), ZonaPublica)
 	if err != nil {
 		s.fallo(w, r, "no se pudo leer la zona pública", err)
@@ -84,7 +112,11 @@ func (s *Servicio) plataforma(w http.ResponseWriter, r *http.Request) {
 		s.fallo(w, r, "no se pudo leer la zona personal", err)
 		return
 	}
-	sobre.JSON(w, http.StatusOK, erp.Plataforma{Public: SinContenido(publica), Personal: SinContenido(personal)})
+	if !l.LegalReady {
+		publica, personal = slices.DeleteFunc(publica, esFinanzas), slices.DeleteFunc(personal, esFinanzas)
+	}
+	sobre.JSON(w, http.StatusOK, RespuestaDePlataforma{Public: SinContenido(publica), Personal: SinContenido(personal),
+		RegistrationOpen: l.LegalReady && l.PersonalReady})
 }
 
 func (s *Servicio) paginaDeLaPlataforma(w http.ResponseWriter, r *http.Request) {

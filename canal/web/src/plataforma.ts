@@ -30,6 +30,13 @@ export interface Plataforma {
   /** Pide la biometría y, si pasa, devuelve la credencial guardada; `null` si se cancela o no hay. */
   leerCredencialConBiometria(motivo: string): Promise<string | null>
   borrarCredencial(): Promise<void>
+  /**
+   * La sesión que la persona dejó abierta en este equipo (feature 039). En la app se guarda en el almacén seguro y al leerla pide la huella o
+   * el rostro, si el teléfono los tiene; en el navegador la lleva la cookie y aquí no hay nada que guardar.
+   */
+  guardarSesion(valor: string): Promise<void>
+  leerSesion(motivo: string): Promise<string | null>
+  borrarSesion(): Promise<void>
   biometriaDisponible(): Promise<Biometria>
   /**
    * Lleva a la persona a la pasarela. En la app vuelve con el resultado; en la PWA la página se va y el retorno
@@ -82,6 +89,9 @@ export const METODOS_DEL_PUENTE = {
   guardarCredencial: 'GuardarCredencial',
   leerCredencialConBiometria: 'LeerCredencialConBiometria',
   borrarCredencial: 'BorrarCredencial',
+  guardarSesion: 'GuardarSesion',
+  leerSesion: 'LeerSesion',
+  borrarSesion: 'BorrarSesion',
   biometriaDisponible: 'BiometriaDisponible',
   abrirPasarela: 'AbrirPasarela',
   abrirEnlace: 'AbrirEnlace',
@@ -166,6 +176,9 @@ export function crearPlataformaWeb(ventana: VentanaDelNavegador = window): Plata
     // En el navegador no se guarda ninguna credencial de dispositivo: no hay nada que leer ni borrar.
     leerCredencialConBiometria: () => Promise.resolve(null),
     borrarCredencial: () => Promise.resolve(),
+    guardarSesion: () => Promise.resolve(),
+    leerSesion: () => Promise.resolve(null),
+    borrarSesion: () => Promise.resolve(),
 
     biometriaDisponible: () => Promise.resolve({ disponible: false, tipo: null }),
 
@@ -281,6 +294,17 @@ export function crearPlataformaApp(
 
     borrarCredencial: async () => {
       await invocar(METODOS_DEL_PUENTE.borrarCredencial)
+    },
+
+    guardarSesion: async (valor) => {
+      await invocar(METODOS_DEL_PUENTE.guardarSesion, [valor])
+    },
+
+    leerSesion: async (motivo) =>
+      (await invocarYValidar(METODOS_DEL_PUENTE.leerSesion, esquemaTextoOpcional, [motivo])) ?? null,
+
+    borrarSesion: async () => {
+      await invocar(METODOS_DEL_PUENTE.borrarSesion)
     },
 
     biometriaDisponible: async () => {

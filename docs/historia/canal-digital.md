@@ -60,3 +60,27 @@ para todas las empresas, en `canal/`. Lo que decidió esta entrega y la regla qu
 - Migraciones: `OpcionesDeCuenta365` (base de la cooperativa) y `OpcionesDeCuenta365Admin` (administrativa), en par; del canal, `00008_opciones.sql`.
 - Pantallas: `/canal/opciones` (`Channel.Options.View` y `.Manage`) y `/saas/cuenta365` (maestro). Especificación, plan y las entregas que siguen
   (finanzas personales, contenido, medios de pago, votaciones y eventos): `specs/039-cuenta365-multiempresa/`.
+
+## Cuenta365: cuenta personal y Mis finanzas (feature 039, M2)
+
+Escrito el 2026-12-22, al construir la segunda entrega. Cualquier persona se registra gratis en Cuenta365, sin ser asociada de nadie, y lleva sus
+ingresos y sus gastos. Lo que decidió y la regla que dejó:
+
+- **Son datos de la persona con IngenIA365, no de una cooperativa.** Por eso la enmienda 2.2.0 de la constitución: el canal puede guardar lo que la
+  persona registra de sus finanzas y, si ella pide eliminar su cuenta, lo borra de verdad. Ningún dato de «Mis finanzas» viaja al ERP ni lo ve
+  una entidad, tampoco en Atención.
+- **Sin textos legales no hay registro.** Los términos y la política de Cuenta365 los publica el maestro (`ADM_ChannelPlatformLegalTexts`), cada
+  versión es inmutable, y mientras falte uno de los dos el registro está cerrado y «Mis finanzas» no se ofrece. Una versión nueva se vuelve a pedir.
+- **Una cuenta, dos formas de entrar**: documento o correo confirmado. Las respuestas son iguales exista o no la cuenta. Quien empezó gratis liga
+  su documento con el código que manda su entidad; quien tiene dos cuentas las une demostrando que entra en las dos.
+- **La sesión tiene dos niveles.** La completa conserva sus relojes. La **personal**, sólo en un equipo de confianza y si la persona lo pide, deja
+  abiertas sus finanzas por unos días; para una entidad, un pago o el perfil el servicio pide la clave (403 `Canal.Sesion.PideClave`). La ruta
+  decide el nivel en el servicio: la pantalla sólo lo acompaña.
+- **Los saldos no se guardan**: se suman los movimientos. Todo va en pesos enteros y en el día de Colombia. Cada cosa nace con el identificador
+  que pone la app: repetir un guardado por falta de señal no registra dos gastos.
+- **Lo recurrente** lo registra (o lo recuerda) un trabajo de cada hora, una sola vez por fecha. El aviso de un presupuesto sale una vez por período.
+- **Los íconos y los colores son listas cerradas** de `internal/finanzas/iniciales.go`; el color es un nombre y cada tema pone el suyo
+  (`tokens.css`). El color nunca va solo: siempre hay nombre, valor y signo escritos.
+- **Eliminar la cuenta** da un plazo para arrepentirse (`CANAL_ELIMINACION_DIAS`). Al vencer se borran los datos personales y las finanzas; quedan
+  los pagos y la constancia de lo aceptado, sin el correo ni el celular. La página `/cuenta/eliminar` es pública porque la piden las tiendas.
+- Migraciones: `CuentaPersonalDeCuenta365Admin` (administrativa, en par); del canal, `00009_cuenta_personal.sql` y `00010_finanzas.sql`.

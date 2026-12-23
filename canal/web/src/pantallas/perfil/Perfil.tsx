@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Avisos } from './Avisos'
+import { MantenerPersonal, OpcionesDeLaCuenta } from './LaCuenta'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -29,19 +30,28 @@ export function Perfil() {
       <div className="tarjeta">
         <p>
           <strong>{`${cuenta.firstNames} ${cuenta.lastNames}`.trim()}</strong>
-          <br />
-          {cuenta.documentType} {cuenta.documentNumberMasked}
+          {cuenta.documentNumberMasked && (
+            <>
+              <br />
+              {cuenta.documentType} {cuenta.documentNumberMasked}
+            </>
+          )}
         </p>
         <p className="pagina__texto-suave">
-          Estos datos son los de tu cuenta de Cuenta365. Si cambias tu correo o tu celular aquí, tus entidades reciben el
-          aviso y deciden si actualizan sus registros.
+          Estos datos son los de tu cuenta de Cuenta365.
+          {cuenta.hasDocument && ' Si cambias tu correo o tu celular aquí, tus entidades reciben el aviso y deciden si actualizan sus registros.'}
         </p>
       </div>
-      <CambioDeContacto campo="email" titulo="Correo" actual={cuenta.emailMasked} />
+      <CambioDeContacto campo="email" titulo="Correo" actual={cuenta.emailMasked}
+        nota={cuenta.loginEmailMasked
+          ? 'También puedes ingresar con él.'
+          : cuenta.emailMasked && 'Todavía no sirve para ingresar. Para usarlo, elige «Cambiar correo» y confirma el mismo.'} />
       <CambioDeContacto campo="mobile" titulo="Celular" actual={cuenta.mobileMasked} />
       <CambioDeClave />
+      <MantenerPersonal personal={data.personal} />
       <DispositivosYSesiones passkeysDelServidor={data.passkeysAvailable} />
       <Avisos />
+      <OpcionesDeLaCuenta tieneDocumento={cuenta.hasDocument} />
       <p className="fila-de-botones">
         {data.tenants.length > 1 && <Link to="/cooperativas">Cambiar de entidad</Link>}
         <button type="button" className="boton boton--secundario" onClick={() => void salir('salida')}>Salir</button>
@@ -50,7 +60,14 @@ export function Perfil() {
   )
 }
 
-function CambioDeContacto({ campo, titulo, actual }: { campo: 'email' | 'mobile'; titulo: string; actual: string | null }) {
+interface PropsDeContacto {
+  campo: 'email' | 'mobile'
+  titulo: string
+  actual: string | null
+  nota?: string | null
+}
+
+function CambioDeContacto({ campo, titulo, actual, nota }: PropsDeContacto) {
   const clienteDeConsultas = useQueryClient()
   const [abierto, setAbierto] = useState(false)
   const [desafio, setDesafio] = useState<{ id: string; enviadoA: string } | null>(null)
@@ -83,7 +100,8 @@ function CambioDeContacto({ campo, titulo, actual }: { campo: 'email' | 'mobile'
     <div className="tarjeta">
       <h2>{titulo}</h2>
       <p>{actual ?? 'Sin registrar'}</p>
-      {listo && <p className="aviso aviso--exito" role="status">Guardamos tu {titulo.toLowerCase()} nuevo y avisamos al anterior.</p>}
+      {nota && <p className="pagina__texto-suave">{nota}</p>}
+      {listo && <p className="aviso aviso--exito" role="status">Confirmamos tu {titulo.toLowerCase()}.</p>}
       {!abierto && (
         <p>
           <button type="button" className="boton boton--secundario" onClick={() => { setAbierto(true); setListo(false) }}>

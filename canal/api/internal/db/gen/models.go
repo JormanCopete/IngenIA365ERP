@@ -13,8 +13,8 @@ import (
 
 type Account struct {
 	ID                 uuid.UUID
-	DocumentType       string
-	DocumentNumber     string
+	DocumentType       *string
+	DocumentNumber     *string
 	FirstNames         string
 	LastNames          string
 	Email              *string
@@ -22,10 +22,22 @@ type Account struct {
 	PasswordHash       string
 	Status             string
 	ActivatedAt        time.Time
-	ValidatingTenantID uuid.UUID
+	ValidatingTenantID *uuid.UUID
 	PasswordChangedAt  time.Time
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	LoginEmail         *string
+	AdultDeclaredAt    *time.Time
+	MergedInto         *uuid.UUID
+}
+
+type AccountDeletion struct {
+	ID          uuid.UUID
+	AccountID   uuid.UUID
+	RequestedAt time.Time
+	DueAt       time.Time
+	CancelledAt *time.Time
+	CompletedAt *time.Time
 }
 
 type AttemptEvent struct {
@@ -71,6 +83,7 @@ type Device struct {
 	CreatedAt          time.Time
 	LastSeenAt         time.Time
 	RevokedAt          *time.Time
+	KeepPersonal       bool
 }
 
 type Enablement struct {
@@ -84,6 +97,84 @@ type Enablement struct {
 	ChangeSequence int64
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+}
+
+type FinAccount struct {
+	AccountID        uuid.UUID
+	ID               uuid.UUID
+	Name             string
+	Kind             string
+	OpeningBalance   int64
+	IncludeInBalance bool
+	IsDefault        bool
+	ArchivedAt       *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type FinBudget struct {
+	AccountID    uuid.UUID
+	ID           uuid.UUID
+	CategoryID   *uuid.UUID
+	Period       string
+	Amount       int64
+	AlertPercent int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type FinBudgetAlert struct {
+	AccountID   uuid.UUID
+	BudgetID    uuid.UUID
+	PeriodStart time.Time
+	CreatedAt   time.Time
+}
+
+type FinCategory struct {
+	AccountID  uuid.UUID
+	ID         uuid.UUID
+	Kind       string
+	Name       string
+	Icon       string
+	Color      string
+	SystemCode *string
+	ArchivedAt *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type FinEntry struct {
+	AccountID    uuid.UUID
+	ID           uuid.UUID
+	Kind         string
+	Amount       int64
+	EntryDate    time.Time
+	FinAccountID uuid.UUID
+	ToAccountID  *uuid.UUID
+	CategoryID   *uuid.UUID
+	Note         string
+	RecurrenceID *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type FinRecurrence struct {
+	AccountID    uuid.UUID
+	ID           uuid.UUID
+	Kind         string
+	Amount       int64
+	FinAccountID uuid.UUID
+	ToAccountID  *uuid.UUID
+	CategoryID   *uuid.UUID
+	Note         string
+	Frequency    string
+	Mode         string
+	StartsOn     time.Time
+	EndsOn       *time.Time
+	NextOn       *time.Time
+	IsActive     bool
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 type GatewaySite struct {
@@ -105,7 +196,7 @@ type GatewaySite struct {
 type LegalAcceptance struct {
 	ID         uuid.UUID
 	AccountID  uuid.UUID
-	TenantID   uuid.UUID
+	TenantID   *uuid.UUID
 	Kind       string
 	Version    int32
 	AcceptedAt time.Time
@@ -130,29 +221,30 @@ type NotificationPreference struct {
 }
 
 type OtpChallenge struct {
-	ID              uuid.UUID
-	Purpose         string
-	AccountID       *uuid.UUID
-	DocumentKey     []byte
-	DocumentType    *string
-	DocumentNumber  *string
-	TenantID        *uuid.UUID
-	PersonPublicID  *uuid.UUID
-	Decoy           bool
-	ContactField    *string
-	ContactValue    *string
-	Channel         *string
-	DestinationHash []byte
-	CodeHash        []byte
-	Sends           int32
-	Attempts        int32
-	CreatedAt       time.Time
-	ExpiresAt       time.Time
-	ConsumedAt      *time.Time
-	GrantHash       []byte
-	GrantExpiresAt  *time.Time
-	GrantUsedAt     *time.Time
-	Ip              *string
+	ID                 uuid.UUID
+	Purpose            string
+	AccountID          *uuid.UUID
+	DocumentKey        []byte
+	DocumentType       *string
+	DocumentNumber     *string
+	TenantID           *uuid.UUID
+	PersonPublicID     *uuid.UUID
+	Decoy              bool
+	ContactField       *string
+	ContactValue       *string
+	Channel            *string
+	DestinationHash    []byte
+	CodeHash           []byte
+	Sends              int32
+	Attempts           int32
+	CreatedAt          time.Time
+	ExpiresAt          time.Time
+	ConsumedAt         *time.Time
+	GrantHash          []byte
+	GrantExpiresAt     *time.Time
+	GrantUsedAt        *time.Time
+	Ip                 *string
+	RequesterAccountID *uuid.UUID
 }
 
 type PaymentAttempt struct {
@@ -193,6 +285,14 @@ type PendingConcept struct {
 	AttemptID  uuid.UUID
 }
 
+type PlatformLegalText struct {
+	Kind        string
+	Version     int32
+	Content     string
+	PublishedAt time.Time
+	UpdatedAt   time.Time
+}
+
 type PlatformOption struct {
 	Zone      string
 	Options   json.RawMessage
@@ -230,6 +330,8 @@ type Session struct {
 	EndReason         *string
 	Ip                *string
 	UserAgent         *string
+	PersonalExpiresAt *time.Time
+	ReducedAt         *time.Time
 }
 
 type Tenant struct {

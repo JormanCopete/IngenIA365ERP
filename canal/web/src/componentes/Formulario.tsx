@@ -1,10 +1,10 @@
 import { useId, useState, type ReactNode } from 'react'
-import { useForm, type FieldError, type UseFormRegisterReturn } from 'react-hook-form'
+import { useForm, type FieldError, type FieldErrors, type UseFormRegisterReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ErrorDelCanal } from '../servicios/api'
 import { mensajeParaElUsuario } from '../servicios/consultas'
 import { TIPOS_DE_DOCUMENTO, type CanalOfrecido, type RespuestaDeEnvio, type TipoDeCanal } from '../servicios/identidad'
-import { esquemaCodigo } from '../servicios/validaciones'
+import { esquemaCodigo, type DatosDeIdentificacion } from '../servicios/validaciones'
 import { IndicadorDeCarga } from './IndicadorDeCarga'
 
 /** Mensaje de error de la operación, anunciado al lector de pantalla. Un texto se muestra tal cual. */
@@ -76,6 +76,40 @@ export function CamposDeDocumento({
       <Campo etiqueta="Número de documento" error={errores.documentNumber}>
         {(p) => <input className="campo__entrada" inputMode="text" autoComplete="username" {...p} {...numero} />}
       </Campo>
+    </>
+  )
+}
+
+/** El documento o el correo, el que la persona escoja (feature 039). */
+export function CamposDeIdentificacion({
+  con,
+  campos,
+  errores,
+}: {
+  con: DatosDeIdentificacion['con']
+  campos: Record<keyof DatosDeIdentificacion, UseFormRegisterReturn>
+  errores: FieldErrors<DatosDeIdentificacion>
+}) {
+  return (
+    <>
+      <fieldset className="opciones-juntas">
+        <legend className="solo-lectores">Con qué te identificas</legend>
+        <label>
+          <input type="radio" value="documento" {...campos.con} />
+          <span>Con mi documento</span>
+        </label>
+        <label>
+          <input type="radio" value="correo" {...campos.con} />
+          <span>Con mi correo</span>
+        </label>
+      </fieldset>
+      {con === 'correo' ? (
+        <Campo etiqueta="Correo" error={errores.email}>
+          {(p) => <input className="campo__entrada" type="email" autoComplete="username" autoCapitalize="none" {...p} {...campos.email} />}
+        </Campo>
+      ) : (
+        <CamposDeDocumento tipo={campos.documentType} numero={campos.documentNumber} errores={errores} />
+      )}
     </>
   )
 }

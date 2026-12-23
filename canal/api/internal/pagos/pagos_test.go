@@ -194,14 +194,14 @@ func nuevoBanco(t *testing.T, pool *pgxpool.Pool) *banco {
 	b.tenant = tenant
 	b.cuenta = uuid.Must(uuid.NewV7())
 	correo := fmt.Sprintf("ana%d@ejemplo.test", n)
-	celular := "3001234567"
-	if err := b.q.InsertAccount(ctx, gen.InsertAccountParams{ID: b.cuenta, DocumentType: "CC", DocumentNumber: fmt.Sprintf("%d", 1000000000+n),
+	celular, tipo, numero := "3001234567", "CC", fmt.Sprintf("%d", 1000000000+n)
+	if err := b.q.InsertAccount(ctx, gen.InsertAccountParams{ID: b.cuenta, DocumentType: &tipo, DocumentNumber: &numero,
 		FirstNames: "Ana María", LastNames: "Núñez", Email: &correo, Mobile: &celular, PasswordHash: strings.Repeat("x", 60),
-		ActivatedAt: r.ahora(), ValidatingTenantID: tenant.ID}); err != nil {
+		ActivatedAt: r.ahora(), ValidatingTenantID: &tenant.ID}); err != nil {
 		t.Fatal(err)
 	}
 	for _, k := range []string{"Terms", "DataPolicy"} {
-		if err := b.q.InsertLegalAcceptance(ctx, gen.InsertLegalAcceptanceParams{ID: uuid.New(), AccountID: b.cuenta, TenantID: tenant.ID,
+		if err := b.q.InsertLegalAcceptance(ctx, gen.InsertLegalAcceptanceParams{ID: uuid.New(), AccountID: b.cuenta, TenantID: &tenant.ID,
 			Kind: k, Version: 1, AcceptedAt: r.ahora()}); err != nil {
 			t.Fatal(err)
 		}
@@ -437,7 +437,7 @@ func textosYCodigo(t *testing.T, pool *pgxpool.Pool) {
 	esperarEstado(t, r, http.StatusConflict, "Canal.Pago.TextosPorAceptar")
 	cuerpo := map[string]any{"items": []any{item(claveAporte, "Due", 50000)}, "acceptances": []any{map[string]any{"kind": "Terms", "version": 2}}}
 	esperarEstado(t, b.pedir(http.MethodPost, "/api/v1/payments", "llave-0002", cuerpo), http.StatusCreated, "")
-	ultimas, _ := b.q.LatestLegalAcceptances(context.Background(), gen.LatestLegalAcceptancesParams{AccountID: b.cuenta, TenantID: b.tenant.ID})
+	ultimas, _ := b.q.LatestLegalAcceptances(context.Background(), gen.LatestLegalAcceptancesParams{AccountID: b.cuenta, TenantID: &b.tenant.ID})
 	for _, u := range ultimas {
 		if u.Kind == "Terms" && u.Version != 2 {
 			t.Fatalf("aceptación %v", ultimas)
@@ -804,7 +804,7 @@ func intentosParaElERP(t *testing.T, pool *pgxpool.Pool) {
 		t.Fatalf("intento: %+v", i)
 	}
 	cuenta, _ := b.q.GetAccount(ctx, b.cuenta)
-	porDocumento, err := b.s.BuscarIntentos(ctx, b.tenant.ID, cuenta.DocumentType, cuenta.DocumentNumber, "")
+	porDocumento, err := b.s.BuscarIntentos(ctx, b.tenant.ID, *cuenta.DocumentType, *cuenta.DocumentNumber, "")
 	if err != nil || len(porDocumento) != 1 {
 		t.Fatalf("por documento: %v %v", err, porDocumento)
 	}

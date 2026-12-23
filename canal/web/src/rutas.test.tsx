@@ -34,7 +34,7 @@ describe('rutas', () => {
     montar('/')
 
     expect(await screen.findByRole('heading', { name: 'Te damos la bienvenida' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ingresa con tu documento' })).toHaveAttribute('href', '/ingreso')
+    expect(screen.getByRole('link', { name: 'Ingresar' })).toHaveAttribute('href', '/ingreso')
     expect(screen.getByRole('banner')).toHaveTextContent('Cuenta365')
   })
 

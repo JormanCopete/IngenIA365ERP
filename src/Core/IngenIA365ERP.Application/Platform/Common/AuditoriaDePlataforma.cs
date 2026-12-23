@@ -40,6 +40,7 @@ public static class AuditoriaDePlataforma
     public const string OpcionDeCuenta365 = "Platform.ChannelOption.AvailabilityChanged";
     public const string OpcionDePlataformaDeCuenta365 = "Platform.ChannelOption.Saved";
     public const string OpcionDePlataformaDeCuenta365Retirada = "Platform.ChannelOption.Removed";
+    public const string TextoLegalDeCuenta365 = "Platform.ChannelLegalText.Published";
 
     // Feature 041: lo que el proveedor decide del asistente.
     public const string AsistenteAceptado = "Platform.Assistant.Accepted";

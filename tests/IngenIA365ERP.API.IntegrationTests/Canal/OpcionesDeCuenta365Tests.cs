@@ -102,6 +102,39 @@ public sealed class OpcionesDeCuenta365Tests(CentralIdentityApiFixture fx)
         (await ServicioAsync(http, "/api/canal/v1/platform")).GetProperty("public").EnumerateArray().Should().NotContain(o => Codigo(o) == $"c-{id:D}");
     }
 
+    [Fact]
+    public async Task Las_finanzas_y_los_textos_de_la_plataforma_llegan_al_canal()
+    {
+        using var http = fx.CreateClient();
+        var maestro = await InventarioE2E.TokenMaestroAsync(fx, http);
+        object Finanzas() => new { zone = "Personal", kind = "System", code = "finances", name = "Mis finanzas", icon = "chart", sortOrder = 1, isActive = true };
+        var id = Guid.NewGuid();
+
+        (await InventarioE2E.EnviarAsync(http, maestro, HttpMethod.Put, $"/api/saas/channel-platform-options/{id}", Finanzas())).StatusCode
+            .Should().Be(HttpStatusCode.NoContent);
+        var repetida = await InventarioE2E.EnviarAsync(http, maestro, HttpMethod.Put, $"/api/saas/channel-platform-options/{Guid.NewGuid()}", Finanzas());
+        (await InventarioE2E.CodigoDeErrorAsync(repetida)).Should().Be("Channel.Option.Duplicate");
+
+        const string textos = "/api/saas/channel-platform-legal-texts";
+        (await InventarioE2E.EnviarAsync(http, maestro, HttpMethod.Put, $"{textos}/Terms/1", new { content = "Términos de prueba." })).StatusCode
+            .Should().Be(HttpStatusCode.NoContent);
+        (await InventarioE2E.EnviarAsync(http, maestro, HttpMethod.Put, $"{textos}/Terms/1", new { content = "Términos de prueba." })).StatusCode
+            .Should().Be(HttpStatusCode.NoContent, "repetir el envío no publica otra versión");
+        (await InventarioE2E.CodigoDeErrorAsync(await InventarioE2E.EnviarAsync(http, maestro, HttpMethod.Put, $"{textos}/Terms/1", new { content = "Otro." })))
+            .Should().Be("Channel.PlatformLegalText.VersionTaken");
+
+        var plataforma = await ServicioAsync(http, "/api/canal/v1/platform");
+        plataforma.GetProperty("personal").EnumerateArray().Select(Codigo).Should().Contain("finances");
+        var vigente = plataforma.GetProperty("legalTexts").EnumerateArray().Single();
+        vigente.GetProperty("kind").GetString().Should().Be("Terms");
+        vigente.GetProperty("version").GetInt32().Should().Be(1);
+
+        (await InventarioE2E.EnviarAsync(http, maestro, HttpMethod.Delete, $"/api/saas/channel-platform-options/{id}", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ServicioAsync(http, "/api/canal/v1/platform")).GetProperty("personal").EnumerateArray().Select(Codigo).Should().NotContain("finances");
+        (await InventarioE2E.EnviarAsync(http, maestro, HttpMethod.Put, $"/api/saas/channel-platform-options/{Guid.NewGuid()}", Finanzas())).StatusCode
+            .Should().Be(HttpStatusCode.NoContent, "lo retirado no ocupa el código");
+    }
+
     private static string? Codigo(JsonElement opcion) => opcion.GetProperty("code").GetString();
 
     private static async Task<List<JsonElement>> OpcionesAsync(HttpClient http, string token) =>

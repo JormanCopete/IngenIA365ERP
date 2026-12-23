@@ -190,7 +190,7 @@ describe('zona pública y zona personal', () => {
     api.responder('GET', '/platform', { cuerpo: publica })
     montarRuta('/')
     expect(await screen.findByRole('link', { name: 'Quiénes somos' })).toHaveAttribute('href', '/informacion/pagina-1')
-    expect(screen.getByRole('link', { name: 'Ingresa con tu documento' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ingresar' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Accesos rápidos' })).not.toBeInTheDocument()
   })
 

@@ -1,7 +1,6 @@
 package identidad
 
 import (
-	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -20,43 +19,50 @@ import (
 func (s *Servicio) iniciarRecuperacion(w http.ResponseWriter, r *http.Request) {
 	inicio := time.Now()
 	ctx := r.Context()
-	var cuerpo struct {
-		DocumentType   string `json:"documentType"`
-		DocumentNumber string `json:"documentNumber"`
-	}
+	var cuerpo Identificacion
 	if e := leer(w, r, &cuerpo); e != nil {
 		sobre.Escribir(w, e)
 		return
 	}
 	defer s.igualar(ctx, inicio)
 
-	doc, valido := NormalizarDocumento(cuerpo.DocumentType, cuerpo.DocumentNumber)
-	if !valido {
-		sobre.Escribir(w, ErrDocumentoInvalido)
+	quien := cuerpo.leer()
+	if !quien.valido {
+		sobre.Escribir(w, cuerpo.invalido())
 		return
 	}
-	llave := doc.Llave()
+	llave := quien.llave
 	if e := s.limitarDesafios(ctx, llave); e != nil {
 		sobre.Escribir(w, e)
 		return
 	}
 	param := gen.InsertChallengeParams{Purpose: propositoRecuperacion, DocumentKey: llave, Decoy: true}
 	var canales []CanalOfrecido
-	cuenta, err := s.q.GetAccountByDocument(ctx, gen.GetAccountByDocumentParams{DocumentType: doc.Tipo, DocumentNumber: doc.Numero})
+	cuenta, existe, err := s.cuentaDe(ctx, quien)
 	switch {
-	case err == nil && cuenta.Status == "active":
+	case err != nil:
+		s.fallo(w, r, "no se pudo leer la cuenta", err)
+		return
+	case existe && puedeIngresar(cuenta):
 		_, sms := s.cooperativaDeLaCuenta(ctx, &cuenta.ID)
-		canales = s.canalesDeContacto(cuenta.Email, cuenta.Mobile, sms)
+		celular := cuenta.Mobile
+		if quien.correo != "" {
+			// Ofrecer también el celular diría que esa cuenta existe.
+			celular, param.ContactField = nil, ptr("email")
+		}
+		canales = s.canalesDeContacto(cuenta.Email, celular, sms)
 		if len(canales) > 0 {
 			param.Decoy = false
 			param.AccountID = &cuenta.ID
 		}
-	case err != nil && !errors.Is(err, pgx.ErrNoRows):
-		s.fallo(w, r, "no se pudo leer la cuenta", err)
-		return
 	}
 	if param.Decoy {
 		canales = s.canalesSenuelo(llave)
+		if quien.correo != "" {
+			// Con el correo, la máscara es la del que escribió: una inventada diría que esa cuenta no existe.
+			canales = []CanalOfrecido{{Kind: "email", Masked: enmascararCorreo(quien.correo)}}
+			param.ContactField, param.ContactValue = ptr("email"), &quien.correo
+		}
 	}
 	id, err := s.nuevoDesafio(ctx, s.q, param)
 	if err != nil {
@@ -120,8 +126,7 @@ func (s *Servicio) completarRecuperacion(w http.ResponseWriter, r *http.Request)
 		escribirError(w, s, r, e)
 		return
 	}
-	doc := Documento{Tipo: cuenta.DocumentType, Numero: cuenta.DocumentNumber}
-	if err := ValidarClave(cuerpo.Password, doc); err != nil {
+	if err := ValidarClave(cuerpo.Password, documentoDe(cuenta.DocumentType, cuenta.DocumentNumber)); err != nil {
 		sobre.Escribir(w, sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Clave.Debil", err.Error()))
 		return
 	}
@@ -147,8 +152,10 @@ func (s *Servicio) completarRecuperacion(w http.ResponseWriter, r *http.Request)
 		if _, err := q.EndOtherSessions(cctx, gen.EndOtherSessionsParams{AccountID: cuenta.ID, At: ahora, EndReason: &motivo, KeepID: uuid.Nil}); err != nil {
 			return err
 		}
-		if err := q.ClearThrottle(cctx, doc.Llave()); err != nil {
-			return err
+		for _, llave := range llavesDe(cuenta) {
+			if err := q.ClearThrottle(cctx, llave); err != nil {
+				return err
+			}
 		}
 		return s.o.Auditoria.EnTransaccion(tx).Registrar(cctx, "Canal.Clave.Recuperada", cuenta.ID.String(), map[string]any{"canal": d.Channel})
 	}); e != nil {
