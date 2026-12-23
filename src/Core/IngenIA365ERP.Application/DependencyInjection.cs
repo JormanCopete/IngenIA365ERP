@@ -132,6 +132,8 @@ public static class DependencyInjection
         // de cuentas que parametrizan los demas modulos (FR-016).
         services.AddScoped<Accounting.Posting.AccountingPoster>();
         // Feature 042: proyección del presupuesto.
+        services.AddScoped<Accounting.Budgets.Reports.ConfiguracionDePresupuesto>();
+        services.AddScoped<Accounting.Budgets.FollowUp.GuardaDelPresupuesto>();
         services.AddScoped<Accounting.Budgets.Projection.SupuestosPublicados>();
         services.AddScoped<Accounting.Budgets.Projection.ArmadoDeEscenario>();
         // Feature 012 (T21, T070-T071): el unico lector de parametros con vigencia (memoriza por peticion) y los

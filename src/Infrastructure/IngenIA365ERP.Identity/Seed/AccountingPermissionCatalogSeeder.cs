@@ -64,7 +64,8 @@ public static class AccountingPermissionCatalogSeeder
         ("Accounting.Budget",         "Manage",       "Digitar, copiar y proyectar el presupuesto"),
         // Feature 042: cargar y aprobar tienen permiso propio. Ver HeredadosDe: al nacer los reciben los roles que ya tenían Manage.
         ("Accounting.Budget",         "Import",       "Cargar el presupuesto desde un archivo"),
-        ("Accounting.Budget",         "Approve",      "Aprobar el presupuesto"),
+        ("Accounting.Budget",         "Approve",      "Aprobar o devolver el presupuesto"),
+        ("Accounting.Budget",         "Configure",    "Configurar límites, responsables y vistas compartidas del presupuesto"),
 
         ("Accounting.Taxes",          "View",         "Ver cuentas de impuesto, tarifas, formularios e informes tributarios"),
         ("Accounting.Taxes",          "Manage",       "Parametrizar cuentas de impuesto, tarifas y formularios"),

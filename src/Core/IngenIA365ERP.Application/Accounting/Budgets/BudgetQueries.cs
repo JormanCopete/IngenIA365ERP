@@ -50,7 +50,7 @@ public static class ArmadoDePresupuesto
         var versiones = await db.Budgets.AsNoTracking()
             .Where(b => b.FiscalYearId == ejercicioId && !b.IsDeleted)
             .OrderBy(b => b.Version)
-            .Select(b => new { b.Id, b.Version, b.Status, b.ApprovedAt, b.ApprovedBy, b.ChangeReason, b.CreatedAt, b.CreatedBy, b.Revision })
+            .Select(b => new { b.Id, b.Version, b.Status, b.ApprovedAt, b.ApprovedBy, b.ChangeReason, b.CreatedAt, b.CreatedBy, b.Revision, b.SubmittedAt, b.SubmittedBy, b.ReturnReason })
             .ToListAsync(ct);
         if (versiones.Count == 0) return Result.Success(BudgetDto.Ninguno(year));
 
@@ -65,6 +65,7 @@ public static class ArmadoDePresupuesto
             lineas)
         {
             Revision = RevisionDePresupuesto.De(elegida.Version, elegida.Revision),
+            SubmittedAt = elegida.SubmittedAt, SubmittedBy = elegida.SubmittedBy, ReturnReason = elegida.ReturnReason,
             OverlappedAccounts = CruzadasDe(lineas),
             Groups = await GruposAsync(db, lineas, ct),
         };

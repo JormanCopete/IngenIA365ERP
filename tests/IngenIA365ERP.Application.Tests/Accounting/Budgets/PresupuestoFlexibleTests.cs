@@ -42,10 +42,10 @@ public class PresupuestoFlexibleTests
         }
 
         public Task<Result<BudgetDto>> GuardarAsync(string revision, string? motivo, params BudgetLineInput[] cambios) =>
-            new SaveBudgetLinesCommandHandler(D.Db, D.Alcance, D.Clock, D.User, Emisor).Handle(new SaveBudgetLinesCommand(2026, revision, cambios, motivo), default);
+            new SaveBudgetLinesCommandHandler(D.Db, D.Alcance, D.Clock, D.User, Emisor, PresupuestoDePrueba.Guarda(D)).Handle(new SaveBudgetLinesCommand(2026, revision, cambios, motivo), default);
 
         public Task<Result<BudgetDto>> AprobarAsync(string? revision = null) =>
-            new ApproveBudgetCommandHandler(D.Db, D.Alcance, D.Clock, D.User, Emisor).Handle(new ApproveBudgetCommand(2026, revision), default);
+            new ApproveBudgetCommandHandler(D.Db, D.Alcance, D.Clock, D.User, Emisor, PresupuestoDePrueba.Guarda(D)).Handle(new ApproveBudgetCommand(2026, revision), default);
 
         public async Task<BudgetDto> LeerAsync() => (await new GetBudgetQueryHandler(D.Db, D.Alcance).Handle(new GetBudgetQuery(2026, null), default)).Value;
 
@@ -65,7 +65,7 @@ public class PresupuestoFlexibleTests
             var permisos = Substitute.For<ICurrentUserPermissions>();
             permisos.EsMaestroGlobal.Returns(true);
             var servicios = new ServiceCollection().AddSingleton(Substitute.For<IAuditService>()).BuildServiceProvider();
-            var r = await new ImportBudgetCommandHandler(D.Db, new EjecutorDeImportacion(D.Db, Lector, permisos, servicios), D.Alcance, D.Clock, D.User, Emisor)
+            var r = await new ImportBudgetCommandHandler(D.Db, new EjecutorDeImportacion(D.Db, Lector, permisos, servicios), D.Alcance, D.Clock, D.User, Emisor, PresupuestoDePrueba.Guarda(D))
                 .Handle(new ImportBudgetCommand(modo, new ArchivoDeImportacion("presupuesto.xlsx", [1, 2, 3]), anio, reemplazar, revision, motivo), default);
             D.Db.ChangeTracker.Clear();
             return r;

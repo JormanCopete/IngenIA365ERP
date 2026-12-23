@@ -102,7 +102,7 @@ public class ProyeccionTests
             new AdjustBudgetScenarioCommandHandler(D.Db, Armado, D.Clock, D.User, Emisor).Handle(new AdjustBudgetScenarioCommand(e.Summary.PublicId, e.Summary.Revision, [new(linea, meses)]), default);
 
         public Task<Result<BudgetDto>> ConvertirAsync(ScenarioDto e, string revision, bool reemplazar = false, string? motivo = null) =>
-            new ConvertBudgetScenarioCommandHandler(D.Db, Armado, D.Clock, D.User, Emisor).Handle(new ConvertBudgetScenarioCommand(e.Summary.PublicId, e.Summary.Revision, revision, reemplazar, motivo), default);
+            new ConvertBudgetScenarioCommandHandler(D.Db, Armado, D.Clock, D.User, Emisor, PresupuestoDePrueba.Guarda(D)).Handle(new ConvertBudgetScenarioCommand(e.Summary.PublicId, e.Summary.Revision, revision, reemplazar, motivo), default);
 
         public Task<Result> GuardarPlantillaAsync(ScenarioDto e) =>
             new SaveBudgetRuleTemplateCommandHandler(D.Db, Armado, D.Clock, D.User, Emisor).Handle(new SaveBudgetRuleTemplateCommand(e.Summary.PublicId), default);
@@ -275,14 +275,14 @@ public class ProyeccionTests
         var e = new Escenario();
         e.Contabilizar(Febrero, DocumentKind.Regular, (e.Papeleria, 100m));
         var s = Bien(await e.CalcularAsync(Bien(await e.ConfigurarAsync(await e.CrearAsync(), [], Regla("5")))));
-        var previo = Bien(await new SaveBudgetLinesCommandHandler(e.D.Db, e.D.Alcance, e.D.Clock, e.D.User, e.Emisor)
+        var previo = Bien(await new SaveBudgetLinesCommandHandler(e.D.Db, e.D.Alcance, e.D.Clock, e.D.User, e.Emisor, PresupuestoDePrueba.Guarda(e.D))
             .Handle(new SaveBudgetLinesCommand(2027, RevisionDePresupuesto.SinPresupuesto, [new BudgetLineInput(e.Ingreso.PublicId, null, null, [500m, .. new decimal[11]])], null), default));
 
         (await e.ConvertirAsync(s, RevisionDePresupuesto.SinPresupuesto)).Error.Code.Should().Be("Concurrency.BudgetChanged", "alguien guardó un presupuesto entretanto");
         var p = Bien(await e.ConvertirAsync(s, previo.Revision));
         p.Lines.Select(l => l.AccountCode).Should().Equal("4150101", "5110101");
 
-        p = Bien(await new ApproveBudgetCommandHandler(e.D.Db, e.D.Alcance, e.D.Clock, e.D.User, e.Emisor).Handle(new ApproveBudgetCommand(2027, p.Revision), default));
+        p = Bien(await new ApproveBudgetCommandHandler(e.D.Db, e.D.Alcance, e.D.Clock, e.D.User, e.Emisor, PresupuestoDePrueba.Guarda(e.D)).Handle(new ApproveBudgetCommand(2027, p.Revision), default));
         s = Bien(await e.Armado.ArmarAsync(s.Summary.PublicId, default));
         (await e.ConvertirAsync(s, p.Revision, reemplazar: true)).Error.Should().Be(BudgetErrors.ReasonRequired);
         p = Bien(await e.ConvertirAsync(s, p.Revision, reemplazar: true, motivo: "Acta 12"));
@@ -366,7 +366,7 @@ public class ProyeccionTests
         var e = new Escenario();
         e.Historico(2025, e.Papeleria, [100m, .. Enumerable.Repeat((decimal?)0m, 10), 300m]);
         async Task<ImportResultDto> Revisar(string cuenta) => Bien(await new ImportBudgetCommandHandler(e.D.Db,
-                e.Ejecutor(PlantillaDePresupuesto.Definicion, new Dictionary<string, string?> { ["cuenta"] = cuenta, ["total"] = "1000", ["distribucion"] = "historica" }), e.D.Alcance, e.D.Clock, e.D.User, e.Emisor)
+                e.Ejecutor(PlantillaDePresupuesto.Definicion, new Dictionary<string, string?> { ["cuenta"] = cuenta, ["total"] = "1000", ["distribucion"] = "historica" }), e.D.Alcance, e.D.Clock, e.D.User, e.Emisor, PresupuestoDePrueba.Guarda(e.D))
             .Handle(new ImportBudgetCommand(ModoDeImportacion.Apply, new ArchivoDeImportacion("p.xlsx", [1]), 2027, false, RevisionDePresupuesto.SinPresupuesto), default));
 
         (await Revisar("5110101")).Applied.Should().BeTrue();

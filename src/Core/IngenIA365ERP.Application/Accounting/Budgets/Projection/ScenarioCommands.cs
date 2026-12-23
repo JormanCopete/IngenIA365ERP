@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using FluentValidation;
+using IngenIA365ERP.Application.Accounting.Budgets.FollowUp;
 using IngenIA365ERP.Application.Accounting.Reports;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
@@ -397,7 +398,8 @@ public sealed class ConvertBudgetScenarioCommandValidator : AbstractValidator<Co
     }
 }
 
-public sealed class ConvertBudgetScenarioCommandHandler(IApplicationDbContext db, ArmadoDeEscenario armado, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit)
+public sealed class ConvertBudgetScenarioCommandHandler(IApplicationDbContext db, ArmadoDeEscenario armado, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit,
+    GuardaDelPresupuesto guarda)
     : IRequestHandler<ConvertBudgetScenarioCommand, Result<BudgetDto>>
 {
     public async Task<Result<BudgetDto>> Handle(ConvertBudgetScenarioCommand request, CancellationToken ct)
@@ -427,6 +429,10 @@ public sealed class ConvertBudgetScenarioCommandHandler(IApplicationDbContext db
             return linea;
         }).ToList();
 
+        var claves = pasan.Select(l => (l.AccountId, l.BranchId, l.CostCenterId)).ToHashSet();
+        var retirar = vigente?.Lineas.Where(l => request.ReplaceAll || claves.Contains((l.AccountId, l.BranchId, l.CostCenterId))).ToList() ?? [];
+        var permiso = await guarda.RevisarAsync(vigente, retirar, nuevas, ct);
+        if (permiso.IsFailure) return Result.Failure<BudgetDto>(permiso.Error);
         Budget destino;
         if (vigente is null)
         {
@@ -435,9 +441,7 @@ public sealed class ConvertBudgetScenarioCommandHandler(IApplicationDbContext db
         }
         else
         {
-            var claves = pasan.Select(l => (l.AccountId, l.BranchId, l.CostCenterId)).ToHashSet();
-            var retirar = vigente.Lineas.Where(l => request.ReplaceAll || claves.Contains((l.AccountId, l.BranchId, l.CostCenterId))).ToList();
-            var r = EscrituraDePresupuesto.Aplicar(db, ejercicio, vigente, vigente.Lineas.Except(retirar).ToList(), retirar, nuevas, request.Reason, permitirVersionar: true, ahora, quien);
+            var r = EscrituraDePresupuesto.Aplicar(db, ejercicio, vigente, vigente.Lineas.Except(retirar).ToList(), retirar, nuevas, request.Reason, permitirVersionar: true, ahora, quien, comoBorrador: permiso.Value);
             if (r.IsFailure) return Result.Failure<BudgetDto>(r.Error);
             destino = r.Value;
         }

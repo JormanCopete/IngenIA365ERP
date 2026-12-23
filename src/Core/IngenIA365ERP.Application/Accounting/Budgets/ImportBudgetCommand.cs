@@ -39,7 +39,7 @@ public sealed class ImportBudgetCommandValidator : AbstractValidator<ImportBudge
 }
 
 public sealed class ImportBudgetCommandHandler(IApplicationDbContext db, EjecutorDeImportacion ejecutor, IUserBranchScope alcance, IDateTimeService clock,
-    ICurrentUserService user, AccountingAuditEmitter audit) : IRequestHandler<ImportBudgetCommand, Result<ImportResultDto>>
+    ICurrentUserService user, AccountingAuditEmitter audit, FollowUp.GuardaDelPresupuesto guarda) : IRequestHandler<ImportBudgetCommand, Result<ImportResultDto>>
 {
     /// <summary>Lo propio de esta plantilla en <c>extra</c>.</summary>
     public const string ExtraLineas = "lines", ExtraAntes = "totalBefore", ExtraDespues = "totalAfter", ExtraRevision = "revision", ExtraCruzadas = "overlappedAccounts";
@@ -148,6 +148,9 @@ public sealed class ImportBudgetCommandHandler(IApplicationDbContext db, Ejecuto
         await AvisarCrucesAsync(ctx, dentro.Where(l => !retiradas.Contains(l)).Concat(agregar), ct);
         if (!ctx.HayErrores && retirar.Count == 0 && agregar.Count == 0)
             ctx.ErrorSinFila(null, ColumnaArchivo, SinCambios, "El archivo es igual al presupuesto que ya está guardado: no hay nada que cargar.");
+        // Se dice desde la revisión, no después de confirmar.
+        var permiso = await guarda.RevisarAsync(vigente, retirar, agregar, ct);
+        if (permiso.IsFailure) ctx.ErrorSinFila(null, ColumnaArchivo, permiso.Error.Code, permiso.Error.Message);
         if (ctx.HayErrores || ctx.Modo == ModoDeImportacion.Review) return null;
 
         if (vigente is null)
@@ -158,7 +161,7 @@ public sealed class ImportBudgetCommandHandler(IApplicationDbContext db, Ejecuto
         }
         // Sin motivo sobre un aprobado no se escribe: el ejecutor lo dice como error y no guarda.
         var r = EscrituraDePresupuesto.Aplicar(db, ejercicio, vigente, conservar: vigente.Lineas.Where(l => !retiradas.Contains(l)).ToList(), retirar, agregar,
-            request.Reason, permitirVersionar: true, ahora, quien);
+            request.Reason, permitirVersionar: true, ahora, quien, comoBorrador: permiso.Value);
         return r.IsSuccess ? r.Value : null;
     }
 

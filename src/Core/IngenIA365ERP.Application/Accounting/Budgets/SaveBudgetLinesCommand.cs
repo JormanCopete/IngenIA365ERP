@@ -1,4 +1,5 @@
 using FluentValidation;
+using IngenIA365ERP.Application.Accounting.Budgets.FollowUp;
 using IngenIA365ERP.Application.Accounting.Reports;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
@@ -28,7 +29,7 @@ public sealed class SaveBudgetLinesCommandValidator : AbstractValidator<SaveBudg
     }
 }
 
-public sealed class SaveBudgetLinesCommandHandler(IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit)
+public sealed class SaveBudgetLinesCommandHandler(IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit, GuardaDelPresupuesto guarda)
     : IRequestHandler<SaveBudgetLinesCommand, Result<BudgetDto>>
 {
     public async Task<Result<BudgetDto>> Handle(SaveBudgetLinesCommand request, CancellationToken ct)
@@ -45,6 +46,9 @@ public sealed class SaveBudgetLinesCommandHandler(IApplicationDbContext db, IUse
         if (resueltas.IsFailure) return Result.Failure<BudgetDto>(resueltas.Error);
         var (nuevas, claves) = resueltas.Value;
 
+        var tocadas = vigente?.Lineas.Where(l => claves.Contains((l.AccountId, l.BranchId, l.CostCenterId))).ToList() ?? [];
+        var permiso = await guarda.RevisarAsync(vigente, tocadas, nuevas, ct);
+        if (permiso.IsFailure) return Result.Failure<BudgetDto>(permiso.Error);
         Budget destino;
         if (vigente is null)
         {
@@ -53,9 +57,8 @@ public sealed class SaveBudgetLinesCommandHandler(IApplicationDbContext db, IUse
         }
         else
         {
-            var tocadas = vigente.Lineas.Where(l => claves.Contains((l.AccountId, l.BranchId, l.CostCenterId))).ToList();
             var r = EscrituraDePresupuesto.Aplicar(db, ejercicio, vigente, conservar: vigente.Lineas.Except(tocadas).ToList(), retirar: tocadas, agregar: nuevas,
-                request.Reason, permitirVersionar: true, ahora, quien);
+                request.Reason, permitirVersionar: true, ahora, quien, comoBorrador: permiso.Value);
             if (r.IsFailure) return Result.Failure<BudgetDto>(r.Error);
             destino = r.Value;
         }

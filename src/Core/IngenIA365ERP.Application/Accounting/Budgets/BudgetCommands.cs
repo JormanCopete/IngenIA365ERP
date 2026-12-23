@@ -1,4 +1,5 @@
 using FluentValidation;
+using IngenIA365ERP.Application.Accounting.Budgets.FollowUp;
 using IngenIA365ERP.Application.Accounting.Reports;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
@@ -36,7 +37,7 @@ public sealed class CreateBudgetCommandValidator : AbstractValidator<CreateBudge
     }
 }
 
-public sealed class CreateBudgetCommandHandler(IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit)
+public sealed class CreateBudgetCommandHandler(IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit, GuardaDelPresupuesto guarda)
     : IRequestHandler<CreateBudgetCommand, Result<BudgetDto>>
 {
     public async Task<Result<BudgetDto>> Handle(CreateBudgetCommand request, CancellationToken ct)
@@ -51,6 +52,8 @@ public sealed class CreateBudgetCommandHandler(IApplicationDbContext db, IUserBr
         var lineas = await LineasDePresupuesto.ResolverAsync(db, request.Lines, sucursales, ahora, quien, ct);
         if (lineas.IsFailure) return Result.Failure<BudgetDto>(lineas.Error);
 
+        var permiso = await guarda.RevisarAsync(null, [], lineas.Value, ct);
+        if (permiso.IsFailure) return Result.Failure<BudgetDto>(permiso.Error);
         var presupuesto = EscrituraDePresupuesto.NuevaVersion(ejercicio, 1, BudgetStatus.Draft, null, lineas.Value, ahora, quien);
         db.Budgets.Add(presupuesto);
         await db.SaveChangesAsync(ct);
@@ -81,7 +84,7 @@ public sealed class UpdateBudgetCommandValidator : AbstractValidator<UpdateBudge
     }
 }
 
-public sealed class UpdateBudgetCommandHandler(IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit)
+public sealed class UpdateBudgetCommandHandler(IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit, GuardaDelPresupuesto guarda)
     : IRequestHandler<UpdateBudgetCommand, Result<BudgetDto>>
 {
     public async Task<Result<BudgetDto>> Handle(UpdateBudgetCommand request, CancellationToken ct)
@@ -99,8 +102,10 @@ public sealed class UpdateBudgetCommandHandler(IApplicationDbContext db, IUserBr
 
         var (dentro, fuera) = LineasDePresupuesto.PartirPorAlcance(vigente.Lineas, sucursales);
         var antes = new { version = vigente.Presupuesto.Version, status = vigente.Presupuesto.Status.ToString() };
+        var permiso = await guarda.RevisarAsync(vigente, dentro, lineas.Value, ct);
+        if (permiso.IsFailure) return Result.Failure<BudgetDto>(permiso.Error);
         var r = EscrituraDePresupuesto.Aplicar(db, ejercicio, vigente, conservar: fuera, retirar: dentro, agregar: lineas.Value,
-            request.Reason, permitirVersionar: true, ahora, quien);
+            request.Reason, permitirVersionar: true, ahora, quien, comoBorrador: permiso.Value);
         if (r.IsFailure) return Result.Failure<BudgetDto>(r.Error);
         await db.SaveChangesAsync(ct);
         await audit.EmitAsync("Accounting.Budget.Updated", nameof(Budget), r.Value.PublicId, antes,
@@ -119,7 +124,7 @@ public sealed class ApproveBudgetCommandValidator : AbstractValidator<ApproveBud
     public ApproveBudgetCommandValidator() => RuleFor(x => x.Year).InclusiveBetween(DateTime.UnixEpoch.Year, DateTime.MaxValue.Year);
 }
 
-public sealed class ApproveBudgetCommandHandler(IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit)
+public sealed class ApproveBudgetCommandHandler(IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit, GuardaDelPresupuesto guarda)
     : IRequestHandler<ApproveBudgetCommand, Result<BudgetDto>>
 {
     public async Task<Result<BudgetDto>> Handle(ApproveBudgetCommand request, CancellationToken ct)
@@ -133,7 +138,16 @@ public sealed class ApproveBudgetCommandHandler(IApplicationDbContext db, IUserB
 
         var ahora = clock.UtcNow;
         var quien = user.UserName ?? "system";
+        if (await guarda.RevisarAprobacionAsync(vigente, ct) is { } impedido) return Result.Failure<BudgetDto>(impedido);
         var p = vigente.Presupuesto;
+        // Una versión que nació en borrador sobre lo aprobado lo reemplaza ahora, no cuando se digitó.
+        foreach (var anterior in await db.Budgets.Where(b => b.FiscalYearId == ejercicio.Id && b.Id != p.Id && b.Status == BudgetStatus.Approved && !b.IsDeleted).ToListAsync(ct))
+        {
+            anterior.Status = BudgetStatus.Superseded;
+            anterior.UpdatedAt = ahora;
+            anterior.UpdatedBy = quien;
+        }
+        (p.SubmittedAt, p.SubmittedBy) = (null, null);
         p.Status = BudgetStatus.Approved;
         p.ApprovedAt = ahora;
         p.ApprovedBy = quien;
@@ -173,7 +187,7 @@ public sealed class CopyBudgetCommandValidator : AbstractValidator<CopyBudgetCom
     }
 }
 
-public sealed class CopyBudgetCommandHandler(IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit)
+public sealed class CopyBudgetCommandHandler(IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit, GuardaDelPresupuesto guarda)
     : IRequestHandler<CopyBudgetCommand, Result<BudgetDto>>
 {
     public async Task<Result<BudgetDto>> Handle(CopyBudgetCommand request, CancellationToken ct)
@@ -200,6 +214,9 @@ public sealed class CopyBudgetCommandHandler(IApplicationDbContext db, IUserBran
             .ToList();
         if (copiadas.Any(l => l.Amount > LineasDePresupuesto.TopeDeMonto)) return Result.Failure<BudgetDto>(BudgetErrors.AmountTooLarge);
 
+        var (dentro, fuera) = LineasDePresupuesto.PartirPorAlcance(vigente?.Lineas ?? [], sucursales);
+        var permiso = await guarda.RevisarAsync(vigente, dentro, copiadas, ct);
+        if (permiso.IsFailure) return Result.Failure<BudgetDto>(permiso.Error);
         Budget destino;
         if (vigente is null)
         {
@@ -208,7 +225,6 @@ public sealed class CopyBudgetCommandHandler(IApplicationDbContext db, IUserBran
         }
         else
         {
-            var (dentro, fuera) = LineasDePresupuesto.PartirPorAlcance(vigente.Lineas, sucursales);
             var r = EscrituraDePresupuesto.Aplicar(db, ejercicio, vigente, conservar: fuera, retirar: dentro, agregar: copiadas, null, permitirVersionar: false, ahora, quien);
             if (r.IsFailure) return Result.Failure<BudgetDto>(r.Error);
             destino = r.Value;
@@ -247,7 +263,7 @@ public sealed class DistributeBudgetCommandValidator : AbstractValidator<Distrib
     }
 }
 
-public sealed class DistributeBudgetCommandHandler(IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit)
+public sealed class DistributeBudgetCommandHandler(IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit, GuardaDelPresupuesto guarda)
     : IRequestHandler<DistributeBudgetCommand, Result<BudgetDto>>
 {
     public async Task<Result<BudgetDto>> Handle(DistributeBudgetCommand request, CancellationToken ct)
@@ -267,6 +283,9 @@ public sealed class DistributeBudgetCommandHandler(IApplicationDbContext db, IUs
         var clave = nuevas.Count > 0 ? (nuevas[0].AccountId, nuevas[0].BranchId, nuevas[0].CostCenterId) : default;
 
         var vigente = await ArmadoDePresupuesto.VigenteAsync(db, ejercicio.Id, ct);
+        var mismaClave = vigente?.Lineas.Where(l => (l.AccountId, l.BranchId, l.CostCenterId) == clave).ToList() ?? [];
+        var permiso = await guarda.RevisarAsync(vigente, mismaClave, nuevas, ct);
+        if (permiso.IsFailure) return Result.Failure<BudgetDto>(permiso.Error);
         Budget destino;
         if (vigente is null)
         {
@@ -275,9 +294,8 @@ public sealed class DistributeBudgetCommandHandler(IApplicationDbContext db, IUs
         }
         else
         {
-            var mismaClave = vigente.Lineas.Where(l => (l.AccountId, l.BranchId, l.CostCenterId) == clave).ToList();
             var otras = vigente.Lineas.Except(mismaClave).ToList();
-            var r = EscrituraDePresupuesto.Aplicar(db, ejercicio, vigente, conservar: otras, retirar: mismaClave, agregar: nuevas, request.Reason, permitirVersionar: true, ahora, quien);
+            var r = EscrituraDePresupuesto.Aplicar(db, ejercicio, vigente, conservar: otras, retirar: mismaClave, agregar: nuevas, request.Reason, permitirVersionar: true, ahora, quien, comoBorrador: permiso.Value);
             if (r.IsFailure) return Result.Failure<BudgetDto>(r.Error);
             destino = r.Value;
         }
@@ -491,11 +509,12 @@ public static class EscrituraDePresupuesto
     /// Deja la vigente con <paramref name="conservar"/> + <paramref name="agregar"/> y sin
     /// <paramref name="retirar"/>. Sobre un borrador se retira (baja lógica) y se agrega en su sitio;
     /// sobre un aprobado, si <paramref name="permitirVersionar"/>, exige motivo y crea la versión
-    /// siguiente con copias de lo conservado más lo nuevo; si no, <c>NotDraft</c>. No guarda.
+    /// siguiente con copias de lo conservado más lo nuevo; si no, <c>NotDraft</c>. Con <paramref name="comoBorrador"/> (feature 042) la siguiente
+    /// espera la aprobación de otra persona y la aprobada sigue rigiendo mientras tanto. No guarda.
     /// </summary>
     public static Result<Budget> Aplicar(IApplicationDbContext db, FiscalYear ejercicio, ArmadoDePresupuesto.Vigente vigente,
         IReadOnlyList<BudgetLine> conservar, IReadOnlyList<BudgetLine> retirar, IReadOnlyList<BudgetLine> agregar,
-        string? reason, bool permitirVersionar, DateTime ahora, string quien)
+        string? reason, bool permitirVersionar, DateTime ahora, string quien, bool comoBorrador = false)
     {
         var actual = vigente.Presupuesto;
         if (actual.Status == BudgetStatus.Draft)
@@ -517,8 +536,8 @@ public static class EscrituraDePresupuesto
             copia.ScenarioLineId = l.ScenarioLineId;
             return copia;
         });
-        var siguiente = NuevaVersion(ejercicio, actual.Version + 1, BudgetStatus.Approved, reason.Trim(), copias.Concat(agregar), ahora, quien);
-        actual.Status = BudgetStatus.Superseded;
+        var siguiente = NuevaVersion(ejercicio, actual.Version + 1, comoBorrador ? BudgetStatus.Draft : BudgetStatus.Approved, reason.Trim(), copias.Concat(agregar), ahora, quien);
+        if (!comoBorrador) actual.Status = BudgetStatus.Superseded;
         actual.UpdatedAt = ahora;
         actual.UpdatedBy = quien;
         db.Budgets.Add(siguiente);

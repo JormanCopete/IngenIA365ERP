@@ -30,6 +30,12 @@ public sealed record BudgetDto(int Year, int Version, string Status /* None|Draf
     /// <summary>Lo que se leyó; se devuelve al guardar para saber si alguien más escribió (<see cref="RevisionDePresupuesto"/>).</summary>
     public string Revision { get; init; } = RevisionDePresupuesto.SinPresupuesto;
 
+    /// <summary>Enviado para aprobación: mientras tanto no se edita (feature 042, con responsables).</summary>
+    public DateTime? SubmittedAt { get; init; }
+    public string? SubmittedBy { get; init; }
+    /// <summary>Lo que pidieron corregir la última vez que se devolvió.</summary>
+    public string? ReturnReason { get; init; }
+
     /// <summary>
     /// Cuentas con dos líneas cuyo alcance se cruza (H8): una de toda la empresa y otra de una sucursal o centro. No se impide, pero los dos
     /// presupuestos se suman contra un solo ejecutado y hay que saberlo.
