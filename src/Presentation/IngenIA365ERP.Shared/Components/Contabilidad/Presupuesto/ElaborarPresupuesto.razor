@@ -1,0 +1,157 @@
+@inject PermisosDelUsuario Permisos
+@* Feature 042: armar el presupuesto. Tres caminos que llegan a la misma grilla y se combinan: archivo, copia y digitar. *@
+@if (Estado.Presupuesto is { } p)
+{
+    <div class="toolbar">
+        <div class="info-card">
+            <span class="label">@(Estado.VersionVista is null ? "Versión vigente" : "Viendo una versión anterior (sólo lectura)")</span>
+            <strong>@(p.Existe ? $"v{p.Version} · {p.EstadoTexto}" : "Sin presupuesto para este año")</strong>
+            @if (p.EstaAprobado && p.ApprovedAt is { } cuando) { <span class="texto-tenue">Aprobado por @p.ApprovedBy el @cuando.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span> }
+            @if (!string.IsNullOrWhiteSpace(p.ChangeReason)) { <span class="texto-tenue">Motivo: @p.ChangeReason</span> }
+        </div>
+        <div class="info-card"><span class="label">Total del año</span><strong>@MedidasDelKit.TextoDe(Estado.Total, FormatoDeColumna.Dinero)</strong><span class="texto-tenue">@Estado.Lineas.Count filas</span></div>
+        @if (Estado.VersionVista is not null) { <Boton Texto="Volver a la vigente" Icono="e-icons e-arrow-left" AlPulsar="@(() => Estado.CargarAsync(null))" /> }
+        @if (p.Versions.Count > 0) { <Boton Texto="@($"Versiones ({p.Versions.Count})")" Icono="e-icons e-history" AlPulsar="@(() => _versiones = true)" /> }
+    </div>
+
+    @if (p.OverlappedAccounts.Count > 0)
+    {
+        <div class="aviso aviso-alerta">
+            @(p.OverlappedAccounts.Count == 1 ? "La cuenta" : "Las cuentas") @string.Join(", ", p.OverlappedAccounts.Take(10)) @(p.OverlappedAccounts.Count == 1 ? "tiene" : "tienen")
+            presupuesto de toda la empresa y además de una sucursal o centro. Los dos valores se suman: revise que no esté repetido.
+        </div>
+    }
+
+    @if (Estado.Editable)
+    {
+        <div class="toolbar">
+            <PermissionGate Required="Accounting.Budget.Import"><CargarPresupuestoDesdeArchivo Estado="@Estado" /></PermissionGate>
+            <PermissionGate Required="Accounting.Budget.Manage">
+                <Boton Texto="Copiar otro presupuesto" Icono="e-icons e-copy" Deshabilitado="@(p.EstaAprobado || Estado.Sucio)" AlPulsar="@AbrirCopia" />
+                <Boton Texto="Cambiar en bloque" Icono="e-icons e-edit" Deshabilitado="@(Estado.Lineas.Count == 0)" AlPulsar="@(() => _bloque = true)" />
+                <Boton Texto="Deshacer" Icono="e-icons e-undo" Deshabilitado="@(!Estado.PuedeDeshacer)" AlPulsar="@Estado.Deshacer" />
+            </PermissionGate>
+        </div>
+    }
+
+    <PermissionGate Required="Accounting.Budget.Manage">
+        <ChildContent><ValoresDelFormulario @ref="_valores"><LineasDelPresupuesto Estado="@Estado" Editable="@Estado.Editable" /></ValoresDelFormulario></ChildContent>
+        <Fallback><LineasDelPresupuesto Estado="@Estado" Editable="false" /></Fallback>
+    </PermissionGate>
+
+    @if (Estado.Editable)
+    {
+        <BarraDeAcciones Titulo="Acciones del presupuesto" Deshabilitada="@Estado.Guardado.Activa">
+            <Accion Texto="@(Estado.Sucio ? $"Guardar {Estado.Cambios} cambios" : "Guardar")" TextoOcupado="Guardando…" Icono="e-icons e-save"
+                    Variante="@(Estado.Sucio ? VarianteDeBoton.Principal : VarianteDeBoton.Secundario)" Deshabilitado="@(!Estado.Sucio)" AlPulsar="@GuardarAsync" data-principal />
+            @if (p.EsBorrador && _puedeAprobar)
+            {
+                <Accion Texto="Aprobar" TextoOcupado="Aprobando…" Icono="e-icons e-check" Variante="@(Estado.Sucio ? VarianteDeBoton.Secundario : VarianteDeBoton.Principal)"
+                        Deshabilitado="@Estado.Sucio" AlPulsar="@(() => _aprobar = true)" />
+            }
+        </BarraDeAcciones>
+    }
+}
+
+<Dialogo @bind-Visible="_pedirMotivo" Titulo="Motivo del cambio" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
+    <ChildContent>
+        <p class="texto-apoyo">El presupuesto @Estado.Anio está aprobado. Al guardar se crea la versión @((Estado.Presupuesto?.Version ?? 0) + 1) y la actual queda en el historial.</p>
+        <CampoNota Etiqueta="Motivo" Obligatorio="true" Maximo="200" @bind-Valor="_motivo" AlEscribir="@((string? t) => _motivo = t)" />
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => _pedirMotivo = false)" />
+        <Boton Texto="Guardar versión" Variante="VarianteDeBoton.Principal" Deshabilitado="@string.IsNullOrWhiteSpace(_motivo)" AlPulsar="@GuardarVersionAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+<Dialogo @bind-Visible="_aprobar" Titulo="@($"Aprobar el presupuesto {Estado.Anio}")" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
+    <ChildContent>
+        <p>Total del año: <b>@MedidasDelKit.TextoDe(Estado.Total, FormatoDeColumna.Dinero)</b> en @Estado.Lineas.Count filas. Después de aprobarlo, todo cambio pide un motivo y crea otra versión.</p>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => _aprobar = false)" />
+        <Boton Texto="Aprobar" Variante="VarianteDeBoton.Principal" AlPulsar="@(async () => { await Estado.AprobarAsync(); _aprobar = false; })" data-principal />
+    </Pie>
+</Dialogo>
+
+<Dialogo @bind-Visible="_copiar" Titulo="Copiar otro presupuesto" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
+    <ChildContent>
+        <p class="texto-apoyo">Toma el presupuesto vigente del año que elija, le aplica el ajuste y lo deja como borrador de @Estado.Anio. Reemplaza el borrador actual, si lo hay.</p>
+        <div class="rejilla-campos">
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Copiar del año" Obligatorio="true" @bind-Valor="_origen"
+                        Opciones="@Estado.Anios.Append(Estado.Anio - 1).Where(a => a != Estado.Anio).Distinct().OrderDescending().Select(a => new OpcionDeLista<int>(a, a.ToString())).ToList()" />
+            <ValoresDelFormulario @ref="_valoresDeCopia"><CampoCantidad Etiqueta="Ajuste %" Decimales="2" PermiteNegativos="true" @bind-Valor="_ajuste" /></ValoresDelFormulario>
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => _copiar = false)" />
+        <Boton Texto="Copiar" Variante="VarianteDeBoton.Principal" AlPulsar="@CopiarAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+<CambioEnBloque Estado="@Estado" @bind-Visible="_bloque" />
+
+<Dialogo @bind-Visible="_versiones" Titulo="@($"Versiones del presupuesto {Estado.Anio}")" Tamano="TamanoDeDialogo.L">
+    <TablaDeDatos TFila="VersionPresupuestoDto" Filas="@(Estado.Presupuesto?.Versions.OrderByDescending(v => v.Version) ?? Enumerable.Empty<VersionPresupuestoDto>())"
+                  Filtrar="false" Paginar="false" ElegirColumnas="false" SinFilas="Sin versiones.">
+        <Columna Campo="@nameof(VersionPresupuestoDto.Version)" Titulo="Versión" Ancho="AnchoDeColumna.Corta" Formato="FormatoDeColumna.Entero" />
+        <Columna Campo="@nameof(VersionPresupuestoDto.Status)" Titulo="Estado" Ancho="AnchoDeColumna.Corta">@Nombre(context.Status)</Columna>
+        <Columna Campo="@nameof(VersionPresupuestoDto.CreatedBy)" Titulo="Creada por" Ancho="AnchoDeColumna.Larga">@context.CreatedBy · @context.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</Columna>
+        <Columna Campo="@nameof(VersionPresupuestoDto.ApprovedBy)" Titulo="Aprobada por" Ancho="AnchoDeColumna.Larga">@(context.ApprovedAt is { } a ? $"{context.ApprovedBy} · {a.ToLocalTime():dd/MM/yyyy HH:mm}" : "")</Columna>
+        <Columna Campo="@nameof(VersionPresupuestoDto.ChangeReason)" Titulo="Motivo" Ancho="AnchoDeColumna.Amplia" />
+        <Columna Campo="@nameof(VersionPresupuestoDto.CreatedAt)" Titulo="Ver" Ancho="AnchoDeColumna.Corta" Ordenable="false">
+            <Boton Texto="Ver" Pequeno="true" Variante="VarianteDeBoton.Plano" Deshabilitado="@Estado.Sucio" AlPulsar="@(() => VerVersionAsync(context.Version))" />
+        </Columna>
+    </TablaDeDatos>
+    @if (Estado.Sucio) { <p class="texto-tenue">Guarde o deshaga sus cambios para abrir otra versión.</p> }
+</Dialogo>
+
+<AvisoDeCambiosSinGuardar HayCambios="@Estado.Sucio" GuardarAsync="@(Estado.PideMotivo ? null : () => Estado.GuardarAsync(null))" />
+
+@code {
+    [Parameter, EditorRequired] public EstadoDelPresupuesto Estado { get; set; } = default!;
+    
+    private ValoresDelFormulario? _valores, _valoresDeCopia;
+    private bool _pedirMotivo, _aprobar, _copiar, _bloque, _versiones, _puedeAprobar;
+    private string? _motivo;
+    private int _origen;
+    private decimal? _ajuste;
+
+    protected override async Task OnInitializedAsync() => _puedeAprobar = await Permisos.TieneAsync("Accounting.Budget.Approve");
+
+    private async Task GuardarAsync()
+    {
+        if (_valores is { } valores && await valores.FaltaCorregirAsync()) return;
+        if (!Estado.PideMotivo) { await Estado.GuardarAsync(null); return; }
+        _motivo = null;
+        _pedirMotivo = true;
+    }
+
+    private async Task CopiarAsync()
+    {
+        if (_valoresDeCopia is { } valores && await valores.FaltaCorregirAsync("No se copió")) return;
+        _copiar = !await Estado.CopiarAsync(_origen, _ajuste ?? 0m);
+    }
+
+    /// <summary>Se cierra aunque haya choque: lo que hay que mirar está en la grilla.</summary>
+    private async Task GuardarVersionAsync()
+    {
+        await Estado.GuardarAsync(_motivo);
+        _pedirMotivo = false;
+    }
+
+    private void AbrirCopia()
+    {
+        _origen = Estado.Anio - 1;
+        _ajuste = 0m;
+        _copiar = true;
+    }
+
+    private async Task VerVersionAsync(int version)
+    {
+        _versiones = false;
+        await Estado.CargarAsync(version == Estado.Presupuesto?.Versions.Max(v => v.Version) ? null : version);
+    }
+
+    private static string Nombre(string estado) => estado switch { "Draft" => "Borrador", "Approved" => "Aprobado", "Superseded" => "Reemplazado", _ => estado };
+}

@@ -1,0 +1,56 @@
+@* Feature 042: la ventana del presupuesto hecha con el kit, detrás del interruptor «presupuesto». Dibuja sobre EstadoDelPresupuesto, el mismo de la
+   versión de hoy. Los permisos deciden qué se ofrece: digitar (Manage), cargar (Import) y aprobar (Approve) son tres cosas distintas. *@
+<div class="pagina ventana-del-kit">
+    <div class="page-header">
+        <h1>Presupuesto</h1>
+        <div class="toolbar">
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Año" Obligatorio="true" Opciones="@Estado.Anios.Select(a => new OpcionDeLista<int>(a, a.ToString())).ToList()"
+                        Valor="@Estado.Anio" ValorChanged="@CambiarAnioAsync" />
+        </div>
+    </div>
+
+    <Pestanas Elegida="@_pestana" ElegidaChanged="@(p => _pestana = p)">
+        <Pestana Titulo="Elaborar" Aviso="@Estado.Sucio" Cargando="@(Estado.Carga.Activa || Estado.Guardado.Activa)">
+            <ElaborarPresupuesto Estado="@Estado" />
+        </Pestana>
+        <Pestana Titulo="Informes">
+            <EjecucionDelPresupuesto Anio="@Estado.Anio" MesInicial="@MesInicial" />
+        </Pestana>
+    </Pestanas>
+</div>
+
+<Dialogo @bind-Visible="_preguntar" Titulo="Hay cambios sin guardar" Tamano="TamanoDeDialogo.S">
+    <ChildContent><p>Cambió @Estado.Cambios filas del presupuesto @Estado.Anio y no las ha guardado. Si pasa a otro año se pierden.</p></ChildContent>
+    <Pie>
+        <Boton Texto="Seguir aquí" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => _preguntar = false)" />
+        <Boton Texto="Cambiar de año sin guardar" Variante="VarianteDeBoton.Peligro" AlPulsar="@(() => IrAlAnioAsync(_anioPedido))" />
+    </Pie>
+</Dialogo>
+
+@code {
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDelPresupuesto Estado { get; set; } = default!;
+    [Parameter] public int MesInicial { get; set; }
+    [Parameter] public bool EnInformes { get; set; }
+
+    private int _pestana, _anioPedido;
+    private bool _preguntar;
+
+    protected override void OnInitialized() => _pestana = EnInformes ? 1 : 0;
+
+    private Task CambiarAnioAsync(int anio)
+    {
+        if (anio == Estado.Anio) return Task.CompletedTask;
+        _anioPedido = anio;
+        if (!Estado.Sucio) return IrAlAnioAsync(anio);
+        _preguntar = true;
+        return Task.CompletedTask;
+    }
+
+    private Task IrAlAnioAsync(int anio)
+    {
+        _preguntar = false;
+        Estado.Anio = anio;
+        return Estado.CargarAsync(null);
+    }
+}

@@ -1,4 +1,5 @@
 using FluentValidation;
+using IngenIA365ERP.Application.Accounting.Reports;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
@@ -65,6 +66,7 @@ public static class ArmadoDePresupuesto
         {
             Revision = RevisionDePresupuesto.De(elegida.Version, elegida.Revision),
             OverlappedAccounts = CruzadasDe(lineas),
+            Groups = await GruposAsync(db, lineas, ct),
         };
         return Result.Success(dto);
     }
@@ -84,6 +86,7 @@ public static class ArmadoDePresupuesto
             .Select(l => new
             {
                 l.AccountId, AccountPublicId = l.Account!.PublicId, AccountCode = l.Account!.Code, AccountName = l.Account!.Name,
+                ParentCode = l.Account!.Parent != null ? l.Account.Parent.Code : null,
                 l.BranchId, BranchPublicId = l.Branch != null ? (Guid?)l.Branch.PublicId : null, BranchName = l.Branch != null ? l.Branch.Name : null,
                 l.CostCenterId, CostCenterPublicId = l.CostCenter != null ? (Guid?)l.CostCenter.PublicId : null,
                 CostCenterName = l.CostCenter != null ? (l.CostCenter.LegacyCode == null ? l.CostCenter.Name : l.CostCenter.LegacyCode + " " + l.CostCenter.Name) : null,
@@ -99,10 +102,19 @@ public static class ArmadoDePresupuesto
                 var montos = new decimal[Meses];
                 foreach (var f in g.Where(f => f.Month is >= 1 and <= Meses)) montos[f.Month - 1] += f.Amount;
                 return new BudgetLineDto(primera.AccountPublicId, primera.AccountCode, primera.AccountName, primera.BranchPublicId, primera.BranchName,
-                    primera.CostCenterPublicId, primera.CostCenterName, montos, montos.Sum(), g.Select(f => f.Origin).Distinct().Count() == 1 ? primera.Origin?.ToString() : null);
+                    primera.CostCenterPublicId, primera.CostCenterName, montos, montos.Sum(), g.Select(f => f.Origin).Distinct().Count() == 1 ? primera.Origin?.ToString() : null, primera.ParentCode);
             })
             .OrderBy(l => l.AccountCode, StringComparer.Ordinal).ThenBy(l => l.BranchName).ThenBy(l => l.CostCenterName)
             .ToList();
+    }
+
+    private static async Task<IReadOnlyList<BudgetGroupDto>> GruposAsync(IApplicationDbContext db, IReadOnlyList<BudgetLineDto> lineas, CancellationToken ct)
+    {
+        if (lineas.Count == 0) return [];
+        var plan = await JerarquiaDelPlan.CargarAsync(db, ct);
+        return lineas.Select(l => l.AccountCode).Distinct().Select(plan.PorCodigo).OfType<JerarquiaDelPlan.Cuenta>().SelectMany(plan.Ancestros).DistinctBy(c => c.Id)
+            .OrderBy(c => c.Code, StringComparer.Ordinal)
+            .Select(c => new BudgetGroupDto(c.Code, c.Name, c.Level, c.ParentId is { } p ? plan.PorId(p)?.Code : null)).ToList();
     }
 
     private static List<string> CruzadasDe(IReadOnlyList<BudgetLineDto> lineas)

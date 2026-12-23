@@ -35,7 +35,7 @@ public static class PlantillaDePresupuesto
             new(C.Sucursal, TipoDeValor.Sucursal, Largo: 120, Reglas: "código, sigla o nombre; vacía = toda la empresa", Ejemplo: ""),
             new(C.CentroCosto, TipoDeValor.CentroDeCosto, Largo: 120, Reglas: "código o nombre; vacío = todos los centros", Ejemplo: ""),
             .. Meses.Select((m, i) => new ColumnaDePlantilla(m, TipoDeValor.Monto,
-                Reglas: "pesos enteros, sin separador de miles y sin negativos; un mes vacío vale cero", Ejemplo: i == 0 ? "150000" : "")),
+                Reglas: "pesos enteros, sin separador de miles y sin negativos; un mes vacío vale cero", Ejemplo: i == 0 ? "150000.00" : "")),
             new(C.Total, TipoDeValor.Monto, Reglas: "el total del año, si no se tienen los meses: se reparte por igual. En una misma fila van los meses o el total, no ambos", Ejemplo: ""),
         ]),
     ]);

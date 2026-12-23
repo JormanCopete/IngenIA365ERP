@@ -1,4 +1,4 @@
-﻿using IngenIA365ERP.Application.Accounting.Accounts;
+using IngenIA365ERP.Application.Accounting.Accounts;
 using IngenIA365ERP.Application.Common.Approvals;
 using IngenIA365ERP.Application.Accounting.Inventory.Contabilizacion;
 using IngenIA365ERP.Domain.Entities.Accounting;
@@ -108,7 +108,7 @@ public sealed class SystemParametersSeeder : IDataSeeder
         (TerceroPorDefectoDeInventario.Clave, "", "String", "Número de documento del tercero para movimientos de inventario sin tercero (ajustes, consumo, bajas, ensambles, traslados) en cuentas que lo exigen. Vacío: no se usa", "ACC"),
         (IngenIA365ERP.Application.Core.SystemSettings.ActividadDelEquipoEnLaSesion.Clave, "false", "Bool", "Contar el uso del computador (en cualquier programa) como actividad para el cierre de sesión por inactividad. Funciona en Chrome y Edge con permiso de cada usuario; con la pantalla bloqueada no cuenta", "COR"),
         // Feature 036 (T400): vacío = todas las ventanas con la versión de hoy.
-        (IngenIA365ERP.Domain.Platform.VentanasNuevas.ClaveDelParametro, "", "String", "Ventanas que usan la versión nueva de la interfaz en esta cooperativa, separadas por coma: personas, productos, estado-de-cuenta, sesiones-de-caja, compras, comprobante-contable, solicitud-de-credito, nueva-factura, punto-de-venta, caja-de-recaudo. Vacío: todas con la versión de hoy. Cada usuario puede encender más en sus preferencias", "COR"),
+        (IngenIA365ERP.Domain.Platform.VentanasNuevas.ClaveDelParametro, "", "String", "Ventanas que usan la versión nueva de la interfaz en esta cooperativa, separadas por coma: personas, productos, estado-de-cuenta, sesiones-de-caja, compras, comprobante-contable, solicitud-de-credito, nueva-factura, punto-de-venta, caja-de-recaudo, presupuesto. Vacío: todas con la versión de hoy. Cada usuario puede encender más en sus preferencias", "COR"),
         (IngenIA365ERP.Application.Core.SystemSettings.VentanasConSesion.Clave, "true", "Bool", "Abrir en ventana nueva lleva la sesión a la ventana nueva (sin volver a entrar); las ventanas de una misma sesión cuentan juntas la inactividad y cerrar sesión en una cierra todas. Apagado, la ventana nueva pide entrar", "COR"),
         // Nomina (feature 005, research D-09): decisiones de la cooperativa, no valores legales.
         ("Payroll.Rounding", "Peso", "String", "Redondeo de la liquidación de nómina: Peso o Centavo", "PAY"),

@@ -13,7 +13,10 @@ public sealed record BudgetLineInput(Guid AccountPublicId, Guid? BranchPublicId,
 public sealed record BudgetVersionDto(int Version, string Status, DateTime? ApprovedAt, string? ApprovedBy, string? ChangeReason, DateTime CreatedAt, string? CreatedBy);
 
 public sealed record BudgetLineDto(Guid AccountPublicId, string AccountCode, string AccountName, Guid? BranchPublicId, string? BranchName,
-    Guid? CostCenterPublicId, string? CostCenterName, IReadOnlyList<decimal> Amounts, decimal Total, string? Origin = null);
+    Guid? CostCenterPublicId, string? CostCenterName, IReadOnlyList<decimal> Amounts, decimal Total, string? Origin = null, string? ParentCode = null);
+
+/// <summary>Una cuenta de agrupación por encima de las presupuestadas: con ellas la pantalla arma los subtotales por nivel.</summary>
+public sealed record BudgetGroupDto(string Code, string Name, int Level, string? ParentCode);
 
 /// <summary>
 /// El presupuesto de un año en la versión pedida (o la vigente). <see cref="Status"/> viaja como
@@ -32,6 +35,9 @@ public sealed record BudgetDto(int Year, int Version, string Status /* None|Draf
     /// presupuestos se suman contra un solo ejecutado y hay que saberlo.
     /// </summary>
     public IReadOnlyList<string> OverlappedAccounts { get; init; } = [];
+
+    /// <summary>Las clases, grupos y cuentas de las que cuelgan las líneas, en orden de código.</summary>
+    public IReadOnlyList<BudgetGroupDto> Groups { get; init; } = [];
 
     public const string SinPresupuesto = "None";
 

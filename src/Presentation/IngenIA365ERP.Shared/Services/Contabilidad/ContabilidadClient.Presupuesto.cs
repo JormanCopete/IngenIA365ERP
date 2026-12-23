@@ -1,7 +1,9 @@
 using System.Globalization;
+using IngenIA365ERP.Shared.Services.Cartera;
 using IngenIA365ERP.Shared.Services.Nomina;
 using IngenIA365ERP.Shared.Services.Reportes;
 using IngenIA365ERP.Shared.Services.Security;
+using IngenIA365ERP.Shared.Services.Ventas;
 
 namespace IngenIA365ERP.Shared.Services.Contabilidad;
 
@@ -29,8 +31,30 @@ public sealed partial class ContabilidadClient
     public Task<InvitationApiResult<PresupuestoDto>> ActualizarPresupuestoAsync(int year, IReadOnlyList<LineaPresupuestoInput> lineas, string? motivo, CancellationToken ct = default) =>
         EnviarAsync<PresupuestoDto>(HttpMethod.Put, $"{BasePresupuesto}/{year}", new ActualizarPresupuestoRequest(lineas, motivo), ct);
 
-    public Task<InvitationApiResult<PresupuestoDto>> AprobarPresupuestoAsync(int year, CancellationToken ct = default) =>
-        EnviarAsync<PresupuestoDto>(HttpMethod.Post, $"{BasePresupuesto}/{year}/approve", null, ct);
+    /// <summary>Guarda sólo <paramref name="cambios"/>; 409 <c>Concurrency.BudgetChanged</c> si alguien guardó después de <paramref name="revision"/>.</summary>
+    public Task<InvitationApiResult<PresupuestoDto>> GuardarCambiosDePresupuestoAsync(int year, string revision, IReadOnlyList<LineaPresupuestoInput> cambios, string? motivo,
+        CancellationToken ct = default) =>
+        EnviarAsync<PresupuestoDto>(HttpMethod.Patch, $"{BasePresupuesto}/{year}/lines", new GuardarCambiosDePresupuestoRequest(revision, cambios, motivo), ct);
+
+    /// <summary>Aprueba lo que se leyó: con otra <paramref name="revision"/> guardada, 409.</summary>
+    public Task<InvitationApiResult<PresupuestoDto>> AprobarPresupuestoAsync(int year, string revision, CancellationToken ct = default) =>
+        EnviarAsync<PresupuestoDto>(HttpMethod.Post, $"{BasePresupuesto}/{year}/approve?revision={Uri.EscapeDataString(revision)}", null, ct);
+
+    // ----------------------------------------------------------------------------------- archivo --
+
+    /// <summary>La plantilla, la revisión y la carga van por <c>InventarioClient</c>, el cliente común de las importaciones, con esta ruta.</summary>
+    public const string RutaDelArchivoDePresupuesto = BasePresupuesto + "/plano";
+
+    public Task<InvitationApiResult<GuiaDePlantillaDto>> GuiaDelArchivoDePresupuestoAsync(CancellationToken ct = default) =>
+        EnviarAsync<GuiaDePlantillaDto>(HttpMethod.Get, $"{RutaDelArchivoDePresupuesto}/guide", null, ct);
+
+    public Task<InvitationApiResult<ArchivoDescargado>> GuiaDelArchivoDePresupuestoEnPdfAsync(CancellationToken ct = default) =>
+        EnvioDeVentas.DescargarAsync(http, auth, $"{RutaDelArchivoDePresupuesto}/guide.pdf", "guia-presupuesto.pdf", ct);
+
+    /// <summary>La plantilla vacía, con las cuentas de resultado (<c>accounts</c>) o con el presupuesto del año (<c>budget</c>).</summary>
+    public Task<InvitationApiResult<ArchivoDescargado>> PlantillaDePresupuestoAsync(int year, string? contenido, CancellationToken ct = default) =>
+        EnvioDeVentas.DescargarAsync(http, auth, $"{RutaDelArchivoDePresupuesto}/template.xlsx{(contenido is null ? "" : $"?withData=true&year={year}&contents={contenido}")}",
+            "plantilla-presupuesto.xlsx", ct);
 
     /// <summary>Copia la versión vigente de <paramref name="anterior"/> al borrador de <paramref name="year"/>, ajustada en <paramref name="porcentaje"/> % y redondeada a pesos.</summary>
     public Task<InvitationApiResult<PresupuestoDto>> CopiarPresupuestoAsync(int year, int anterior, decimal porcentaje, CancellationToken ct = default) =>
