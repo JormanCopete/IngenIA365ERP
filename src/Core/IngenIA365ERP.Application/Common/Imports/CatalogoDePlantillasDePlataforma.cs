@@ -62,6 +62,9 @@ public static class CatalogoDePlantillasDePlataforma
         new(Accounting.Budgets.PlantillaDePresupuesto.Definicion, Accounting.Budgets.PlantillaDePresupuesto.RutaBase,
             nameof(Accounting.Budgets.ImportBudgetCommand), Accounting.Budgets.PlantillaDePresupuesto.PermisoDeCargar,
             Accounting.Budgets.PlantillaDePresupuesto.PermisoDeCargar),
+        new(Accounting.Budgets.Projection.PlantillaDeHistoria.Definicion, Accounting.Budgets.Projection.PlantillaDeHistoria.RutaBase,
+            nameof(Accounting.Budgets.Projection.ImportBudgetHistoryCommand), Accounting.Budgets.PlantillaDePresupuesto.PermisoDeCargar,
+            Accounting.Budgets.PlantillaDePresupuesto.PermisoDeCargar),
         // Feature 021 (T045): habilitar e inhabilitar personas en el canal digital por carga masiva.
         new(Channel.Enablements.PlantillaDeHabilitaciones.Definicion, "/api/channel/enablements", nameof(Channel.Enablements.ImportChannelEnablementsCommand),
             "Channel.Enablements.View", "Channel.Enablements.Manage"),

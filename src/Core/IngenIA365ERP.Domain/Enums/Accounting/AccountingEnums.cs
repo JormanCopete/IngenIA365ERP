@@ -71,6 +71,12 @@ public enum BudgetLineOrigin
     Projection = 4,
 }
 
+/// <summary>Qué hace subir una cuenta de un año a otro (feature 042).</summary>
+public enum BudgetFactor { None = 0, Ipc = 1, MinimumWage = 2, TransportAllowance = 3, Uvt = 4 }
+
+/// <summary>Con qué detalle se proyecta: toda la empresa, por sucursal, o por sucursal y centro.</summary>
+public enum BudgetDetail { Company = 1, Branch = 2, BranchAndCenter = 3 }
+
 public enum CertificateStatus { Current = 1, Outdated = 2, Voided = 3 }
 
 /// <summary>

@@ -20,4 +20,8 @@ public class BudgetLine : AuditableEntity
 
     /// <summary>De dónde salió el valor (feature 042). Nulo en lo guardado antes de la 042.</summary>
     public BudgetLineOrigin? Origin { get; set; }
+
+    /// <summary>La línea del escenario de donde salió, con su explicación; nulo si no vino de una proyección.</summary>
+    public int? ScenarioLineId { get; set; }
+    public BudgetScenarioLine? ScenarioLine { get; set; }
 }

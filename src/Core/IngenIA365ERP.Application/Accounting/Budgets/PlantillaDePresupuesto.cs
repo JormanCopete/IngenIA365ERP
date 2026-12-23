@@ -5,7 +5,7 @@ namespace IngenIA365ERP.Application.Accounting.Budgets;
 
 /// <summary>
 /// La plantilla para cargar el presupuesto desde un archivo (feature 042): una fila por cuenta, sucursal y centro, con sus doce meses o con un total
-/// que se reparte por igual. El año y el modo no van en el archivo: se eligen en la ventana.
+/// que se reparte por igual o según la historia. El año y el modo no van en el archivo: se eligen en la ventana.
 /// </summary>
 public static class PlantillaDePresupuesto
 {
@@ -21,6 +21,7 @@ public static class PlantillaDePresupuesto
         public const string Sucursal = "sucursal";
         public const string CentroCosto = "centroCosto";
         public const string Total = "total";
+        public const string Distribucion = "distribucion";
     }
 
     public static readonly IReadOnlyList<string> Meses =
@@ -36,7 +37,9 @@ public static class PlantillaDePresupuesto
             new(C.CentroCosto, TipoDeValor.CentroDeCosto, Largo: 120, Reglas: "código o nombre; vacío = todos los centros", Ejemplo: ""),
             .. Meses.Select((m, i) => new ColumnaDePlantilla(m, TipoDeValor.Monto,
                 Reglas: "pesos enteros, sin separador de miles y sin negativos; un mes vacío vale cero", Ejemplo: i == 0 ? "150000.00" : "")),
-            new(C.Total, TipoDeValor.Monto, Reglas: "el total del año, si no se tienen los meses: se reparte por igual. En una misma fila van los meses o el total, no ambos", Ejemplo: ""),
+            new(C.Total, TipoDeValor.Monto, Reglas: "el total del año, si no se tienen los meses: se reparte en los doce meses. En una misma fila van los meses o el total, no ambos", Ejemplo: ""),
+            new(C.Distribucion, TipoDeValor.Texto, Largo: 10,
+                Reglas: "cómo se reparte el total: igual (si va vacía) o historica, con la proporción de cada mes en los años anteriores", Ejemplo: ""),
         ]),
     ]);
 

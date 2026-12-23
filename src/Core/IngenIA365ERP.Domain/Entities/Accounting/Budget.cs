@@ -24,5 +24,12 @@ public class Budget : AuditableEntity
     /// </summary>
     public int Revision { get; set; }
 
+    /// <summary>Enviado a aprobación (con responsables encendidos): mientras tanto no se edita.</summary>
+    public DateTime? SubmittedAt { get; set; }
+    public string? SubmittedBy { get; set; }
+
+    /// <summary>Por qué se devolvió la última vez; se borra al enviarlo de nuevo.</summary>
+    public string? ReturnReason { get; set; }
+
     public ICollection<BudgetLine> Lines { get; set; } = [];
 }

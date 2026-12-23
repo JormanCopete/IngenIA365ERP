@@ -1,4 +1,5 @@
 using FluentValidation;
+using IngenIA365ERP.Application.Accounting.Budgets.Projection;
 using IngenIA365ERP.Application.Accounting.Documents;
 using IngenIA365ERP.Application.Accounting.Reports;
 using IngenIA365ERP.Application.Common.Behaviors;
@@ -7,6 +8,7 @@ using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Files;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Accounting.Budgeting;
 using IngenIA365ERP.Domain.Entities.Accounting;
 using IngenIA365ERP.Domain.Enums.Accounting;
 using MediatR;
@@ -44,7 +46,11 @@ public sealed class ImportBudgetCommandHandler(IApplicationDbContext db, Ejecuto
 
     public const string SinCambios = "Accounting.Budget.FileWithoutChanges";
     public const string MesesYTotal = "Accounting.Budget.MonthsOrTotal";
+    public const string SinEstacionalidad = "Accounting.Budget.NoSeasonality";
     private const string ColumnaArchivo = "archivo";
+    private const int AniosDeHistoria = 3;
+
+    private static bool EsHistorica(string? distribucion) => distribucion is not null && distribucion.Trim().ToLowerInvariant() is "historica" or "histórica";
 
     private readonly record struct ClaveDeLinea(int Cuenta, int? Sucursal, int? Centro);
 
@@ -89,7 +95,7 @@ public sealed class ImportBudgetCommandHandler(IApplicationDbContext db, Ejecuto
         if (vigente?.Presupuesto.Status == BudgetStatus.Approved) ctx.PedirMotivo();
 
         var sucursales = await alcance.ObtenerAsync(ct);
-        var leidas = await LeerAsync(ctx, sucursales, ct);
+        var leidas = await LeerAsync(ctx, request.Year, sucursales, ct);
 
         var (dentro, _) = LineasDePresupuesto.PartirPorAlcance(vigente?.Lineas ?? [], sucursales);
         var actuales = dentro.GroupBy(l => new ClaveDeLinea(l.AccountId, l.BranchId, l.CostCenterId)).ToDictionary(g => g.Key, g => g.ToList());
@@ -156,12 +162,28 @@ public sealed class ImportBudgetCommandHandler(IApplicationDbContext db, Ejecuto
         return r.IsSuccess ? r.Value : null;
     }
 
-    private async Task<List<Leida>> LeerAsync(ContextoDeImportacion ctx, AlcanceDeSucursales sucursales, CancellationToken ct)
+    private async Task<List<Leida>> LeerAsync(ContextoDeImportacion ctx, int anio, AlcanceDeSucursales sucursales, CancellationToken ct)
     {
         var referencias = await ReferenciasDePlano.CargarAsync(db, [], ct);
         var codigos = ctx.Datos.Filas.Select(f => f.Crudo(C.Cuenta)).Where(c => c is not null).Select(c => c!).Distinct().ToList();
         var cuentas = await db.ChartOfAccounts.AsNoTracking().Where(a => !a.IsDeleted && codigos.Contains(a.Code))
             .Select(a => new { a.Id, a.Code, a.Name, a.IsMovement, a.IsActive }).ToDictionaryAsync(a => a.Code, ct);
+
+        // La historia se lee una vez y sólo si alguna fila la pide; es la de toda la empresa, así que exige ver todas las sucursales.
+        var piden = ctx.Datos.Filas.Where(f => EsHistorica(f.Crudo(C.Distribucion))).ToList();
+        var historia = new Dictionary<string, IReadOnlyList<HistoriaDelAnio>>(StringComparer.Ordinal);
+        if (piden.Count > 0 && sucursales.Restringido)
+            foreach (var f in piden) f.Error(C.Distribucion, ScenarioErrors.ScopeRestricted.Code, ScenarioErrors.ScopeRestricted.Message);
+        else if (piden.Count > 0)
+        {
+            var plan = await JerarquiaDelPlan.CargarAsync(db, ct);
+            var hasta = new DateOnly(anio - 1, 12, 31);
+            var ultimoMes = new DateOnly(clock.HoyLocal.Year, clock.HoyLocal.Month, 1).AddDays(-1);
+            var pedido = new PedidoDeHistoria(anio - AniosDeHistoria, ultimoMes < hasta ? ultimoMes : hasta, BudgetDetail.Company);
+            if (pedido.Hasta.Year >= pedido.DesdeAnio)
+                foreach (var (clave, h) in await HistoriaParaProyectar.LeerAsync(db, plan, pedido, ct))
+                    if (plan.PorId(clave.Cuenta) is { } c) historia[c.Code] = h.Anios;
+        }
 
         var vistas = new Dictionary<ClaveDeLinea, int>();
         var leidas = new List<Leida>(ctx.Datos.Filas.Count);
@@ -182,7 +204,7 @@ public sealed class ImportBudgetCommandHandler(IApplicationDbContext db, Ejecuto
             if (sucursal is not null && !sucursales.Permite(sucursal.Id))
                 fila.Error(C.Sucursal, BudgetErrors.BranchOutOfScope(sucursal.Nombre).Code, BudgetErrors.BranchOutOfScope(sucursal.Nombre).Message);
             var centro = Buscar(C.CentroCosto, referencias.Centro);
-            var meses = LeerMeses(fila);
+            var meses = LeerMeses(fila, codigo, historia);
             if (cuenta is not null && (!cuenta.IsMovement || !cuenta.IsActive) && meses.Any(m => m != 0m))
                 fila.Error(C.Cuenta, BudgetErrors.AccountNotMovement(cuenta.Code).Code, BudgetErrors.AccountNotMovement(cuenta.Code).Message);
 
@@ -196,8 +218,11 @@ public sealed class ImportBudgetCommandHandler(IApplicationDbContext db, Ejecuto
     }
 
     /// <summary>Los doce meses de la fila, escritos o repartidos del total. Lo ilegible queda señalado y vale cero.</summary>
-    private static decimal[] LeerMeses(FilaDeImportacion fila)
+    private decimal[] LeerMeses(FilaDeImportacion fila, string? cuenta, Dictionary<string, IReadOnlyList<HistoriaDelAnio>> historia)
     {
+        var distribucion = fila.Crudo(C.Distribucion);
+        if (distribucion is not null && !EsHistorica(distribucion) && !string.Equals(distribucion, "igual", StringComparison.OrdinalIgnoreCase))
+            fila.Error(C.Distribucion, ImportErrors.CellFormat, $"«{distribucion}» no es una distribución: escriba igual o historica.");
         var conMeses = PlantillaDePresupuesto.Meses.Any(m => !fila.EstaVacia(m));
         var conTotal = !fila.EstaVacia(C.Total);
         if (conMeses == conTotal)
@@ -210,6 +235,14 @@ public sealed class ImportBudgetCommandHandler(IApplicationDbContext db, Ejecuto
         if (!conTotal) return PlantillaDePresupuesto.Meses.Select(m => Importe(fila, m)).ToArray();
 
         var total = Importe(fila, C.Total);
+        if (total != 0m && EsHistorica(distribucion))
+        {
+            var suya = historia.GetValueOrDefault(cuenta ?? string.Empty) ?? [];
+            if (suya.Any(h => h.ConDetalle && h.Total > 0m))
+                return [.. MotorDeProyeccion.Proyectar(int.MaxValue, suya, new ReglaDeProyeccion(MetodoDeProyeccion.Fixed, AumentoDeProyeccion.Ninguno, ValorFijo: total)).Meses];
+            fila.Error(C.Distribucion, SinEstacionalidad, "Esta cuenta no tiene un año anterior con los doce meses: escriba igual, los meses, o cargue antes el histórico.");
+            return new decimal[ArmadoDePresupuesto.Meses];
+        }
         return total == 0m ? new decimal[ArmadoDePresupuesto.Meses] : DistribucionDeCuotas.Calcular(total, DistribucionDeCuotas.Igual, null).Value.ToArray();
     }
 

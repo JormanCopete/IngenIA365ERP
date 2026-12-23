@@ -511,7 +511,12 @@ public static class EscrituraDePresupuesto
         if (!permitirVersionar) return Result.Failure<Budget>(BudgetErrors.NotDraft);
         if (string.IsNullOrWhiteSpace(reason)) return Result.Failure<Budget>(BudgetErrors.ReasonRequired);
 
-        var copias = conservar.Select(l => LineasDePresupuesto.Nueva(l.AccountId, l.BranchId, l.CostCenterId, l.Month, l.Amount, ahora, quien, l.Origin));
+        var copias = conservar.Select(l =>
+        {
+            var copia = LineasDePresupuesto.Nueva(l.AccountId, l.BranchId, l.CostCenterId, l.Month, l.Amount, ahora, quien, l.Origin);
+            copia.ScenarioLineId = l.ScenarioLineId;
+            return copia;
+        });
         var siguiente = NuevaVersion(ejercicio, actual.Version + 1, BudgetStatus.Approved, reason.Trim(), copias.Concat(agregar), ahora, quien);
         actual.Status = BudgetStatus.Superseded;
         actual.UpdatedAt = ahora;
