@@ -1,0 +1,192 @@
+@inject ContabilidadClient Contabilidad
+@inject InventarioClient Importaciones
+@inject INotificationService Notification
+@inject DescargaDeArchivos Descargas
+@* Los años con que se puede proyectar: los del libro y los que se carguen de un archivo. El histórico es informativo: no toca la contabilidad. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="Historia para proyectar" Tamano="TamanoDeDialogo.L" Error="@_error" Cerrable="@(!_trabajando)">
+    <ChildContent>
+        <TablaDeDetalle Filas="@_anios" Cargando="@_carga.Activa" SinFilas="Aún no hay historia.">
+            <ColumnaDeDetalle TFila="AnioDeHistoriaDto" Titulo="Año" Valor="@(a => a.Year.ToString())" />
+            <ColumnaDeDetalle TFila="AnioDeHistoriaDto" Titulo="De dónde" Valor="@(a => a.Source == "Ledger" ? "Contabilidad" : $"Archivo {a.FileName}")" />
+            <ColumnaDeDetalle TFila="AnioDeHistoriaDto" Titulo="Meses" Valor="@(a => a.MonthlyDetail ? a.Months.ToString() : "Sólo el total")" />
+            <ColumnaDeDetalle TFila="AnioDeHistoriaDto" Titulo="Cargado por" Valor="@(a => a.LoadedAt is { } f ? $"{a.LoadedBy} · {f.ToLocalTime():dd/MM/yyyy}" : "")" />
+            <ColumnaDeDetalle TFila="AnioDeHistoriaDto" Titulo="Quitar" Visible="@_puedeCargar">
+                @if (context.Source == "File") { <Boton Texto="@(_quitar == context.Year ? "Confirmar: quitar" : "Quitar")" Pequeno="true" Variante="@(_quitar == context.Year ? VarianteDeBoton.Peligro : VarianteDeBoton.Plano)" AlPulsar="@(() => QuitarAsync(context.Year))" /> }
+            </ColumnaDeDetalle>
+        </TablaDeDetalle>
+
+        @if (_puedeCargar)
+        {
+            <h3>Cargar años anteriores</h3>
+            <p class="texto-apoyo">Una fila por cuenta y año, con lo movido en cada mes o sólo el total. Un archivo puede traer varios años.</p>
+            <div class="toolbar">
+                <Boton Texto="Descargar plantilla" TextoOcupado="Descargando…" Icono="e-icons e-download" AlPulsar="@PlantillaAsync" />
+                <label class="campo">El archivo (.xlsx, .csv o .txt)
+                    <InputFile OnChange="@ElegirAsync" accept=".xlsx,.csv,.txt" onclick="this.value = null" disabled="@_trabajando" />
+                </label>
+            </div>
+            @if (_archivo is not null) { <p class="texto-tenue">Elegido: <b>@_archivo</b>.</p> }
+            @if (_revision is { } r)
+            {
+                <div class="aviso @(r.Valid ? "aviso-ok" : "aviso-error")" role="status">@(r.Valid ? "Sin errores. Ya lo puede cargar." : $"Hay {r.TotalErrors} errores. No se guardó nada.")</div>
+                @if (r.Valid)
+                {
+                    <TablaDeDetalle Filas="@_revisados">
+                        <ColumnaDeDetalle TFila="AnioRevisadoDto" Titulo="Año" Valor="@(a => a.Year.ToString())" />
+                        <ColumnaDeDetalle TFila="AnioRevisadoDto" Titulo="Cuentas" Valor="@(a => a.Rows)" Formato="FormatoDeColumna.Entero" />
+                        <ColumnaDeDetalle TFila="AnioRevisadoDto" Titulo="Ingresos" Valor="@(a => a.Income)" Formato="FormatoDeColumna.Dinero" />
+                        <ColumnaDeDetalle TFila="AnioRevisadoDto" Titulo="Gastos y costos" Valor="@(a => a.Expense)" Formato="FormatoDeColumna.Dinero" />
+                    </TablaDeDetalle>
+                    @if (Reemplaza.Count > 0)
+                    {
+                        <CampoCasilla Etiqueta="@($"Reemplazar lo que ya estaba cargado de {string.Join(", ", Reemplaza)}")" @bind-Valor="_confirma" />
+                    }
+                }
+                else
+                {
+                    <TablaDeDetalle Filas="@r.Errors.Take(50)">
+                        <ColumnaDeDetalle TFila="ErrorDeImportacionDto" Titulo="Fila" Valor="@(x => x.Row == 0 ? null : x.Row)" />
+                        <ColumnaDeDetalle TFila="ErrorDeImportacionDto" Titulo="Columna" Valor="@(x => x.Column)" />
+                        <ColumnaDeDetalle TFila="ErrorDeImportacionDto" Titulo="Qué pasa" Valor="@(x => x.Message)" />
+                    </TablaDeDetalle>
+                }
+            }
+        }
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cerrar" Deshabilitado="@_trabajando" AlPulsar="@(() => VisibleChanged.InvokeAsync(false))" />
+        @if (_puedeCargar)
+        {
+            <Boton Texto="Revisar" TextoOcupado="Revisando…" Variante="@(PuedeCargar ? VarianteDeBoton.Secundario : VarianteDeBoton.Principal)" Deshabilitado="@(_contenido is null || _trabajando)" AlPulsar="@RevisarAsync" />
+            <Boton Texto="Cargar" TextoOcupado="Cargando…" Variante="@(PuedeCargar ? VarianteDeBoton.Principal : VarianteDeBoton.Secundario)" Deshabilitado="@(!PuedeCargar)" AlPulsar="@CargarAsync" />
+        }
+    </Pie>
+</Dialogo>
+
+@code {
+    private const long MaximoDeBytes = 16L * 1024 * 1024;
+
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Inject] private PermisosDelUsuario Permisos { get; set; } = default!;
+
+    private readonly EstadoDeCarga _carga = new();
+    private bool _abierta, _puedeCargar, _trabajando, _confirma;
+    private int? _quitar;
+    private string? _error, _archivo;
+    private byte[]? _contenido;
+    private IReadOnlyList<AnioDeHistoriaDto> _anios = [];
+    private ResultadoDeImportacionDto? _revision;
+    private List<AnioRevisadoDto> _revisados = [];
+    private ClaveDeOperacion _claveDeRevision = new(), _claveDeCarga = new();
+
+    private List<int> Reemplaza => [.. _revisados.Where(a => a.Replaces).Select(a => a.Year)];
+    private bool PuedeCargar => !_trabajando && _revision is { Valid: true } && (Reemplaza.Count == 0 || _confirma);
+    private Dictionary<string, string> Campos => new() { ["confirmReplace"] = _confirma ? "true" : "false" };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible == _abierta) return;
+        _abierta = Visible;
+        if (!Visible) return;
+        _quitar = null;
+        Olvidar();
+        _archivo = null;
+        _contenido = null;
+        _puedeCargar = await Permisos.TieneAsync("Accounting.Budget.Import");
+        await LeerAsync();
+    }
+
+    private async Task LeerAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Contabilidad.HistoriaParaPresupuestoAsync();
+        if (r.IsSuccess) _anios = r.Value!;
+        else _error = r.ErrorMessage ?? "No se pudo leer la historia.";
+    }
+
+    private void Olvidar()
+    {
+        _revision = null;
+        _revisados = [];
+        _confirma = false;
+        _error = null;
+        _claveDeRevision = new();
+        _claveDeCarga = new();
+    }
+
+    private async Task ElegirAsync(InputFileChangeEventArgs e)
+    {
+        Olvidar();
+        _archivo = null;
+        _contenido = null;
+        try
+        {
+            if (e.File.Size > MaximoDeBytes) { _error = "El archivo pesa más de 16 MB."; return; }
+            using var ms = new MemoryStream();
+            await e.File.OpenReadStream(MaximoDeBytes).CopyToAsync(ms);
+            _archivo = e.File.Name;
+            _contenido = ms.ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or JSException)
+        {
+            _error = "No se pudo leer el archivo: ciérrelo en Excel y vuelva a elegirlo.";
+        }
+    }
+
+    private Task RevisarAsync() => TrabajarAsync(async () =>
+    {
+        var r = await Importaciones.RevisarPlantillaAsync(ContabilidadClient.RutaDelHistorico, _archivo!, _contenido!, null, _claveDeRevision, campos: Campos);
+        _claveDeRevision = new();
+        if (r.ComoImportacion() is { } revision) Mostrar(revision);
+        else _error = r.ErrorMessage ?? "No se pudo revisar el archivo.";
+    });
+
+    private Task CargarAsync() => TrabajarAsync(async () =>
+    {
+        var r = await Importaciones.AplicarPlantillaAsync(ContabilidadClient.RutaDelHistorico, _archivo!, _contenido!, null, _claveDeCarga, campos: Campos);
+        if (r is { IsSuccess: true, Value.Applied: true })
+        {
+            _claveDeCarga.Exito();
+            Olvidar();
+            _archivo = null;
+            _contenido = null;
+            await Notification.SuccessAsync("Histórico cargado.");
+            await LeerAsync();
+        }
+        else if (r.ComoImportacion() is { } revision) Mostrar(revision);
+        else _error = r.ErrorMessage ?? "No se pudo cargar el archivo.";
+    });
+
+    private void Mostrar(ResultadoDeImportacionDto revision)
+    {
+        _revision = revision;
+        _revisados = revision.ExtraComo<List<AnioRevisadoDto>>("years") ?? [];
+    }
+
+    private async Task TrabajarAsync(Func<Task> hacer)
+    {
+        if (_trabajando || _contenido is null) return;
+        _trabajando = true;
+        _error = null;
+        try { await hacer(); }
+        finally { _trabajando = false; }
+    }
+
+    /// <summary>El primer clic pregunta y el segundo quita.</summary>
+    private async Task QuitarAsync(int anio)
+    {
+        if (_quitar != anio) { _quitar = anio; return; }
+        _quitar = null;
+        var r = await Contabilidad.EliminarHistoricoAsync(anio);
+        if (r.IsSuccess) await LeerAsync();
+        else _error = r.ErrorMessage ?? "No se pudo quitar.";
+    }
+
+    private async Task PlantillaAsync()
+    {
+        var r = await Contabilidad.PlantillaDelHistoricoAsync();
+        if (r is { IsSuccess: true, Value: { } a }) await Descargas.GuardarAsync(a.Nombre, a.TipoContenido, a.Contenido);
+        else _error = r.ErrorMessage ?? "No se pudo descargar la plantilla.";
+    }
+}

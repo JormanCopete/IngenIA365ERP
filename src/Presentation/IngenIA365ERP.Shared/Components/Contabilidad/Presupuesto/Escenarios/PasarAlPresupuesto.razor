@@ -1,0 +1,47 @@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="@($"Pasar al presupuesto {Estado.Presupuesto.Anio}")" Tamano="TamanoDeDialogo.M" Cargando="@Estado.Trabajo.Activa">
+    <ChildContent>
+        @if (Estado.Presupuesto.Sucio)
+        {
+            <div class="aviso aviso-alerta">En «Elaborar» hay cambios sin guardar: guárdelos o deshágalos antes de pasar el escenario.</div>
+        }
+        else if (Estado.Abierto is { } e)
+        {
+            <p>Pasan <b>@(e.Summary.Lines - e.Summary.Pending)</b> cuentas de «@e.Summary.Name».
+                @if (e.Summary.Pending > 0) { <text>Las <b>@e.Summary.Pending</b> por revisar no pasan.</text> }</p>
+            @if (YaHay)
+            {
+                <CampoLista TItem="OpcionDeLista<bool>" TValor="bool" Etiqueta="Qué hacer con lo que ya hay" Obligatorio="true" Opciones="@Modos" @bind-Valor="_reemplazar"
+                            Nota="@(_reemplazar ? "El presupuesto queda sólo con lo de este escenario." : "Se cambian sólo las cuentas que trae el escenario; las demás quedan como están.")" />
+            }
+            @if (Estado.Presupuesto.PideMotivo)
+            {
+                <CampoNota Etiqueta="Motivo" Obligatorio="true" Maximo="200" Renglones="2" Nota="El presupuesto está aprobado: se crea una versión nueva." @bind-Valor="_motivo" AlEscribir="@((string? t) => _motivo = t)" />
+            }
+        }
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => VisibleChanged.InvokeAsync(false))" />
+        <Boton Texto="Pasar al presupuesto" Variante="VarianteDeBoton.Principal" Deshabilitado="@(!Puede)" AlPulsar="@PasarAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    private static readonly OpcionDeLista<bool>[] Modos = [new(false, "Cambiar sólo las del escenario"), new(true, "Reemplazar todo el presupuesto")];
+
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter, EditorRequired] public EstadoDeLosEscenarios Estado { get; set; } = default!;
+
+    private bool _reemplazar;
+    private string? _motivo;
+
+    private bool YaHay => Estado.Presupuesto.Lineas.Count > 0;
+    private bool Puede => !Estado.Presupuesto.Sucio && Estado.Presupuesto.Presupuesto is not null && (!Estado.Presupuesto.PideMotivo || !string.IsNullOrWhiteSpace(_motivo));
+
+    private async Task PasarAsync()
+    {
+        if (!await Estado.ConvertirAsync(YaHay && _reemplazar, _motivo)) return;
+        _motivo = null;
+        await VisibleChanged.InvokeAsync(false);
+    }
+}

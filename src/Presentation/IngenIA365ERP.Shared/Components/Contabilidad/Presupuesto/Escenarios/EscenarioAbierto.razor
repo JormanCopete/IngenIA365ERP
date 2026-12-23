@@ -1,0 +1,93 @@
+@inject PermisosDelUsuario Permisos
+@{ var e = Estado.Abierto!; }
+<div class="toolbar">
+    <Boton Texto="Todos los escenarios" Icono="e-icons e-arrow-left" Deshabilitado="@Estado.Sucio" title="@(Estado.Sucio ? "Guarde o deshaga primero" : null)" AlPulsar="@Estado.Cerrar" />
+    <div class="info-card"><span class="label">Escenario</span><strong>@e.Summary.Name</strong>
+        <span class="texto-tenue">@(e.Summary.CalculatedAt is { } c ? $"Calculado el {c.ToLocalTime():dd/MM/yyyy HH:mm}" : "Sin calcular")</span></div>
+    <div class="info-card"><span class="label">Ingresos</span><strong>@Pesos(e.Summary.Income)</strong></div>
+    <div class="info-card"><span class="label">Gastos y costos</span><strong>@Pesos(e.Summary.Expense)</strong></div>
+    <div class="info-card"><span class="label">Resultado</span><strong>@Pesos(e.Summary.Result)</strong></div>
+</div>
+@if (e.Summary.ConvertedAt is { } cuando) { <p class="texto-tenue">Pasó al presupuesto el @cuando.ToLocalTime().ToString("dd/MM/yyyy HH:mm"), por @e.Summary.ConvertedBy.</p> }
+@if (e.Assumptions.Any(a => a.OfficialValue is not null)) { <div class="aviso aviso-alerta">Ya se publicó un valor oficial distinto del que usa este escenario: mírelo en «Datos y reglas» y calcule otra vez.</div> }
+@if (e.WithoutRule is { Count: > 0 } sin)
+{
+    <div class="aviso aviso-alerta">@(sin.Count == 1 ? "Una cuenta se mueve y ninguna regla la proyecta" : $"{sin.Count} cuentas se mueven y ninguna regla las proyecta"): @string.Join(", ", sin.Take(12))@(sin.Count > 12 ? "…" : "").</div>
+}
+
+<Pestanas Elegida="@_pestana" ElegidaChanged="@(p => _pestana = p)">
+    <Pestana Titulo="Datos y reglas" Aviso="@Estado.Sucio" Cargando="@Estado.Carga.Activa">
+        <DatosDelEscenario @ref="_datos" Estado="@Estado" Editable="@_puedeEditar" />
+    </Pestana>
+    <Pestana Titulo="Valores" Aviso="@(e.Summary.Pending > 0)" Cargando="@Estado.Carga.Activa">
+        <LineasDelEscenario Estado="@Estado" Editable="@_puedeEditar" />
+    </Pestana>
+</Pestanas>
+
+@if (_puedeEditar)
+{
+    <BarraDeAcciones Titulo="Acciones del escenario" Deshabilitada="@Estado.Trabajo.Activa">
+        <Accion Texto="@(e.Summary.Lines == 0 ? "Calcular" : "Calcular otra vez")" TextoOcupado="Calculando…" Icono="e-icons e-refresh"
+                Variante="@(e.Summary.Lines == 0 || Estado.Sucio ? VarianteDeBoton.Principal : VarianteDeBoton.Secundario)" AlPulsar="@PedirCalculoAsync" data-principal />
+        <Accion Texto="Guardar" TextoOcupado="Guardando…" Icono="e-icons e-save" Deshabilitado="@(!Estado.Sucio)" AlPulsar="@(async () => { await GuardarAsync(); })" />
+        <Accion Texto="Deshacer" Icono="e-icons e-undo" Deshabilitado="@(!Estado.Sucio)" AlPulsar="@(() => Estado.AbrirAsync(e.Summary.PublicId))" />
+        <Accion Texto="Pasar al presupuesto" Icono="e-icons e-check" Variante="@(e.Summary.Lines > 0 && !Estado.Sucio ? VarianteDeBoton.Principal : VarianteDeBoton.Secundario)"
+                Deshabilitado="@(e.Summary.Lines == 0 || Estado.Sucio)" AlPulsar="@(() => _convertir = true)" />
+        <Accion Texto="Usar estas reglas siempre" Icono="e-icons e-copy" Deshabilitado="@(Estado.Sucio || e.Rules.Count == 0)" AlPulsar="@(async () => { await Estado.GuardarPlantillaAsync(); })" />
+        <Accion Texto="Eliminar" Icono="e-icons e-trash" Variante="VarianteDeBoton.Peligro" AlPulsar="@(() => _eliminar = true)" />
+    </BarraDeAcciones>
+}
+
+<PasarAlPresupuesto Estado="@Estado" @bind-Visible="_convertir" />
+
+<Dialogo @bind-Visible="_calcular" Titulo="Hay valores escritos a mano" Tamano="TamanoDeDialogo.S">
+    <ChildContent><p>@(Manuales == 1 ? "Una cuenta tiene" : $"{Manuales} cuentas tienen") valores escritos a mano. ¿Los deja o usa sólo lo calculado?</p></ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => _calcular = false)" />
+        <Boton Texto="Quitarlos" Variante="VarianteDeBoton.Peligro" AlPulsar="@(() => CalcularAsync(true))" />
+        <Boton Texto="Dejarlos" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => CalcularAsync(false))" data-principal />
+    </Pie>
+</Dialogo>
+
+<Dialogo @bind-Visible="_eliminar" Titulo="Eliminar el escenario" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Trabajo.Activa">
+    <ChildContent><p>Se elimina «@e.Summary.Name» con sus reglas y valores. Lo que ya pasó al presupuesto sigue allá.</p></ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => _eliminar = false)" />
+        <Boton Texto="Eliminar" Variante="VarianteDeBoton.Peligro" AlPulsar="@(async () => { await Estado.EliminarAsync(); })" />
+    </Pie>
+</Dialogo>
+
+<AvisoDeCambiosSinGuardar HayCambios="@Estado.Sucio" GuardarAsync="@GuardarAsync" />
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLosEscenarios Estado { get; set; } = default!;
+
+    private DatosDelEscenario? _datos;
+    private int _pestana;
+    private bool _puedeEditar, _convertir, _calcular, _eliminar;
+
+    private int Manuales => Estado.Abierto!.Lines.Count(l => l.IsManual);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _pestana = Estado.Abierto!.Summary.Lines > 0 ? 1 : 0;
+        _puedeEditar = await Permisos.TieneAsync("Accounting.Budget.Manage");
+    }
+
+    private async Task<bool> GuardarAsync() => (_datos is not { } d || !await d.FaltaCorregirAsync("No se guardó")) && await Estado.GuardarAsync();
+
+    private async Task PedirCalculoAsync()
+    {
+        if (_datos is { } d && await d.FaltaCorregirAsync("No se calculó")) return;
+        if (Manuales > 0) _calcular = true;
+        else await CalcularAsync(false);
+    }
+
+    private async Task CalcularAsync(bool quitarAjustes)
+    {
+        _calcular = false;
+        if (await Estado.CalcularAsync(quitarAjustes)) _pestana = 1;
+    }
+
+    private static string Pesos(decimal v) => MedidasDelKit.TextoDe(v, FormatoDeColumna.Dinero);
+}

@@ -1,0 +1,103 @@
+@{ var c = Estado.Configuracion; }
+<ValoresDelFormulario @ref="_valores">
+<h3>1. La historia que se usa</h3>
+<div class="rejilla-campos">
+    <CampoTexto Etiqueta="Nombre del escenario" Obligatorio="true" Maximo="80" SoloLectura="@(!Editable)" Valor="@c.Nombre" ValorChanged="@((string? v) => Cambiar(() => c.Nombre = v ?? ""))" />
+    <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Desde el año" Obligatorio="true" Deshabilitado="@(!Editable)" Opciones="@Anios" Valor="@c.DesdeAnio" ValorChanged="@(v => Cambiar(() => c.DesdeAnio = v))" />
+    <CampoFecha TFecha="DateTime?" Etiqueta="Hasta" Obligatorio="true" SoloLectura="@(!Editable)" Maxima="@(new DateTime(Anio - 1, 12, 31))" Nota="Se toma hasta el fin de ese mes." Valor="@c.Hasta"
+                ValorChanged="@((DateTime? v) => Cambiar(() => c.Hasta = v))" />
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Detalle" Obligatorio="true" Deshabilitado="@(!Editable)" Opciones="@OpcionesDeProyeccion.Detalles" Valor="@c.Detalle"
+                ValorChanged="@((string v) => Cambiar(() => c.Detalle = v))" />
+    <CampoTexto Etiqueta="Meses que no cuentan" Placeholder="2026-03, 2026-04" SoloLectura="@(!Editable)" Ayuda="Meses atípicos, escritos año-mes. Se tratan como si no hubiera dato." Valor="@c.MesesExcluidos"
+                ValorChanged="@((string? v) => Cambiar(() => c.MesesExcluidos = v))" />
+    <CampoTexto Etiqueta="Comprobantes que no cuentan" Placeholder="CG-15" SoloLectura="@(!Editable)" Ayuda="Por ejemplo, una donación o un gasto que no se repite." Valor="@c.ComprobantesExcluidos"
+                ValorChanged="@((string? v) => Cambiar(() => c.ComprobantesExcluidos = v))" />
+    <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Redondear" Obligatorio="true" Deshabilitado="@(!Editable)" Opciones="@Redondeos" Valor="@c.RedondeoA" ValorChanged="@(v => Cambiar(() => c.RedondeoA = v))" />
+</div>
+
+<h3>2. Los supuestos</h3>
+<p class="texto-apoyo">Llene sólo los que vaya a usar. Marque «Estimado» si todavía no es el dato oficial.</p>
+@foreach (var s in c.Supuestos)
+{
+    var nombre = OpcionesDeProyeccion.NombreDelFactor(s.Clase);
+    <div class="rejilla-campos" @key="s.Clase">
+        @if (s.EsIpc)
+        {
+            <CampoCantidad Etiqueta="IPC %" Decimales="2" PermiteNegativos="true" SoloLectura="@(!Editable)" Valor="@s.Valor" ValorChanged="@((decimal? v) => Cambiar(() => s.Valor = v))" />
+        }
+        else
+        {
+            <CampoDinero Etiqueta="@($"{nombre} {Anio - 1}")" SoloLectura="@(!Editable)" Valor="@s.Anterior" ValorChanged="@((decimal? v) => Cambiar(() => s.Anterior = v))" />
+            <CampoDinero Etiqueta="@($"{nombre} {Anio}")" SoloLectura="@(!Editable)" Nota="@(s.Aumento is { } a ? $"Sube {a:0.##} %" : null)" Valor="@s.Valor" ValorChanged="@((decimal? v) => Cambiar(() => s.Valor = v))" />
+        }
+        <CampoTexto Etiqueta="Fuente" Maximo="200" Placeholder="DANE, decreto…" SoloLectura="@(!Editable)" Valor="@s.Fuente" ValorChanged="@((string? v) => Cambiar(() => s.Fuente = v))" />
+        <CampoCasilla Etiqueta="Estimado" Deshabilitado="@(!Editable)" Valor="@s.Estimado" ValorChanged="@((bool v) => Cambiar(() => s.Estimado = v))" />
+        @if (s.Oficial is { } oficial && oficial != s.Valor)
+        {
+            <div class="aviso aviso-alerta">El valor oficial es @(s.EsIpc ? $"{oficial:0.##} %" : MedidasDelKit.TextoDe(oficial, FormatoDeColumna.Dinero)).
+                @if (Editable) { <Boton Texto="Usarlo" Pequeno="true" AlPulsar="@(() => Cambiar(() => { s.Valor = oficial; s.Estimado = false; s.Fuente = null; }))" /> }
+            </div>
+        }
+    </div>
+}
+
+</ValoresDelFormulario>
+
+<h3>3. Las reglas</h3>
+<p class="texto-apoyo">Dicen con qué método y qué aumento se proyecta cada cuenta. Una regla más específica gana: 5105 gana a 5.</p>
+@if (Editable)
+{
+    <div class="toolbar">
+        <Boton Texto="Agregar regla" Icono="e-icons e-plus" AlPulsar="@(() => Abrir(null))" />
+        @if (c.Reglas.Count == 0) { <Boton Texto="Poner las sugeridas" Icono="e-icons e-check" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => Cambiar(c.Sugerir))" /> }
+    </div>
+}
+<TablaDeDetalle Filas="@c.Reglas.OrderBy(r => r.AccountPrefix, StringComparer.Ordinal)" SinFilas="Sin reglas: no se proyecta ninguna cuenta.">
+    <ColumnaDeDetalle TFila="ReglaDeEscenarioDto" Titulo="Cuentas" Valor="@(r => $"{r.AccountPrefix} {r.AccountName}")" />
+    <ColumnaDeDetalle TFila="ReglaDeEscenarioDto" Titulo="Sucursal y centro" Visible="@(c.Detalle != OpcionesDeProyeccion.TodaLaEmpresa)" Valor="@(r => $"{r.BranchName ?? "Todas"}{(r.CostCenterName is { } cc ? $" · {cc}" : "")}")" />
+    <ColumnaDeDetalle TFila="ReglaDeEscenarioDto" Titulo="Con base en" Valor="@(OpcionesDeProyeccion.Metodo)" />
+    <ColumnaDeDetalle TFila="ReglaDeEscenarioDto" Titulo="Aumento" Valor="@(OpcionesDeProyeccion.Aumento)" />
+    <ColumnaDeDetalle TFila="ReglaDeEscenarioDto" Titulo="Reparto en el año" Valor="@(r => OpcionesDeProyeccion.Repartos.FirstOrDefault(x => x.Valor == r.Spread)?.Texto)" />
+    <ColumnaDeDetalle TFila="ReglaDeEscenarioDto" Titulo="Acciones" Visible="@Editable">
+        <Boton Texto="Cambiar" Pequeno="true" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Abrir(context))" />
+        <Boton Texto="Quitar" Pequeno="true" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Cambiar(() => c.Reglas.Remove(context)))" />
+    </ColumnaDeDetalle>
+</TablaDeDetalle>
+
+<ReglaDelEscenario @bind-Visible="_regla" Original="@_original" Estado="@Estado" AlAceptar="@Poner" />
+
+@code {
+    private static readonly OpcionDeLista<int>[] Redondeos = [new(1, "A pesos"), new(1000, "A miles de pesos")];
+
+    [Parameter, EditorRequired] public EstadoDeLosEscenarios Estado { get; set; } = default!;
+    [Parameter] public bool Editable { get; set; }
+
+    private ValoresDelFormulario _valores = default!;
+    private bool _regla;
+    private ReglaDeEscenarioDto? _original;
+
+    private int Anio => Estado.Presupuesto.Anio;
+    private List<OpcionDeLista<int>> Anios => [.. Enumerable.Range(1, 10).Select(n => Anio - n).Append(Estado.Configuracion.DesdeAnio).Distinct().OrderDescending().Select(a => new OpcionDeLista<int>(a, a.ToString()))];
+
+    /// <summary>Verdadero si hay un valor que no se entiende: quien guarda o calcula pregunta primero.</summary>
+    public Task<bool> FaltaCorregirAsync(string queNoSeHizo) => _valores.FaltaCorregirAsync(queNoSeHizo);
+
+    private void Cambiar(System.Action cambio)
+    {
+        cambio();
+        Estado.Tocar();
+    }
+
+    private void Abrir(ReglaDeEscenarioDto? regla)
+    {
+        _original = regla;
+        _regla = true;
+    }
+
+    private void Poner(ReglaDeEscenarioDto regla) => Cambiar(() =>
+    {
+        var reglas = Estado.Configuracion.Reglas;
+        if (_original is not null) reglas.Remove(_original);
+        reglas.Add(regla);
+    });
+}

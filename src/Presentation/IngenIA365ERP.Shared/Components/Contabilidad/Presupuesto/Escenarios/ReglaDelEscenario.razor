@@ -1,0 +1,109 @@
+@* Una regla: qué cuentas, con base en qué y cuánto suben. Sólo se piden los datos que el método necesita. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="@(Original is null ? "Agregar regla" : "Cambiar regla")" Tamano="TamanoDeDialogo.L" Error="@_error">
+    <ChildContent>
+        <ValoresDelFormulario @ref="_valores">
+        <div class="rejilla-campos">
+            <CampoTexto Etiqueta="Cuentas que empiezan por" Obligatorio="true" Maximo="20" Placeholder="5105" Nota="Una clase (5), un grupo o una cuenta completa." @bind-Valor="_prefijo" />
+            @if (Detalle != OpcionesDeProyeccion.TodaLaEmpresa)
+            {
+                <CampoLista TItem="ItemDeCatalogo" TValor="Guid?" Etiqueta="Sucursal" Placeholder="Todas" Opciones="@Estado.Presupuesto.Sucursales" TextoDe="@nameof(ItemDeCatalogo.Name)" ValorDe="@nameof(ItemDeCatalogo.PublicId)" @bind-Valor="_sucursal" />
+            }
+            @if (Detalle == "BranchAndCenter")
+            {
+                <CampoLista TItem="ItemDeCatalogo" TValor="Guid?" Etiqueta="Centro de costo" Placeholder="Todos" Opciones="@Estado.Presupuesto.Centros" TextoDe="@nameof(ItemDeCatalogo.Name)" ValorDe="@nameof(ItemDeCatalogo.PublicId)" @bind-Valor="_centro" />
+            }
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Con base en" Obligatorio="true" Opciones="@OpcionesDeProyeccion.Metodos" @bind-Valor="_metodo" />
+            @if (_metodo == OpcionesDeProyeccion.Fijo)
+            {
+                <CampoDinero Etiqueta="Valor del año" Obligatorio="true" SinCentavos="true" Nota="En una cuenta de movimiento." @bind-Valor="_fijo" />
+            }
+            else
+            {
+                @if (_metodo == OpcionesDeProyeccion.UltimosMeses) { <CampoCantidad Etiqueta="Cuántos meses" Obligatorio="true" Minimo="1" Maximo="60" @bind-Valor="_meses" /> }
+                <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Sube con" Obligatorio="true" Opciones="@OpcionesDeProyeccion.Factores" @bind-Valor="_factor" />
+                <CampoCantidad Etiqueta="Puntos adicionales %" Decimales="2" PermiteNegativos="true" Nota="Se suman al aumento. Con menos, lo bajan." @bind-Valor="_extra" />
+                <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="El aumento empieza en" Obligatorio="true" Opciones="@MesesDelPresupuesto.Opciones" @bind-Valor="_desde" />
+            }
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Reparto en el año" Obligatorio="true" Opciones="@OpcionesDeProyeccion.Repartos" @bind-Valor="_reparto" />
+        </div>
+        @if (_metodo == OpcionesDeProyeccion.PorAnios)
+        {
+            <p class="texto-apoyo">Cuánto pesa cada año. En blanco, todos pesan igual; en 0, ese año no cuenta.</p>
+            <div class="rejilla-campos">
+                @foreach (var a in Anios) { <CampoCantidad @key="a" Etiqueta="@a.ToString()" Decimales="2" Minimo="0" Maximo="1000" Valor="@(_pesos.TryGetValue(a, out var p) ? p : null)" ValorChanged="@((decimal? v) => _pesos[a] = v)" /> }
+            </div>
+        }
+        @if (_reparto == OpcionesDeProyeccion.PorPorcentajes)
+        {
+            <p class="texto-apoyo">Van <b>@_porcentajes.Sum(x => x ?? 0m).ToString("0.##")</b> de 100.</p>
+            <div class="rejilla-campos">
+                @for (var i = 0; i < _porcentajes.Length; i++)
+                {
+                    var m = i;
+                    <CampoCantidad @key="m" Etiqueta="@($"{MesesDelPresupuesto.Corto(m)} %")" Decimales="2" Minimo="0" Maximo="100" Valor="@_porcentajes[m]" ValorChanged="@((decimal? v) => _porcentajes[m] = v)" />
+                }
+            </div>
+        }
+        </ValoresDelFormulario>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => VisibleChanged.InvokeAsync(false))" />
+        <Boton Texto="Aceptar" Variante="VarianteDeBoton.Principal" AlPulsar="@AceptarAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public ReglaDeEscenarioDto? Original { get; set; }
+    [Parameter, EditorRequired] public EstadoDeLosEscenarios Estado { get; set; } = default!;
+    [Parameter] public EventCallback<ReglaDeEscenarioDto> AlAceptar { get; set; }
+
+    private ValoresDelFormulario _valores = default!;
+    private bool _abierta;
+    private string? _prefijo, _error;
+    private Guid? _sucursal, _centro;
+    private string _metodo = "", _factor = "", _reparto = "";
+    private decimal? _extra, _fijo, _meses;
+    private int _desde = 1;
+    private decimal?[] _porcentajes = new decimal?[12];
+    private Dictionary<int, decimal?> _pesos = [];
+
+    private string Detalle => Estado.Configuracion.Detalle;
+    private IEnumerable<int> Anios => Estado.Configuracion.Hasta is { } h ? Enumerable.Range(Estado.Configuracion.DesdeAnio, Math.Max(1, h.Year - Estado.Configuracion.DesdeAnio + 1)) : [];
+
+    protected override void OnParametersSet()
+    {
+        if (Visible == _abierta) return;
+        _abierta = Visible;
+        if (!Visible) return;
+        var r = Original;
+        _error = null;
+        (_prefijo, _sucursal, _centro) = (r?.AccountPrefix, r?.BranchPublicId, r?.CostCenterPublicId);
+        (_metodo, _factor, _reparto) = (r?.Method ?? OpcionesDeProyeccion.Anualizado, r?.Factor ?? OpcionesDeProyeccion.Ipc, r?.Spread ?? OpcionesDeProyeccion.ComoLaHistoria);
+        (_extra, _fijo, _meses, _desde) = (r?.ExtraPercent ?? 0m, r?.FixedAmount, r?.LastMonths ?? 6, r?.FromMonth ?? 1);
+        _porcentajes = r?.SpreadPercents is { Count: 12 } p ? [.. p.Select(x => (decimal?)x)] : new decimal?[12];
+        _pesos = r?.YearWeights?.ToDictionary(x => x.Key, x => (decimal?)x.Value) ?? [];
+    }
+
+    private async Task AceptarAsync()
+    {
+        _error = null;
+        if (await _valores.FaltaCorregirAsync("No se aceptó")) return;
+        var prefijo = _prefijo?.Trim() ?? "";
+        var fijo = _metodo == OpcionesDeProyeccion.Fijo;
+        _error = prefijo.Length == 0 || !prefijo.All(char.IsAsciiDigit) ? "Escriba el código de la clase, el grupo o la cuenta, sólo con números."
+            : fijo && _fijo is null ? "Escriba el valor del año."
+            : _metodo == OpcionesDeProyeccion.UltimosMeses && _meses is null ? "Diga cuántos meses se promedian."
+            : _reparto == OpcionesDeProyeccion.PorPorcentajes && _porcentajes.Sum(x => x ?? 0m) != 100m ? "Los porcentajes de los meses deben sumar 100."
+            : Estado.Configuracion.Reglas.Any(r => r != Original && r.AccountPrefix == prefijo && r.BranchPublicId == _sucursal && r.CostCenterPublicId == _centro) ? $"Ya hay una regla para {prefijo}: cámbiela."
+            : null;
+        if (_error is not null) return;
+        var pesos = _pesos.Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!.Value);
+        await AlAceptar.InvokeAsync(new(prefijo, prefijo == Original?.AccountPrefix ? Original.AccountName : null, _sucursal, Estado.Presupuesto.Sucursales.FirstOrDefault(s => s.PublicId == _sucursal)?.Name,
+            _centro, Estado.Presupuesto.Centros.FirstOrDefault(x => x.PublicId == _centro)?.Name, _metodo, fijo ? OpcionesDeProyeccion.SinFactor : _factor, fijo ? 0m : _extra ?? 0m, fijo ? 1 : _desde, _reparto,
+            _reparto == OpcionesDeProyeccion.PorPorcentajes ? [.. _porcentajes.Select(x => x ?? 0m)] : null, fijo ? _fijo : null,
+            _metodo == OpcionesDeProyeccion.UltimosMeses ? (int)_meses!.Value : null, _metodo == OpcionesDeProyeccion.PorAnios && pesos.Count > 0 ? pesos : null));
+        await VisibleChanged.InvokeAsync(false);
+    }
+}

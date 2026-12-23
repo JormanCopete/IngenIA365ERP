@@ -33,7 +33,7 @@ public static class PlantillaDeHistoria
     [
         new HojaDePlantilla("Datos",
         [
-            new(C.Anio, TipoDeValor.Entero, Obligatoria: true, Reglas: "el año, con cuatro cifras; un archivo puede traer varios años", Ejemplo: "2025"),
+            new(C.Anio, TipoDeValor.Entero, Obligatoria: true, Reglas: "el año, con cuatro cifras; un archivo puede traer varios años", Ejemplo: $"{2025}"),
             new(C.Cuenta, TipoDeValor.CuentaContable, Obligatoria: true, Largo: 20, Reglas: "código completo de una cuenta de movimiento del plan de hoy", Ejemplo: "5110XXXX (el código completo de la auxiliar)"),
             new(C.Sucursal, TipoDeValor.Sucursal, Largo: 120, Reglas: "código, sigla o nombre; vacía = toda la empresa", Ejemplo: ""),
             new(C.CentroCosto, TipoDeValor.CentroDeCosto, Largo: 120, Reglas: "código o nombre; vacío = todos los centros", Ejemplo: ""),
