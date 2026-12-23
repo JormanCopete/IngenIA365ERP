@@ -110,7 +110,7 @@ contingencia por digitar, la política contable en «advertir» y, tras la salid
 - **La tarea diaria** suma dos avisos: la consignación reportada que no aparece en el extracto (`Recaudo.ConsignacionReportadaSinVerificar`) y
   el giro de pagaduría pasado su fecha legal (`Recaudo.GiroDePagaduriaTardio`). Los dos son informativos.
 
-## Anticipos de concepto y recaudo para terceros (2026-11-23, pedido del dueño)
+## Anticipos de concepto y recaudo para terceros (2026-11-23)
 
 ### Anticipos de concepto (la administración pagada antes de causarse)
 
@@ -206,7 +206,7 @@ Cada concepto vario se configura en un solo sitio, Recaudo › Configuración �
   procesos) cumple las mismas reglas.
 - **Egreso vario.** Un concepto de egreso sigue las mismas reglas de tercero y de documento cruce.
 
-**Ejemplos (COOFLOPAL):**
+**Ejemplos:**
 
 | Concepto | Cuenta | Tercero | Documento cruce |
 |---|---|---|---|
@@ -260,3 +260,5 @@ Para lo que se recibe de los asociados y después se le paga a un tercero:
 
 Ver [recaudo-una-persona-y-saldos-a-favor.md](recaudo-una-persona-y-saldos-a-favor.md): `Caja.UnaPersonaHaceTodo`, los pendientes en el tablero y en «Mi caja»,
 «Pagar ahora» desde Recaudo para terceros y Saldos a favor, el medio «Saldo a favor» (`Caja.MedioDeSaldoAFavor`) y el cruce del anticipo al desembolsar.
+
+<!-- asistente: usuario-final | Recaudo | supervisor, anular recibo, cierre del día, diferencias -->

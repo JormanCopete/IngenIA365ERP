@@ -228,6 +228,8 @@ public static class DependencyInjection
         // cooperativa (Tenant, Order 88). No hacen nada hasta que las bases tengan ValoresNacionales y PlataformaParaCartera.
         services.AddScoped<Seeding.IDataSeeder, Seeding.Parametric.PlatformNationalValuesSeeder>();
         services.AddScoped<Seeding.IDataSeeder, Seeding.Parametric.NationalValuesReplicaSeeder>();
+        // Feature 041: la tarifa inicial del modelo del asistente (Admin, Order 7).
+        services.AddScoped<Seeding.IDataSeeder, Seeding.Parametric.AssistantModelRatesSeeder>();
         // Feature 013 (T0085; T76): las nueve plantillas de mensaje de Cartera «pendiente de validar» (Tenant, Order 91). No hace nada
         // hasta que la base tenga PlataformaParaCartera, que agrega las columnas de versión a COR_NotificationTemplates.
         services.AddScoped<Seeding.IDataSeeder, Seeding.Parametric.LendingMessageTemplatesSeeder>();

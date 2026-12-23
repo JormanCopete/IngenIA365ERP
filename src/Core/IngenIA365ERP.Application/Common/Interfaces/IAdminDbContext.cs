@@ -77,6 +77,12 @@ public interface IAdminDbContext
     DbSet<ChannelOptionAvailability> ChannelOptionAvailability { get; }
     DbSet<ChannelPlatformOption> ChannelPlatformOptions { get; }
 
+    // --- Asistente integrado (feature 041) ---
+    DbSet<AssistantModelRate> AssistantModelRates { get; }
+    DbSet<AssistantTenantSetting> AssistantTenantSettings { get; }
+    DbSet<AssistantAcceptance> AssistantAcceptances { get; }
+    DbSet<AssistantUsage> AssistantUsage { get; }
+
     /// <summary>Suelta lo seguido (feature 013): el registro que pierde la carrera por el contador lo reintenta desde cero.</summary>
     void DescartarCambios();
 

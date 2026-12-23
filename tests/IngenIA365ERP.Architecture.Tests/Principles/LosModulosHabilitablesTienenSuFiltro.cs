@@ -30,6 +30,10 @@ public class LosModulosHabilitablesTienenSuFiltro
                 yield return Path.GetRelativePath(Api, f);
         }
 
+        // Feature 041: el asistente (módulo AST).
+        foreach (var f in Directory.EnumerateFiles(Path.Combine(Api, "Endpoints", "Assistant"), "*.cs").OrderBy(f => f, StringComparer.Ordinal))
+            yield return Path.GetRelativePath(Api, f);
+
         var informes = Path.Combine(Api, "Endpoints", "Reports");
         if (Directory.Exists(informes))
         {

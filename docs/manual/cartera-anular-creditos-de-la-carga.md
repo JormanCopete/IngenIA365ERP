@@ -37,3 +37,5 @@ Contabilidad mostrará la diferencia hasta entonces).
 
 Una anulación no se revierte desde la pantalla. Si se anuló un crédito por error, se vuelve a cargar con la plantilla de la carga o se registra
 como crédito nuevo.
+
+<!-- asistente: usuario-final | Cartera | anular crédito, carga inicial -->

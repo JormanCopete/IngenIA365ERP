@@ -1,6 +1,6 @@
 # Tesorería: programar pagos, banco de salida y dispersión
 
-Pedido del dueño del 2026-11-15. Este manual dice qué hace hoy Tesorería con lo causado y qué cambió ese día.
+Desde el 2026-11-15. Este manual dice qué hace hoy Tesorería con lo causado y qué cambió ese día.
 
 ## Cómo se paga lo causado
 
@@ -80,3 +80,5 @@ Técnico:
 Si una nota crédito deja saldo a favor del proveedor, «Pagar lo causado» y la bandeja lo muestran y permiten aplicarlo a otra
 factura: baja lo que se gira. La lista con su origen y sus usos está en **Tesorería → Saldos a favor de proveedores**. El caso
 completo: [comercial-devolucion-a-proveedor.md](comercial-devolucion-a-proveedor.md).
+
+<!-- asistente: usuario-final | Tesorería | programar pagos, dispersión, transferencia -->

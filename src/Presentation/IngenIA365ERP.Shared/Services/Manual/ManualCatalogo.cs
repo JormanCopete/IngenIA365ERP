@@ -439,6 +439,32 @@ public static class ManualCatalogo
             ],
             ["parametros", "configuracion", "ajustes", "moneda", "redondeo"], ["Ser administrador de la cooperativa."], [], [], TipoDeTema.Maestro));
 
+        // Feature 041: el asistente integrado.
+        t.Add(Proceso("asistente", "Asistente: preguntar y configurar", Modulos.Administracion, "/admin/asistente",
+            "Un botón «Asistente» en la barra responde cómo se hace algo en el sistema y explica los informes que usted puede ver. No cambia nada: sólo guía y explica. En esta pantalla quien administra lo enciende, le pone topes y ve cuánto se usa.",
+            [
+                P("Preguntar", "Pulse «Asistente» en la barra, escriba la pregunta y Enter. La respuesta trae los pasos, enlaces a las pantallas que usted puede abrir y la guía de donde salió. «Detener» la corta."),
+                P("Explicar un informe", "Con el informe o el estado de cuenta en pantalla, pregunte «Explíqueme este informe»: lee el mismo rango y los mismos filtros, con sus permisos. Si avisa que una cifra no se pudo comprobar, revísela en el informe."),
+                P("Qué no escribir", "No escriba nombres, documentos ni teléfonos en la pregunta: el texto se envía a un proveedor externo. Los datos de personas que trae un informe sí se ocultan solos antes de salir."),
+                P("Sus conversaciones", "El reloj del panel muestra las anteriores; sólo las ve usted. La papelera las borra. Se conservan el tiempo que haya fijado la empresa."),
+                P("Encenderlo", "Administración → Asistente → Configuración → «Asistente encendido». Antes, el proveedor debe habilitar el módulo, con la aceptación de la cooperativa. Dé el permiso «Usar el asistente» a los roles que lo necesiten, y el de leer datos a quienes puedan pedirle que explique informes.", "/admin/asistente", "Abrir Asistente"),
+                P("Topes", "En la misma pestaña: hasta dónde ayuda (sólo guiar, o también explicar informes), el tope de gasto del mes, cuántas preguntas por persona al día, qué pasa al llegar al tope y cuántos días se conserva el texto."),
+                P("Consumo", "Preguntas, usuarios y gasto por día, desde qué pantallas se pregunta y los comentarios de quienes calificaron. No muestra lo que preguntó cada persona."),
+            ],
+            ["asistente", "inteligencia artificial", "ia", "preguntar", "ayuda", "explicar informe", "chat", "consumo del asistente", "tope"],
+            ["Módulo «Asistente» habilitado por el proveedor.", "Permiso Assistant.Use para preguntar, Assistant.ReadData para explicar informes y Assistant.Admin para configurarlo."],
+            ["parametros-del-sistema", "roles-y-permisos", "centro-de-reportes"], [], TipoDeTema.Proceso));
+
+        t.Add(Proceso("asistente-en-la-plataforma", "Asistente en la plataforma", Modulos.Saas, "/saas/asistente",
+            "Lo que el proveedor decide del asistente: registrar que la cooperativa aceptó el tratamiento de datos, el modelo, el nivel y el tope de cada una, las tarifas con que se mide el gasto y el consumo del mes.",
+            [
+                P("Registrar la aceptación", "Lea el texto vigente a la cooperativa y registre quién lo aceptó, su cargo y la fecha. Sin eso el módulo «Asistente» no se puede habilitar; si el texto cambia, hay que aceptarlo de nuevo.", "/saas/asistente", "Abrir Asistente en la plataforma"),
+                P("Habilitar el módulo", "Consola SaaS → Módulos por cooperativa → Asistente.", "/saas/modulos", "Abrir Módulos"),
+                P("Modelo, nivel y tope", "«Configurar» fija para una cooperativa el modelo, el nivel más alto y un tope que ella no puede pasar."),
+                P("Tarifas", "Cada modelo necesita su tarifa vigente en dólares por millón de unidades de texto. Un precio nuevo se agrega con su fecha; lo ya medido no cambia."),
+            ],
+            ["asistente", "aceptacion", "tarifas", "modelo", "tope", "consumo por cooperativa"], ["Ser el administrador de la plataforma."], ["asistente"], [], TipoDeTema.Proceso));
+
         // Feature 013, fase 2 (T0095): la plataforma que pide Cartera —perfil regulatorio, canales externos y participantes de la integración—.
         t.Add(Proceso("admin-perfil-regulatorio", "Perfil regulatorio de la cooperativa", Modulos.Administracion, "/admin/perfil-regulatorio",
             "El tipo de organización, la actividad financiera, el nivel de supervisión, la categoría del fondo de empleados, el grupo NIIF y la inscripción como operador de libranza, por vigencias. De él dependen el modelo de deterioro, los plazos del SICSES y lo que exige Cartera.",
@@ -2321,7 +2347,7 @@ public static class ManualCatalogo
             "Lo que cada empleado traía causado antes de que la nómina corriera en esta plataforma: días hábiles de vacaciones pendientes, cesantías e intereses causados del año y prima causada del semestre, a la fecha de arranque. Sin esto, la primera prima y las cesantías del primer año salen cortas para quien ingresó antes. Es digitación auditada, no migración.",
             [
                 P("Nómina → Saldos iniciales", "Un renglón por empleado vivo. El filtro «Sólo faltantes» deja a quien ingresó antes del arranque y no tiene saldo: son los que hay que digitar antes de la primera liquidación.", "/nomina/saldos-iniciales", "Abrir Saldos iniciales"),
-                P("Digitar o editar", "El lápiz abre el diálogo: fecha de corte (la del arranque, 30-11-2026 en COOFLOPAL), los cuatro valores y, si se sabe, los días ya contados para que la proporción no los duplique. Se reemplaza libremente mientras ninguna liquidación aprobada lo haya consumido."),
+                P("Digitar o editar", "El lápiz abre el diálogo: fecha de corte (la del arranque del sistema), los cuatro valores y, si se sabe, los días ya contados para que la proporción no los duplique. Se reemplaza libremente mientras ninguna liquidación aprobada lo haya consumido."),
                 P("Ajustar uno consumido", "Cuando una prima o unas cesantías aprobadas ya lo usaron, el saldo no se reemplaza: «Ajustar con motivo» crea una fila nueva con el saldo completo corregido y la razón; la liquidación siguiente toma esa. Reversar la liquidación también libera el saldo."),
                 P("Comprobar", "En la ficha del empleado aparece el saldo vigente, y la liquidación lo explica como primer tramo: «Saldo inicial al … digitado por … el …»."),
             ],

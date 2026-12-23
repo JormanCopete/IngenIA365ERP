@@ -303,3 +303,5 @@ En «Detalle» las cuotas vencidas también se marcan, en orden desde la más an
 «Lo exigible» por lo que deben esas cuotas (la columna «Debe»), sin descuento. El abono se reparte con la prelación de la línea, empezando por lo más
 antiguo. Para anticipar una cuota por vencer, primero van todas las vencidas: al marcar una por vencer, se marcan solas y la caja pone «Lo exigible»
 completo, como antes.
+
+<!-- asistente: usuario-final | Recaudo | recibo, cobrar, anular, caja, arqueo, cierre, cajero -->

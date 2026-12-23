@@ -507,6 +507,12 @@ try
     // por replica; RabbitMq, colas quorum con confirmacion del broker. Sin broker la API arranca y vende: el barrido hace el trabajo.
     var opcionesDeMensajeria = IngenIA365ERP.Messaging.DependencyInjection.AddMessaging(builder.Services, builder.Configuration,
         sp => sp.GetRequiredService<IngenIA365ERP.Persistence.Initialization.DatabaseReadiness>().IsReady, HealthCheckExtensions.ReadyTag);
+    // Feature 041: el asistente integrado. Unico sitio que conoce el adaptador del modelo (ElAsistenteRespetaSusLimites). Sin Asistente:Proveedor
+    // no hay modelo: el panel lo dice y nada mas cambia. Las lecturas van por esta misma API con la sesion de quien pregunto.
+    IngenIA365ERP.LanguageModels.DependencyInjection.AddLanguageModels(builder.Services, builder.Configuration);
+    IngenIA365ERP.Application.Assistant.DependencyInjection.AddAsistente(builder.Services);
+    builder.Services.AddHttpClient(IngenIA365ERP.API.Assistant.EjecutorDeLecturasDelUsuario.Cliente, c => c.Timeout = TimeSpan.FromSeconds(60));
+    builder.Services.AddScoped<IngenIA365ERP.Application.Assistant.Lecturas.IEjecutorDeLecturasDelUsuario, IngenIA365ERP.API.Assistant.EjecutorDeLecturasDelUsuario>();
     // US8 (research R8): metricas Prometheus de los trabajos de fondo en un puerto aparte, que el Ingress no publica. 0 lo apaga.
     builder.Services.Replace(ServiceDescriptor.Singleton<IngenIA365ERP.Application.Common.Mensajeria.IMedidorDeTrabajos,
         IngenIA365ERP.API.Observability.MetricasDeTrabajos>());

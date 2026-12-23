@@ -750,6 +750,11 @@
             if (marcado) marcado.scrollIntoView({ block: 'nearest' });
         },
 
+        /** Deja a la vista lo último de una zona que crece (la conversación del asistente). */
+        bajarAlFinal(zona) {
+            if (zona) zona.scrollTop = zona.scrollHeight;
+        },
+
         /**
          * 2026-12-22 (pedido del dueño): al pasar a una línea del comprobante, su fila de saldos (la que va debajo) queda a la vista: se desplaza
          * sólo la caja de las líneas y sólo lo que falte; en la última línea, hasta el final. Si después la línea crece (al elegir el tercero ocupa

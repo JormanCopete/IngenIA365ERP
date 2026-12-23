@@ -59,6 +59,9 @@ public static class ModuloDeAuditoria
     public const string Implantacion = "Implantacion";
     public const string Core = "Core";
 
+    /// <summary>Feature 041: el asistente integrado. Una pregunta deja quién, cuándo, pantalla, nivel y consumo; nunca su texto.</summary>
+    public const string Assistant = "Assistant";
+
     /// <summary>Lo que devuelve <see cref="Inferir"/> cuando nada coincide y no se pide otra cosa.</summary>
     public const string General = "General";
 
@@ -99,6 +102,8 @@ public static class ModuloDeAuditoria
         (".Admin", Admin),
         // Feature 020 (R2): Transporte, antes de .Core.
         (".Transport", Transport),
+        // Feature 041: el asistente integrado, antes de .Core.
+        (".Assistant", Assistant),
         (".Core", Core),
     ];
 

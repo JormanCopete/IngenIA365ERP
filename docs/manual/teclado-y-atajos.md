@@ -81,7 +81,7 @@ Conserva sus teclas: F2 buscar, F3 cantidad, F4 cliente, F6 vendedor, F7 descuen
 
 ## Ventanas de Comercial (factura, cotización, pedido, remisión, nota débito)
 
-Desde el 2026-11-23 (pedido del dueño) todas usan la misma ventana, la del comprobante contable. Arriba va un encabezado
+Desde el 2026-11-23 todas usan la misma ventana, la del comprobante contable. Arriba va un encabezado
 compacto; lo secundario (vencimiento, referencia, descuento al total, notas y campos de la cooperativa) queda en «Más
 datos». Las líneas se desplazan solas y el pie, con los totales, los botones y la barra de atajos, siempre se ve. Cada
 atajo es también un botón de la barra; si no aplica en ese momento sale gris, con el motivo al pasar el ratón.
@@ -230,3 +230,5 @@ La impresión sale en carta vertical, con el mismo número, fecha y estado del c
 
   Enter en cualquier filtro busca.
 - **Excel.** Baja la lista con los mismos filtros, el mismo orden y todas las columnas, hasta 20.000 comprobantes. Si hay más, el archivo lo dice.
+
+<!-- asistente: usuario-final | Mi cuenta y acceso | teclado, atajos, enter, f1, esc, buscar persona -->

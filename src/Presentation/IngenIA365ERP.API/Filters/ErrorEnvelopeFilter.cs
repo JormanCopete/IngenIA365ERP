@@ -193,6 +193,11 @@ public sealed class ErrorEnvelopeFilter : IEndpointFilter
             // Feature 029: la ficha de rol trajo la corrección de la persona sin el permiso de editarla, o alguien cambió la ficha mientras
             // se editaba (se recarga, no se pisa).
             "Person.UpdateNotAllowed" => StatusCodes.Status403Forbidden,
+            // Feature 041: el asistente apagado por la cooperativa, en su tope, o con el proveedor caído.
+            "Assistant.Off" or "Assistant.UserRequired" => StatusCodes.Status403Forbidden,
+            "Assistant.AcceptanceRequired" => StatusCodes.Status409Conflict,
+            "Assistant.Unavailable" => StatusCodes.Status503ServiceUnavailable,
+            _ when code.StartsWith("Assistant.Limit.", StringComparison.Ordinal) => StatusCodes.Status429TooManyRequests,
             _ when code.EndsWith(".ChangedMeanwhile", StringComparison.Ordinal) => StatusCodes.Status409Conflict,
             _ when code.StartsWith("Validation.", StringComparison.Ordinal) => StatusCodes.Status400BadRequest,
             _ when code.EndsWith(".NotFound", StringComparison.Ordinal) => StatusCodes.Status404NotFound,

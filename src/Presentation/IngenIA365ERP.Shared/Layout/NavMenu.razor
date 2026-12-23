@@ -1169,6 +1169,7 @@
                     <NavLink href="/admin/integraciones-entrada/transacciones" class="nav-subitem">Transacciones recibidas</NavLink>
                 </PermissionGate>
             </ModuloHabilitado>
+            <ModuloHabilitado Codigo="AST"><PermissionGate Required="Assistant.Admin"><NavLink href="/admin/asistente" class="nav-subitem">Asistente</NavLink></PermissionGate></ModuloHabilitado>
             @* Feature 015, US24 (T0322): la lista de go/no-go de la salida en vivo. *@
             <PermissionGate Required="Platform.GoLive.View">
                 <NavLink href="/admin/go-no-go" class="nav-subitem">Lista de go/no-go</NavLink>
@@ -1221,16 +1222,15 @@
                 <PermissionGate Required="Security.MfaReset.Approve">
                     <NavLink href="/security/mfa-reset-approvals" class="nav-subitem">Aprobaciones MFA</NavLink>
                 </PermissionGate>
-                @* Feature 013 (T0095): el registro central de valores nacionales, que la réplica copia a cada cooperativa. *@
+                @* Valores nacionales (013, T0095): la réplica los copia a cada cooperativa. Por cooperativa: módulos y conectores (020), Cuenta365 (039) y asistente (041). *@
                 <OpcionPermitida Ruta="/admin/valores-nacionales">
                     <NavLink href="/admin/valores-nacionales" class="nav-subitem">Valores nacionales</NavLink>
                 </OpcionPermitida>
-                @* Por cooperativa: módulos (020, US1), conectores (020, US7) y opciones de la app de asociados con sus zonas (039). *@
                 <NavLink href="/saas/modulos" class="nav-subitem">Módulos por cooperativa</NavLink>
                 <NavLink href="/saas/conectores" class="nav-subitem">Conectores externos</NavLink>
                 <NavLink href="/saas/cuenta365" class="nav-subitem">Cuenta365</NavLink>
-                @* Vive en la base administrativa y lo gestiona el maestro: es el contenido del panel del login, que se sirve antes de elegir
-                   cooperativa. Por eso está aquí y no sólo en Administracion, que el maestro no ve. *@
+                <NavLink href="/saas/asistente" class="nav-subitem">Asistente</NavLink>
+                @* El panel del login se sirve antes de elegir cooperativa: vive en la base administrativa y lo gestiona el maestro, que no ve Administracion. *@
                 <NavLink href="/administracion/promociones" class="nav-subitem">Contenido promocional</NavLink>
             </NavMenuGroup>
         }

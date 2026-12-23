@@ -95,3 +95,5 @@ se informa y no bloquea, salvo que la cooperativa active `Cheques.BloquearFueraD
   propio tipo de documento; no se borran.
 - **Informes** (`/recaudo/informes`): «Recaudo por canal» (cuadra con los recibos vigentes) y «Convenios de recaudo» (cada archivo con lo
   informado, lo aplicado, lo que fue a partidas y su conciliación).
+
+<!-- asistente: usuario-final | Recaudo | partidas por identificar, consignaciones, archivos de recaudo -->

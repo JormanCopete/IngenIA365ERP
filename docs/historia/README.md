@@ -29,6 +29,7 @@ carpetas, comandos y cómo se trabaja— y trajo aquí la historia, **sin cambia
 | [transporte-y-conectores.md](transporte-y-conectores.md) | Transporte, servicios por vehículo, módulos habilitables por cooperativa y conectores externos (020). |
 | [integraciones-de-entrada.md](integraciones-de-entrada.md) | Integraciones de entrada (033): la puerta de los sistemas externos, los dos tipos de registro y el aviso de vuelta. |
 | [canal-digital.md](canal-digital.md) | El canal digital del asociado (021), el satélite de `canal/`. |
+| [asistente.md](asistente.md) | El asistente integrado (041): qué construyó y las reglas que dejó. |
 | [implantacion.md](implantacion.md) | El cotejo con cifras de referencia. |
 | [interfaz.md](interfaz.md) | El sistema de diseño, el indicador de carga por zona y, ya escrito aquí, el estándar de interfaz de la feature 036 (la tabla única, las tres reglas y sus listas de pendientes). Lo vigente sobre la interfaz está en `src/Presentation/IngenIA365ERP.Shared/CLAUDE.md` y en [el manual del estándar](../manual/estandar-de-interfaz.md). |
 | [totales-y-pruebas.md](totales-y-pruebas.md) | Las cifras del proyecto con el comando para medir cada una, y cómo están hechas las pruebas de integración. |
