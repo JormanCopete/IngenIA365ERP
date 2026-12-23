@@ -272,6 +272,13 @@ public sealed class VistaDeDocumentos(
             .ToListAsync(ct);
         var mensajes = await TieneAsync(PermisosDeGrupo.VerMensajes, ct) ? await MensajesAsync(documento.PublicId, ct) : null;
 
+        // Feature 039: el origen de las devoluciones y notas de una factura anterior del proveedor.
+        var lineasAnteriores = lineas.Select(l => l.PriorInvoiceLineId).OfType<int>().Distinct().ToList();
+        var anteriores = lineasAnteriores.Count == 0 ? [] : await db.PriorSupplierInvoiceLines.AsNoTracking().IgnoreQueryFilters().Where(x => lineasAnteriores.Contains(x.Id))
+            .Join(db.PriorSupplierInvoices.AsNoTracking().IgnoreQueryFilters(), x => x.PriorSupplierInvoiceId, f => f.Id,
+                (x, f) => new { x.Id, Linea = x.PublicId, Factura = f.PublicId, f.SupplierPrefix, f.SupplierNumber, f.IssueDate })
+            .ToDictionaryAsync(x => x.Id, ct);
+
         var dtoLineas = lineas.Select(l => new DocumentLineDto(
             l.PublicId, l.LineNumber,
             productos.TryGetValue(l.ProductId, out var pr) ? new ReferenciaDto(pr.PublicId, pr.Code, pr.Name) : new ReferenciaDto(Guid.Empty, string.Empty, string.Empty),
@@ -291,7 +298,11 @@ public sealed class VistaDeDocumentos(
                     otros.TryGetValue(otroDoc, out var od2) ? NumeroVisible(od2.Prefix, od2.Number) : null,
                     publicasDeLinea.GetValueOrDefault(otraLinea), x.QuantityBase);
             }).ToList(),
-            l.Description)).ToList();
+            l.Description)
+        {
+            PriorInvoiceLinePublicId = l.PriorInvoiceLineId is int a1 && anteriores.TryGetValue(a1, out var o1) ? o1.Linea : null,
+            PriorInvoiceNumber = l.PriorInvoiceLineId is int a2 && anteriores.TryGetValue(a2, out var o2) ? o2.SupplierPrefix + o2.SupplierNumber : null,
+        }).ToList();
 
         var numerosDeLinea = lineas.ToDictionary(l => l.Id, l => l.LineNumber);
         return new InventoryDocumentDto(
@@ -329,7 +340,11 @@ public sealed class VistaDeDocumentos(
             mensajes,
             adjuntos,
             await AccionesAsync(documento, grupo, ct),
-            avisos);
+            avisos)
+        {
+            PriorInvoices = anteriores.Values.Select(x => new FacturaAnteriorReferidaDto(x.Factura, x.SupplierPrefix + x.SupplierNumber, x.IssueDate)).Distinct()
+                .OrderBy(x => x.DisplayNumber, StringComparer.Ordinal).ToList(),
+        };
 
         ReferenciaDto? Bodega(int? id) => id is int b && bodegas.TryGetValue(b, out var x) ? new ReferenciaDto(x.PublicId, x.Code, x.Name) : null;
         ReferenciaDto? Ubicacion(int? id) => id is int b && ubicaciones.TryGetValue(b, out var x) ? new ReferenciaDto(x.PublicId, x.Code, x.Name) : null;

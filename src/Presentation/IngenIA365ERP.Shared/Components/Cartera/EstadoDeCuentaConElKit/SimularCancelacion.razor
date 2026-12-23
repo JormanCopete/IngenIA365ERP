@@ -19,7 +19,7 @@
                                   aria-label="@($"Simular {context.Numero}")" />
                 </ColumnaDeDetalle>
                 <ColumnaDeDetalle Titulo="Crédito" Valor="@(p => p.Numero)" />
-                <ColumnaDeDetalle Titulo="Producto" Valor="@(p => p.Producto)" />
+                <ColumnaDeDetalle Titulo="Producto" Valor="@(p => p.ProductoConReferencia)" />
                 <ColumnaDeDetalle Titulo="Saldo" Valor="@(p => p.Saldo)" Formato="@Estado.Pesos" />
                 <ColumnaDeDetalle Titulo="Para cancelar hoy" Valor="@(p => p.ParaCancelar)" Formato="@Estado.Pesos" />
                 <ColumnaDeDetalle Titulo="Días mora" Formato="FormatoDeColumna.Entero">

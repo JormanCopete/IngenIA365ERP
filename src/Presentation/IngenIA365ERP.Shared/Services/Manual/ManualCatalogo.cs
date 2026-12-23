@@ -495,6 +495,8 @@ public static class ManualCatalogo
                 P("Datos de vinculación", "Fecha de ingreso, agencia, tipo de asociado, el grupo del asociado (opcional: la clasificación libre de la cooperativa, que reemplazó al antiguo centro de costo del asociado) y la información socioeconómica que pida la cooperativa."),
                 // Sin botón: la pantalla de beneficiarios no existe todavía (tampoco tiene enlace en el menú).
                 P("Beneficiarios", "Quiénes reciben en caso de fallecimiento, con parentesco y porcentaje; deben sumar cien."),
+                // Feature 039: la autorización de datos al registrar al asociado.
+                P("Autorizaciones", "Al registrar, diga qué autoriza el titular: todo, sólo el tratamiento de datos u «Omitir por ahora»; puede adjuntar el soporte firmado. Si se omite, el asociado queda registrado y avisa. Después, el botón «Autorizaciones» de su fila muestra qué falta y deja registrarlo."),
                 P("Guardar", "El asociado queda activo y puede abrir productos (ahorros, créditos, aportes)."),
             ],
             ["asociado", "afiliar", "vincular", "ingreso", "beneficiarios", "socio"], ["Cooperativa activa.", "La persona en el registro único."],
@@ -533,6 +535,20 @@ public static class ManualCatalogo
             ],
             ["cargar archivo", "plantilla", "excel", "archivo plano", "comprobante", "asiento", "contabilizar", "debito", "credito", "cuadrar", "nota contable"], ["Cooperativa activa.", "Un período contable abierto."],
             ["plan-de-cuentas", "contabilidad-libro-auxiliar", "cierre-de-periodo"], ["/contabilidad/comprobantes/nuevo", "/contabilidad/comprobantes/{Id}", "/contabilidad/borradores"], TipoDeTema.Proceso));
+
+        t.Add(Proceso("facturas-de-servicios", "Facturas de servicios y gastos", Modulos.Contabilidad, "/contabilidad/facturas-de-servicios",
+            "Registrar la factura de un servicio o un gasto (telefonía, software, servicios públicos, honorarios), causarla y dejarla lista para que Tesorería la pague.",
+            [
+                P("Contabilidad → Facturas de servicios", "La lista filtra por número, proveedor, estado y fechas. «Registrar factura» abre una nueva.", "/contabilidad/facturas-de-servicios", "Abrir Facturas de servicios"),
+                P("Leer el XML o digitar", "Suba el XML o el ZIP de la factura electrónica: trae el proveedor, las líneas, los impuestos y el vencimiento. Si el proveedor no existe, «Crear el proveedor» abre su ficha con los datos del XML. Sin archivo, digite los datos y agregue líneas con F2.", "/contabilidad/facturas-de-servicios/nueva", "Registrar una factura"),
+                P("Cuenta y centro", "Cada línea va a una cuenta y, si la cuenta lo pide, a un centro de costo. Se proponen los de la última vez con ese proveedor. «Usar esta cuenta en todas» pone la misma cuenta en todas las líneas."),
+                P("Retenciones", "Se proponen según el perfil tributario del proveedor y se pueden corregir. Un autorretenedor no lleva retención en la fuente."),
+                P("Revisar el asiento y confirmar", "La pantalla muestra el asiento que va a quedar y lo que falta. F9 guarda el borrador; F10 confirma y contabiliza. Tesorería la ve con su vencimiento en Pagar lo causado."),
+                P("Corregir", "Una factura confirmada no se edita: se anula con motivo, si Tesorería no la ha pagado, o se registra la nota crédito del proveedor desde la factura."),
+            ],
+            ["factura de servicios", "gasto", "proveedor", "xml", "telefono", "honorarios", "servicios publicos", "causar", "cuenta por pagar", "nota credito"],
+            ["Cooperativa activa.", "Un período contable abierto.", "La configuración de facturas de servicios completa."],
+            ["comprobante-contable", "plan-de-cuentas"], ["/contabilidad/facturas-de-servicios/nueva", "/contabilidad/facturas-de-servicios/{Id}", "/contabilidad/facturas-de-servicios/configuracion"], TipoDeTema.Proceso));
 
         // «Movimientos contables» y «Saldos por cuenta» eran consultas heredadas; hoy son el libro auxiliar
         // (/contabilidad/libro-auxiliar) y los informes (/contabilidad/informes), que tienen su tema más abajo.
@@ -1236,6 +1252,7 @@ public static class ManualCatalogo
             [
                 P("Captaciones y aportes → Cuentas de ahorro y aportes", "Lista de cuentas del alcance con titular, línea, clase, oficina, estado, saldo y marcas. Se busca por número, documento o nombre y se filtra por naturaleza (captación o aportes) y estado. «Ver» abre la ficha.", "/cartera/ahorros", "Abrir Cuentas"),
                 P("Abrir cuenta", "«Abrir cuenta» va en tres pasos: el titular (se busca en el maestro y, si no está, «Crear persona»), la línea y la oficina; luego cotitulares con su proporción, firmantes con su límite, representante legal y beneficiarios que suman 100 %, con los soportes del titular (en un contractual, también la cuota, el plazo y la instrucción al vencer); y por último la exención del GMF (una cuenta por persona), la constancia de beneficiarios y la declaración de origen de fondos. La cuenta nace activa o en apertura, retenida por listas restrictivas o esperando el depósito; «Aprobar la apertura» en la ficha la hace otra persona, con motivo."),
+                P("Si falta la autorización de datos", "Junto al error, «Registrar autorización» la registra sin perder lo digitado; luego vuelva a abrir la cuenta. La cooperativa puede permitir abrirla con un aviso (Parámetros de Cartera, Autorizaciones.CuentaSinAutorizacion)."),
                 P("Ficha: datos, partes y GMF", "Muestra titular, clase, estado, manejo, saldo por concepto y exención del GMF. «Cambiar partes y beneficiarios» cierra lo que cambia ayer y lo nuevo rige desde hoy (nada se borra; un cambio de beneficiarios lleva la constancia firmada) y «Ver la historia» muestra las partes anteriores. Con un motivo se marca o se termina la exención del GMF y, cuando el titular cumple la mayoría de edad, se registra «Datos actualizados»."),
                 P("Operaciones, cargos y débito automático", "«Operaciones» lista lo aplicado con su «Comprobante» y «Reversar» (el reverso nunca deja la cuenta en sobregiro; lo de un recaudador lo reversa él). «Ver el libro» muestra los movimientos por concepto. «Retiro por orden de giro» y «Trasladar a otra cuenta» se simulan antes de aplicar (firmas, disponible con el GMF, cargos); si superan la atribución quedan esperando un aprobador presente con segundo factor. El efectivo entra y sale por Recaudo, no por esta pantalla. También se causan, condonan o reversan cargos y se autoriza o revoca el débito automático con la autorización firmada."),
                 P("Intereses, contrato y cancelación", "«Simular la liquidación» a cualquier fecha explica día por día saldo, base, tramo, tasa e interés, con la retención; «Liquidar el período» liquida a mano un período vencido. En un contractual se ve el contrato: cumplimiento, proyección, plan de cuotas y la instrucción al vencimiento, que se guarda o se retira con motivo (sin instrucción, al vencer queda a disposición del titular y no se mueve dinero). «Ver lo que dejaría la cancelación» muestra lo que se liquidaría y lo que la impide; «Cancelar la cuenta» entrega por traslado o por orden de giro."),
@@ -1925,6 +1942,9 @@ public static class ManualCatalogo
                 P("Compras → Notas de proveedor", null, "/compras/notas-proveedor", "Abrir Notas"),
                 P("Nueva nota", "Factura, clase, líneas y si cambia el costo de lo recibido. «Guardar y calcular impuestos» trae los impuestos y retenciones de la foto de la factura en proporción."),
                 P("Confirmar la nota", "La nota crédito no pasa de lo que queda de la factura."),
+                P("Contra una factura anterior", "Si la mercancía devuelta se compró en el sistema anterior, la factura aparece en la lista cuando ya tiene una devolución. Se escribe la cantidad que acredita el proveedor y el IVA y la retención salen en proporción a los de esa factura."),
+                P("Leerla del XML", "El XML de la nota crédito del proveedor trae su número, su CUDE, la fecha y la factura que corrige."),
+                P("El saldo a favor", "La nota baja primero lo que se debe de su factura; lo que sobra queda en Tesorería → Saldos a favor de proveedores.", "/tesoreria/saldos-a-favor-de-proveedores", "Abrir Saldos a favor"),
                 P("Anular", "Con Inventory.Purchases.Void."),
             ],
             ["nota credito", "nota debito", "proveedor", "descuento", "devolucion en valor"],
@@ -1932,11 +1952,13 @@ public static class ManualCatalogo
             ["compras-facturas-proveedor"], [], TipoDeTema.Proceso));
 
         t.Add(Proceso("compras-devoluciones", "Devoluciones a proveedor", Modulos.Compras, "/compras/devoluciones",
-            "La devolución se arma desde las líneas de una recepción confirmada con lo devolvible (recibido menos lo ya devuelto) y sale al costo con que entró.",
+            "La devolución se arma desde una recepción confirmada (sale al costo con que entró) o desde una factura del sistema anterior (sale a su precio neto), y sigue con la nota crédito del proveedor.",
             [
                 P("Compras → Devoluciones", null, "/compras/devoluciones", "Abrir Devoluciones"),
                 P("Nueva devolución", "Elegí la recepción; las cantidades van en la unidad de la recepción. «Guardar» deja el borrador con sus avisos."),
-                P("Confirmar la devolución", "La diferencia entre el costo de entrada y el promedio la registra el sistema como ajuste de costo."),
+                P("De una factura anterior", "En «Se devuelve de» elija «Factura anterior», el proveedor y la bodega. Si la factura no está, «Digitar factura anterior» (o léala de su XML). «Devolver de ésta» trae sus líneas; se pueden juntar varias facturas del mismo proveedor."),
+                P("Confirmar la devolución (F10)", "La diferencia entre el costo de salida y el promedio la registra el sistema como ajuste de costo."),
+                P("Registrar la nota crédito", "Al confirmar, F10 abre la nota prellenada. Mientras no se registre, la lista dice «Pendiente de nota».", "/compras/notas-proveedor", "Abrir Notas"),
             ],
             ["devolucion", "proveedor", "recepcion", "costo"],
             ["Permiso Inventory.Purchases.View; para registrar, Inventory.Purchases.Create."],
@@ -2446,6 +2468,17 @@ public static class ManualCatalogo
             ],
             ["cheque", "girar", "anular", "chequera", "banco", "beneficiario"], ["Tesorería activada.", "Cuenta bancaria y chequera registradas."],
             ["facturas-de-tesoreria", "maestros-bancos"], [], TipoDeTema.Proceso));
+
+        t.Add(Proceso("saldos-a-favor-de-proveedores", "Saldos a favor de proveedores", Modulos.Tesoreria, "/tesoreria/saldos-a-favor-de-proveedores",
+            "Lo que un proveedor quedó debiendo por una nota crédito —lo que no alcanzó a bajar de su propia factura—, y en qué facturas se ha usado.",
+            [
+                P("Tesorería → Saldos a favor de proveedores", "Cada saldo dice de qué nota y de qué factura nació, cuánto se ha usado y cuánto queda.", "/tesoreria/saldos-a-favor-de-proveedores", "Abrir Saldos a favor"),
+                P("Aplicarlo a una factura", "En «Pagar lo causado», en la Bandeja de pagos o aquí, «Aplicar…»: se elige la factura o cuenta del mismo proveedor y cuánto. Baja lo que se gira; si queda en cero, la orden se cierra sin giro.", "/tesoreria/pagar-lo-causado", "Abrir Pagar lo causado"),
+                P("Retirar una aplicación", "Con motivo, mientras el pago no haya salido: el saldo vuelve a estar disponible."),
+            ],
+            ["saldo a favor", "proveedor", "nota credito", "devolucion", "cruzar", "aplicar saldo"],
+            ["Permiso Treasury.Payables.View; para aplicar o retirar, Treasury.Payables.ApplyCredit."],
+            ["compras-notas-proveedor", "facturas-de-tesoreria"], [], TipoDeTema.Proceso));
 
         // Feature 034 (2026-12-03): Cuentas por pagar se unificó en la Bandeja de pagos; la ruta vieja redirige. El slug se conserva por los enlaces.
         t.Add(Proceso("facturas-de-tesoreria", "Bandeja de pagos", Modulos.Tesoreria, "/tesoreria/bandeja",

@@ -35,7 +35,8 @@ public sealed record MemberAccountBalanceDto(
 
 /// <summary>
 /// Una línea del extracto en pantalla: una operación (o lo causado de un mes sin operación) por su fecha valor. <see cref="Description"/> (feature 035, T033):
-/// el número y el motivo de la nota de ajuste que hizo o anuló la operación. (nuevo)
+/// el número y el motivo de la nota de ajuste que hizo o anuló la operación. <see cref="Messages"/> (feature 039): los hechos que la llevaron, para que la
+/// pantalla pregunte su comprobante a Contabilidad; vacío en el saldo cargado. (nuevo)
 /// </summary>
 public sealed record MemberAccountStatementLineDto(
     DateOnly ValueDate,
@@ -46,7 +47,8 @@ public sealed record MemberAccountStatementLineDto(
     decimal Withholding,
     decimal Gmf,
     decimal Balance,
-    string? Description = null);
+    string? Description = null,
+    IReadOnlyList<Guid>? Messages = null);
 
 /// <summary>El extracto en pantalla (api.md §4, <c>GET /{id}/statement</c>; no es un documento emitido, §17). (nuevo)</summary>
 public sealed record MemberAccountStatementDto(
@@ -178,7 +180,7 @@ public sealed class GetMemberAccountStatementQueryHandler(
 
         var filas = await db.MemberAccountTransactions.AsNoTracking()
             .Where(t => t.MemberAccountId == cuenta.Id && !t.IsDeleted && t.ValueDate <= hasta)
-            .Select(t => new FilaDeExtracto(t.Id, t.Kind, t.Concept, t.Amount, t.ValueDate, t.OperationId))
+            .Select(t => new FilaDeExtracto(t.Id, t.Kind, t.Concept, t.Amount, t.ValueDate, t.OperationId, t.MessagePublicId))
             .ToListAsync(ct);
         var idsDeOperacion = filas.Where(f => f.OperacionId is not null && f.FechaValor >= desde).Select(f => f.OperacionId!.Value).Distinct().ToList();
         var leidas = await db.MemberAccountOperations.AsNoTracking().Where(o => idsDeOperacion.Contains(o.Id))
@@ -194,6 +196,14 @@ public sealed class GetMemberAccountStatementQueryHandler(
         var deNotas = await MovimientosDeNotasDeAjuste.TextosAsync(
             leidas.Select(o => new MovimientosDeNotasDeAjuste.OperacionConMedio(o.Id, o.PaymentMeansClass, o.ReceiptMeansReference, o.ReversesOperationId)),
             originalesDeNota, notasDeAjuste, ct);
+        // 2026-12-22 (feature 039, B2): lo que no guarda su mensaje en el movimiento se busca por su operación.
+        var sinMensaje = filas.Where(f => f.Mensaje is null && f.OperacionId is not null).Select(f => f.OperacionId!.Value).ToHashSet();
+        var hechos = await Integration.HechosDeLasOperaciones.DeAsync(db, leidas.Where(o => sinMensaje.Contains(o.Id)).Select(o => o.PublicId).ToList(), ct);
+        if (hechos.Count > 0)
+        {
+            var deOperacion = leidas.Where(o => hechos.ContainsKey(o.PublicId)).ToDictionary(o => o.Id, o => hechos[o.PublicId]);
+            filas = filas.Select(f => f.Mensaje is null && f.OperacionId is { } o && deOperacion.TryGetValue(o, out var m) ? f with { Mensaje = m } : f).ToList();
+        }
         var operaciones = leidas.ToDictionary(o => o.Id,
             o => new OperacionDeExtracto(o.PublicId, o.Number, o.Kind.ToString(), deNotas.GetValueOrDefault(o.Id)));
 
@@ -207,7 +217,8 @@ public sealed class GetMemberAccountStatementQueryHandler(
 }
 
 /// <summary>Una fila del libro tal como la lee el extracto. (nuevo)</summary>
-public sealed record FilaDeExtracto(long Id, MemberAccountTransactionKind Clase, MemberAccountConcept Concepto, decimal Monto, DateOnly FechaValor, long? OperacionId);
+public sealed record FilaDeExtracto(long Id, MemberAccountTransactionKind Clase, MemberAccountConcept Concepto, decimal Monto, DateOnly FechaValor, long? OperacionId,
+    Guid? Mensaje = null);
 
 /// <summary>La operación de una línea del extracto; <see cref="Detalle"/>, el texto de la nota de ajuste que la hizo o la anuló (feature 035, T033). (nuevo)</summary>
 public sealed record OperacionDeExtracto(Guid PublicId, string Numero, string Clase, string? Detalle = null);
@@ -270,7 +281,8 @@ public static class ExtractosDeCuenta
             var op = g.Key.Operacion is { } id ? operaciones.GetValueOrDefault(id) : null;
             lineas.Add(new MemberAccountStatementLineDto(g.Key.Fecha, op?.PublicId, op?.Numero, op?.Clase ?? g.Key.Clase ?? string.Empty, efecto,
                 g.Where(f => f.Concepto == MemberAccountConcept.Withholding).Sum(f => f.Monto),
-                g.Where(f => f.Concepto == MemberAccountConcept.Gmf).Sum(f => f.Monto), saldo, op?.Detalle));
+                g.Where(f => f.Concepto == MemberAccountConcept.Gmf).Sum(f => f.Monto), saldo, op?.Detalle,
+                g.Where(f => f.Mensaje is not null).Select(f => f.Mensaje!.Value).Distinct().ToList()));
         }
 
         return new ExtractoArmado(inicial, lineas,

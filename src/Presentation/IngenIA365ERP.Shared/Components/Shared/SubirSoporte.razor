@@ -9,7 +9,9 @@
    una autorización firmada; el servidor sólo autoriza y, al final, revisa lo que llegó. Es un <input>
    plano y no InputFile a propósito: InputFile copiaría el archivo a la memoria de .NET (research R14).
    El tipo y el tamaño se revisan antes de pedir la autorización para avisar enseguida (Principio VIII);
-   quien decide es el servidor. *@
+   quien decide es el servidor.
+   Feature 039: con OnElegido no sube nada: entrega el archivo revisado (los bytes siguen en el navegador) a quien lo sube después, cuando el
+   dueño ya exista (el soporte de la autorización de un asociado que se está registrando). *@
 <div class="subir-soporte">
     <IndicadorDeCarga Cargando="@_subiendo.Activa" Texto="Subiendo…">
         @if (_soloDesdeLaWeb)
@@ -58,6 +60,9 @@
     /// </summary>
     [Parameter] public EventCallback<Guid> OnDisponible { get; set; }
 
+    /// <summary>Feature 039: con quien la escuche, el archivo no se sube aquí: se entrega ya revisado y lo sube quien lo recibe.</summary>
+    [Parameter] public EventCallback<ArchivoElegido> OnElegido { get; set; }
+
     private readonly string _idDelInput = $"soporte-{Guid.NewGuid():N}";
     private readonly EstadoDeCarga _subiendo = new();
     private bool _soloDesdeLaWeb;
@@ -95,6 +100,12 @@
         {
             await Adjuntos.OlvidarAsync(archivo);
             Avisar(false, problema);
+            return;
+        }
+
+        if (OnElegido.HasDelegate)
+        {
+            await OnElegido.InvokeAsync(archivo);
             return;
         }
 

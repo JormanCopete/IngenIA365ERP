@@ -80,7 +80,7 @@
 @* El producto completo (F9). 2026-11-24: el PublicId de una fila de cuenta es el de la CUENTA, no el de la persona: la de aportes se abre
    con el detalle de la cuenta, que trae sus «Documentos al titular». *@
 <Dialogo Visible="@(Estado.ProductoAbierto is not null)" VisibleChanged="@(v => { if (!v) Estado.ProductoAbierto = null; })"
-         Tamano="TamanoDeDialogo.Completo" Titulo="@($"{Estado.ProductoAbierto?.Producto} {Estado.ProductoAbierto?.Numero}")">
+         Tamano="TamanoDeDialogo.Completo" Titulo="@($"{Estado.ProductoAbierto?.ProductoConReferencia} {Estado.ProductoAbierto?.Numero}")">
     @if (Estado.ProductoAbierto is { } abierto)
     {
         @if (abierto.EsCredito) { <CreditoDetalle Id="@abierto.PublicId" EnPopup="true" /> }

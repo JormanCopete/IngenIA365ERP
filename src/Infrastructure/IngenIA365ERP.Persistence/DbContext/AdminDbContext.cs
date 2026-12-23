@@ -180,6 +180,10 @@ public class AdminDbContext
         // lógico: la política se leía aunque estuviera borrada.
         modelBuilder.ApplyConfiguration(new PlatformMfaPolicyConfiguration());
 
+        // Le pasó lo mismo: hasta el 2026-12-22 la tabla se llamó «MfaRecoveryRequests», sin índices ni filtro de borrado. Lo vigila
+        // LasConfiguracionesAdministrativasSeRegistran.
+        modelBuilder.ApplyConfiguration(new MfaRecoveryRequestConfiguration());
+
         // Feature 027: pases de ingreso sin segundo factor.
         modelBuilder.ApplyConfiguration(new LoginPassConfiguration());
 

@@ -209,6 +209,10 @@ public interface IApplicationDbContext
     DbSet<Domain.Entities.Inventory.GoLive.LegacyFigure> LegacyFigures { get; }
     // Feature 012, US9 (T335-T337): el documento del proveedor y sus eventos RADIAN.
     DbSet<Domain.Entities.Inventory.Purchasing.SupplierInvoiceDetail> SupplierInvoiceDetails { get; }
+
+    /// <summary>Feature 039: las facturas del sistema anterior contra las que se devuelve (<c>INV_PriorSupplierInvoices</c>). (nuevo)</summary>
+    DbSet<Domain.Entities.Inventory.Purchasing.PriorSupplierInvoice> PriorSupplierInvoices { get; }
+    DbSet<Domain.Entities.Inventory.Purchasing.PriorSupplierInvoiceLine> PriorSupplierInvoiceLines { get; }
     DbSet<Domain.Entities.Inventory.Purchasing.SupplierInvoiceEvent> SupplierInvoiceEvents { get; }
     // 2026-11-14: el código del proveedor → el producto (compra directa desde el XML; EquivalenciasDelProveedor).
     DbSet<Domain.Entities.Inventory.Purchasing.SupplierItemCode> SupplierItemCodes { get; }
@@ -715,6 +719,9 @@ public interface IApplicationDbContext
     DbSet<IngenIA365ERP.Domain.Entities.Treasury.BankAccounts.LiquidityFundUse> LiquidityFundUses { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.TreasuryInboundMessage> TreasuryInboundMessages { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentOrder> PaymentOrders { get; }
+    // Feature 039: el saldo a favor de los proveedores y sus usos.
+    DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.SupplierCredit> SupplierCredits { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.SupplierCreditApplication> SupplierCreditApplications { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentBatch> PaymentBatches { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentBatchItem> PaymentBatchItems { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Treasury.Payments.PaymentFile> PaymentFiles { get; }
@@ -726,6 +733,13 @@ public interface IApplicationDbContext
     DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPostingRule> ReceiptsPostingRules { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPostingRule> TreasuryPostingRules { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsVoucherMapping> ReceiptsVoucherMappings { get; }
+    // Feature 039 (frente D): facturas de servicios y gastos.
+    DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoice> ServiceInvoices { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceLine> ServiceInvoiceLines { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceTax> ServiceInvoiceTaxes { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoicePartySnapshot> ServiceInvoicePartySnapshots { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceRadianEvent> ServiceInvoiceRadianEvents { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceDefault> ServiceInvoiceDefaults { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryVoucherMapping> TreasuryVoucherMappings { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPosting> ReceiptsPostings { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPosting> TreasuryPostings { get; }

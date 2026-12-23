@@ -28,10 +28,10 @@ public class PagosAProveedoresTests
 
     private AuditoriaDeTesoreria Auditoria => new(_t.E.Servicios, NullLogger<AuditoriaDeTesoreria>.Instance);
 
-    private ConsumeSupplierInvoiceMessageCommandHandler Consumir() => new(_t.E.Db, _t.Entrantes, _t.Numerador, _t.Validador, _t.Parametros, _t.Motor, _t.E.Reloj);
+    private ConsumeSupplierInvoiceMessageCommandHandler Consumir() => new(_t.E.Db, _t.Entrantes, _t.Numerador, _t.Validador, _t.Parametros, _t.Motor, _t.E.Reloj, _t.Cerrojo, _t.Deuda);
 
     private ConvertAccountingPayableCommandHandler Convertir() =>
-        new(_t.E.Db, _t.Contabilidad, _t.E.Actor, _t.Cerrojo, _t.Numerador, _t.Validador, _t.Parametros, Auditoria, _t.E.Reloj);
+        new(_t.E.Db, _t.Deuda, _t.E.Actor, _t.Cerrojo, _t.Numerador, _t.Validador, _t.Parametros, Auditoria, _t.E.Reloj);
 
     private FacturaDeProveedorPorPagarV1 Factura(decimal neto = 950_000m) => new()
     {
@@ -250,7 +250,7 @@ public class PagosAProveedoresTests
     }
 
     [Fact]
-    public async Task La_nota_credito_sobre_una_orden_que_ya_salio_se_rechaza_y_su_anulacion_no_toca_nada()
+    public async Task La_nota_credito_sobre_una_orden_que_ya_salio_deja_saldo_a_favor_y_su_anulacion_lo_retira()
     {
         var f = Factura();
         await RecibirAsync(f, FacturaDeProveedorPorPagarV1.Type);
@@ -259,16 +259,22 @@ public class PagosAProveedoresTests
         await _t.E.Db.SaveChangesAsync();
         var n = Nota(f, ClasesDeNotaPorPagar.Credito, 190_000m, 200_000m);
 
-        (await RecibirNotaAsync(n)).Should().BeOfType<ResultadoDeConsumo.Rejected>().Which.Code.Should().Be(ConsumeSupplierInvoiceMessageCommandHandler.CodigoYaEnviada);
+        (await RecibirNotaAsync(n)).Should().BeOfType<ResultadoDeConsumo.Processed>();
+        var credito = await _t.E.Db.SupplierCredits.SingleAsync();
+        (credito.AbsorbedAmount, credito.OriginalAmount, credito.Disponible()).Should().Be((0m, 190_000m, 190_000m));
+        (await OrdenDeAsync(f.InvoicePublicId)).NetAmount.Should().Be(950_000m, "lo que ya salió no cambia");
+
         (await AnularNotaAsync(n)).Should().BeOfType<ResultadoDeConsumo.Processed>();
-        (await _t.E.Db.PaymentOrders.CountAsync()).Should().Be(1, "la nota no había cambiado nada");
+        (await _t.E.Db.SupplierCredits.AsNoTracking().SingleAsync()).Status.Should().Be(SupplierCreditState.Voided);
+        (await _t.E.Db.PaymentOrders.CountAsync()).Should().Be(1);
     }
 
     [Fact]
-    public async Task La_nota_credito_de_una_factura_sin_orden_no_cambia_nada()
+    public async Task La_nota_credito_de_una_factura_sin_orden_y_sin_deuda_es_toda_saldo_a_favor()
     {
         var f = Factura();
         (await RecibirNotaAsync(Nota(f, ClasesDeNotaPorPagar.Credito, 10_000m, 10_000m))).Should().BeOfType<ResultadoDeConsumo.Processed>();
         (await _t.E.Db.PaymentOrders.CountAsync()).Should().Be(0);
+        (await _t.E.Db.SupplierCredits.SingleAsync()).OriginalAmount.Should().Be(10_000m);
     }
 }

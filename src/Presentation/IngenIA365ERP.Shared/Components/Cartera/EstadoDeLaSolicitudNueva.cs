@@ -55,6 +55,25 @@ public sealed class EstadoDeLaSolicitudNueva(
     public Guid? Oficina { get; set; }
     public string? Destino { get; set; }
     public string? Error { get; private set; }
+
+    /// <summary>Feature 039: de quién falta la autorización cuando por eso no se pudo guardar.</summary>
+    public Guid? SinAutorizacion { get; private set; }
+
+    /// <summary>Feature 039: el solicitante y los codeudores ya elegidos, para ver y registrar sus autorizaciones aquí mismo.</summary>
+    public IReadOnlyList<Personas.AutorizacionesDeLasPartes.Parte> PartesConAutorizacion =>
+    [
+        .. SolicitanteElegido is { } s
+            ? [new Personas.AutorizacionesDeLasPartes.Parte(s, (EsCorreccion ? Original?.Applicant.FullName : Solicitante?.FullName) ?? "el solicitante")]
+            : Array.Empty<Personas.AutorizacionesDeLasPartes.Parte>(),
+        .. Codeudores.Select(c => new Personas.AutorizacionesDeLasPartes.Parte(c.Persona, c.Nombre)),
+    ];
+
+    /// <summary>La autorización que faltaba quedó registrada: se quita el error; lo digitado sigue y se vuelve a guardar.</summary>
+    public void AutorizacionRegistrada()
+    {
+        SinAutorizacion = null;
+        Error = null;
+    }
     public string? DocumentoInicial { get; private set; }
     public string? Bloqueo { get; private set; }
     public string? MotivoDeEdicion { get; set; }
@@ -303,6 +322,7 @@ public sealed class EstadoDeLaSolicitudNueva(
             : EsRadicada
                 ? await originacion.EditarRadicadaAsync(Id!.Value, solicitud, Original!.RowVersion, MotivoDeEdicion!.Trim(), _clave)
                 : await originacion.ActualizarAsync(Id!.Value, solicitud, Original!.RowVersion, _clave);
+        SinAutorizacion = Personas.AutorizacionFaltante.De(r);
         if (!r.IsSuccess || r.Value is null) { Error = string.Join(" ", LineasDeCreditoClient.Explicar(r)); return; }
         await notification.SuccessAsync(!EsCorreccion ? "Borrador guardado: adjunte los documentos y radique."
             : EsRadicada ? "Cambios guardados: se volvieron a correr las validaciones y el enrutamiento."

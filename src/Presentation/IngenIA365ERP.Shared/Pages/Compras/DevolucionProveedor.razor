@@ -1,6 +1,7 @@
 @page "/compras/devoluciones/{Id:guid}"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Components.Compras
+@using IngenIA365ERP.Shared.Components.Compras.Devoluciones
 @using IngenIA365ERP.Shared.Models.Compras
 @using IngenIA365ERP.Shared.Services.Compras
 @using IngenIA365ERP.Shared.Services.Http
@@ -35,64 +36,8 @@
         {
             <p class="aviso aviso-alerta">@_error</p>
         }
-        @if (_propuesta is { Invoices.Count: > 0 } propuesta && _doc is { Document.Status: 2 })
-        {
-            <div class="info-card">
-                <h4>Lo devuelto ya estaba facturado</h4>
-                @if (propuesta.SupportDocumentAdjustmentNoteRequired)
-                {
-                    <p class="aviso aviso-alerta">Lo devuelto lo cubrió un documento soporte: emita su <strong>nota de ajuste</strong> (obligatoria; el documento soporte no se anula, se corrige con ella).</p>
-                }
-                @if (propuesta.SupplierCreditNoteRequired)
-                {
-                    <p class="aviso aviso-info">El proveedor ya facturó lo devuelto: registre su <strong>nota crédito</strong> cuando la reciba, con su número y su CUFE.</p>
-                }
-                <div class="tabla-desplazable">
-                    <table class="data-grid">
-                        <thead><tr><th>Corrige a</th><th>Líneas</th><th class="numero">Valor de la nota</th><th>Estado</th><th></th></tr></thead>
-                        <tbody>
-                            @foreach (var f in propuesta.Invoices)
-                            {
-                                var esSoporte = f.Class == ClasesDeCompra.DocumentoSoporte;
-                                <tr>
-                                    <td>
-                                        @(esSoporte ? "Documento soporte" : "Factura")
-                                        @if (DestinoDeDocumentoDeInventario.Documento(f.Class, f.InvoicePublicId) is { } ruta) { <a href="@ruta">@(f.DisplayNumber ?? "—")</a> } else { @f.DisplayNumber }
-                                        @if (f.SupplierDocument is { Length: > 0 } delProveedor) { <span class="texto-tenue"> · @delProveedor</span> }
-                                    </td>
-                                    <td>@string.Join("; ", f.Lines.Select(l => $"línea {l.InvoiceLineNumber} {l.ProductCode}: {l.Quantity:N4} × {l.UnitNetPrice:N2}"))</td>
-                                    <td class="numero">@f.Amount.ToString("N2")</td>
-                                    <td>
-                                        @if (f.Covered)
-                                        {
-                                            <span>Registrada: @string.Join(", ", f.Notes.Where(n => n.Status == 2).Select(n => n.DisplayNumber))</span>
-                                        }
-                                        else if (f.Notes.Count > 0)
-                                        {
-                                            <span>En curso: @string.Join(", ", f.Notes.Select(n => $"{n.DisplayNumber ?? "(borrador)"} · {TextosDeInventario.Estado(n.Status)}"))</span>
-                                        }
-                                        else
-                                        {
-                                            <span>Pendiente</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        @if (!f.Covered)
-                                        {
-                                            <PermissionGate Required="Inventory.Purchases.Create">
-                                                <a class="e-btn e-outline" href="@RutaDeLaNota(f)">@(esSoporte ? "Emitir la nota de ajuste" : "Registrar la nota crédito")</a>
-                                            </PermissionGate>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                <p class="texto-tenue">La nota sale prellenada con lo facturado que se devolvió, al precio neto de la factura, y con la referencia «@propuesta.Reference».</p>
-            </div>
-        }
-        <DocumentoDeCompraEnLectura Doc="@_doc" Origen="Recepción" />
+        @if (_doc is { Document.Status: 2, Document.VoidedBy: null }) { <NotaQuePideLaDevolucion Propuesta="@_propuesta" /> }
+        <DocumentoDeCompraEnLectura Doc="@_doc" Origen="Recepción o factura" />
     </IndicadorDeCarga>
 </div>
 
@@ -144,11 +89,6 @@
             _propuesta = p.IsSuccess ? p.Value : null;
         }
     }
-
-    /// <summary>La nota prellenada: la de ajuste en el documento soporte; la del proveedor en la pantalla de notas.</summary>
-    private string RutaDeLaNota(NotaPorFacturaDto f) => f.Class == ClasesDeCompra.DocumentoSoporte
-        ? $"/compras/documentos-soporte/nuevo?corrige={f.InvoicePublicId}&devolucion={Id}"
-        : $"/compras/notas-proveedor?devolucion={Id}&factura={f.InvoicePublicId}";
 
     private void AbrirAnulacion()
     {

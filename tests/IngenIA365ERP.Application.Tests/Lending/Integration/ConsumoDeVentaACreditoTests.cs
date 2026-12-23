@@ -86,6 +86,25 @@ public sealed class ConsumoDeVentaACreditoTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task La_obligacion_guarda_la_referencia_de_la_venta_y_la_caja_la_encuentra_por_cada_parte()
+    {
+        // 2026-12-21 (feature 039, B1): Cartera guarda el texto como vino; la búsqueda sólo la mira si se lo piden y compara partes completas.
+        var venta = _v.NuevaVenta(300_000m);
+        await _v.VenderAsync(venta, VentasACreditoDePrueba.ContenidoV2(venta) with { DisplayReference = "ABC123 · 045 · DIC-2026" });
+
+        var credito = await _v.CreditoDeAsync(venta);
+        credito.DisplayReference.Should().Be("ABC123 · 045 · DIC-2026");
+        var busqueda = new Application.Lending.Integration.BusquedaDeObligaciones(_v.Db);
+        async Task<List<Guid>> Buscar(string texto, bool porReferencia = true) =>
+            (await busqueda.PorNumeroAsync(new(texto) { TambienPorReferencia = porReferencia }, default)).Select(o => o.ObligationPublicId).ToList();
+        (await Buscar("abc123")).Should().Equal(credito.PublicId);
+        (await Buscar("045")).Should().Equal(credito.PublicId);
+        (await Buscar("45")).Should().BeEmpty("una parte incompleta no es la obligación");
+        (await Buscar("ABC123", porReferencia: false)).Should().BeEmpty("el cruce automático de pagos no la usa");
+        (await Buscar(credito.Number)).Should().Equal(credito.PublicId);
+    }
+
+    [Fact]
     public async Task En_el_mismo_guardado_salen_el_desembolso_en_especie_y_ObligacionCreada_con_la_venta_como_raiz()
     {
         var venta = _v.NuevaVenta();
