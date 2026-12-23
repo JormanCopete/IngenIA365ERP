@@ -60,7 +60,7 @@ export function Prepago({
             <input type="radio" name={nombre} value={o} checked={eleccion === o} onChange={() => alElegir(o)} />
             <span>
               {NOMBRE_DE_LA_ELECCION[o]}
-              {o === preseleccion && <span className="pago__sugerida"> · sugerida por tu cooperativa</span>}
+              {o === preseleccion && <span className="pago__sugerida"> · sugerida por tu entidad</span>}
               {plan && (
                 <span className="pago__plan">
                   Cuota de {pesos(plan.installment)}, {plan.remainingInstallments} cuotas

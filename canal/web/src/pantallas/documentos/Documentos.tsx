@@ -27,7 +27,7 @@ export function Documentos() {
   return (
     <section className="pagina">
       <p>
-        <Link to="/cooperativa">← Mis productos</Link>
+        <Link to="/cooperativa">← Inicio</Link>
       </p>
       <h1>Extractos y certificados</h1>
       <IndicadorDeCarga cargando={consulta.isFetching} texto="Consultando tus documentos…">
@@ -35,7 +35,7 @@ export function Documentos() {
           <AvisoDeError error={consulta.error} />
         ) : consulta.data && consulta.data.documents.length === 0 ? (
           <div className="tarjeta">
-            <p>Tu cooperativa no tiene documentos publicados para ti en el canal.</p>
+            <p>Tu entidad no tiene documentos publicados para ti.</p>
           </div>
         ) : (
           <ul className="lista-simple">

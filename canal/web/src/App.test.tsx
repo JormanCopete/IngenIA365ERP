@@ -10,10 +10,10 @@ import { crearClienteDeConsultas } from './servicios/consultas'
 const conConsultas = (nodo: React.ReactNode) => <QueryClientProvider client={crearClienteDeConsultas()}>{nodo}</QueryClientProvider>
 
 describe('App', () => {
-  it('monta el armazón con la marca del canal', async () => {
+  it('monta el armazón con la marca de Cuenta365', async () => {
     render(conConsultas(<App enrutador={createMemoryRouter(rutas, { initialEntries: ['/'] })} />))
 
-    expect(await screen.findByRole('banner')).toHaveTextContent('Canal del asociado')
+    expect(await screen.findByRole('banner')).toHaveTextContent('Cuenta365')
     expect(screen.getByRole('main')).toBeInTheDocument()
   })
 

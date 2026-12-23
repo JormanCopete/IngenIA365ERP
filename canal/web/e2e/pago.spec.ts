@@ -36,7 +36,7 @@ test('activación, ingreso, consulta, pago aprobado, pendiente e historial', asy
   const canal = await instalarCanalFalso(page)
 
   await activar(page)
-  // Una sola cooperativa: entra directo a sus productos.
+  // Una sola entidad: entra directo a su inicio, con sus productos.
   await expect(page.getByText('Crédito CR-1 · Consumo')).toBeVisible()
   await expect(page.getByText('Aportes sociales')).toBeVisible()
 
@@ -57,7 +57,7 @@ test('activación, ingreso, consulta, pago aprobado, pendiente e historial', asy
   await expect(page.getByText('Pago aprobado.')).toBeVisible()
   await expect(page.getByText('3324451')).toBeVisible()
 
-  // Pago pendiente: lo dice con el contacto de la cooperativa, y el concepto queda bloqueado para otro pago.
+  // Pago pendiente: lo dice con el contacto de la entidad, y el concepto queda bloqueado para otro pago.
   await pagar(page, 'Aportes sociales', 'Dejar pendiente')
   await expect(page.getByText('Pago pendiente.')).toBeVisible()
   await expect(page.getByText(/soporte@coop\.test/).first()).toBeVisible()

@@ -57,7 +57,7 @@ export function Pagar() {
   return (
     <section className="pagina">
       <p>
-        <Link to="/cooperativa">← Mis productos</Link>
+        <Link to="/cooperativa">← Inicio</Link>
       </p>
       <h1>{paso === 'armar' ? 'Pagar en línea' : 'Confirma tu pago'}</h1>
       <IndicadorDeCarga cargando={consulta.isFetching || pendientes.isFetching} texto="Consultando tus productos…">
@@ -65,7 +65,7 @@ export function Pagar() {
           <NoDisponible error={consulta.error} reintentar={() => void consulta.refetch()} />
         ) : !consulta.data ? null : pagables.length === 0 ? (
           <div className="tarjeta">
-            <p>No tienes productos para pagar en línea en {elegida?.displayName ?? 'tu cooperativa'}.</p>
+            <p>No tienes productos para pagar en línea en {elegida?.displayName ?? 'tu entidad'}.</p>
           </div>
         ) : paso === 'armar' ? (
           <>

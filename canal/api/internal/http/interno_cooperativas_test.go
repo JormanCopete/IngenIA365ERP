@@ -174,9 +174,23 @@ func syncEncola(t *testing.T, e *entorno) {
 	if a, ok := ultimo.(entidades.ArgsArrastrarCooperativa); !ok || a.TenantPublicID != coop {
 		t.Fatalf("encolado inesperado: %#v", ultimo)
 	}
+	if a := ultimo.(entidades.ArgsArrastrarCooperativa); a.Directorio {
+		t.Fatal("sin pedirlo, no trae la configuración")
+	}
 	filas := e.auditoria(t, AccionArrastreSolicitado)
 	if len(filas) != 1 || filas[0].Actor != "erp_staff" || filas[0].Subject != coop.String() {
 		t.Fatalf("auditoría inesperada: %+v", filas)
+	}
+
+	// Feature 039: la cooperativa cambió sus opciones y el ERP pide también la configuración.
+	if w := e.pedir(t, e.simulada, http.MethodPost, "/internal/v1/tenants/"+coop.String()+"/sync", coop, `{"directory":true}`); w.Code != http.StatusAccepted {
+		t.Fatalf("con configuración: %d %s", w.Code, w.Body.String())
+	}
+	e.encolador.mu.Lock()
+	ultimo = e.encolador.args[len(e.encolador.args)-1]
+	e.encolador.mu.Unlock()
+	if a, ok := ultimo.(entidades.ArgsArrastrarCooperativa); !ok || !a.Directorio {
+		t.Fatalf("encolado inesperado: %#v", ultimo)
 	}
 
 	// Un token de otra cooperativa no pasa (lo frena el verificador antes de llegar aquí).

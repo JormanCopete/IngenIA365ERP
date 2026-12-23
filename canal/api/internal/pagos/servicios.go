@@ -82,7 +82,7 @@ func armarItemsDeServicio(pedidos []PedidoDeItem, c erp.CatalogoDeServicios) ([]
 		if vehiculo != "" {
 			v := buscarVehiculo(c.Vehiculos, vehiculo)
 			if v == nil {
-				return nil, erp.Destino{}, errConcepto("VehiculoNoDisponible", "Ese vehículo no figura a tu nombre en la cooperativa.", p.Clave, nil)
+				return nil, erp.Destino{}, errConcepto("VehiculoNoDisponible", "Ese vehículo no figura a tu nombre en la entidad.", p.Clave, nil)
 			}
 			if precio, hay := v.PreciosPorServicio[codigo]; hay && precio > 0 {
 				if esperado := int64(math.Round(precio)); p.Valor != esperado {

@@ -58,6 +58,17 @@ public sealed class PuenteDelCanal(IBiometria biometria)
         }
     }
 
+    /// <summary>
+    /// Feature 039: abre un enlace de una entidad (o de la plataforma) en el navegador del sistema, por fuera de la app. La pantalla ya avisó que
+    /// se sale y a qué dominio.
+    /// </summary>
+    public async Task AbrirEnlace(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var destino) || destino.Scheme != Uri.UriSchemeHttps)
+            throw new ArgumentException("El enlace no es https.", nameof(url));
+        await Browser.Default.OpenAsync(destino, BrowserLaunchMode.External);
+    }
+
     /// <summary>El token de FCM del teléfono para <c>POST /devices/push-token</c>; nulo sin Firebase o sin permiso.</summary>
     public Task<string?> TokenPush() => Notificaciones.TokenAsync();
 

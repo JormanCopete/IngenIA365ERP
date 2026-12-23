@@ -32,7 +32,7 @@ func (s *Servicio) avisoDeTransicion(a gen.PaymentAttempt, nuevo, fuente, mensaj
 		return base, true
 	case nuevo == "approved" && (fuente == FuenteWebhook || fuente == FuenteSonda):
 		base.Clase, base.Titulo = avisos.PendienteResuelto, "Tu pago quedó aprobado"
-		base.Cuerpo = fmt.Sprintf("El pago %s por %s que estaba pendiente quedó aprobado. Tu cooperativa lo registrará en tus productos.", a.Reference, valor)
+		base.Cuerpo = fmt.Sprintf("El pago %s por %s que estaba pendiente quedó aprobado. Tu entidad lo registrará en tus productos.", a.Reference, valor)
 		return base, true
 	}
 	return base, false
@@ -52,10 +52,10 @@ func (s *Servicio) encolarAvisoDeTransicion(ctx context.Context, tx pgx.Tx, a ge
 
 // encolarAvisoAplicado avisa que la cooperativa recibió el pago (aplicado o en revisión).
 func (s *Servicio) encolarAvisoAplicado(ctx context.Context, a gen.PaymentAttempt, resultado string) {
-	cuerpo := fmt.Sprintf("Tu cooperativa registró el pago %s por %s en tus productos. Ya puedes descargar el comprobante.", a.Reference,
+	cuerpo := fmt.Sprintf("Tu entidad registró el pago %s por %s en tus productos. Ya puedes descargar el comprobante.", a.Reference,
 		avisos.Pesos(float64(a.Total)))
 	if resultado == AvisoEnRevision {
-		cuerpo = fmt.Sprintf("Tu cooperativa recibió el pago %s por %s y lo está revisando. Si tienes dudas, comunícate con ella.", a.Reference,
+		cuerpo = fmt.Sprintf("Tu entidad recibió el pago %s por %s y lo está revisando. Si tienes dudas, comunícate con ella.", a.Reference,
 			avisos.Pesos(float64(a.Total)))
 	}
 	if _, err := s.o.Encolador.Insert(ctx, avisos.ArgsEnviarAviso{Cuenta: a.AccountID, Clase: avisos.PagoAplicado, Titulo: "Tu pago quedó registrado",

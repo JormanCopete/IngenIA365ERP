@@ -11,11 +11,15 @@
   --color-texto-sobre-oscuro: #ffffff;
   --color-texto-sobre-claro: #111418;
 
-  /* Marca (valores por defecto mientras no hay cooperativa elegida). */
-  --color-primario: #1f3b57;
+  /* Marca de Cuenta365, mientras no hay entidad elegida. */
+  --color-primario: #1f4e79;
   --color-sobre-primario: var(--color-texto-sobre-oscuro);
-  --color-secundario: #2f7d6d;
-  --color-sobre-secundario: var(--color-texto-sobre-oscuro);
+  --color-secundario: #ef9f27;
+  --color-sobre-secundario: var(--color-texto-sobre-claro);
+
+  /* De Cuenta365, no de la entidad: la persona del símbolo y el fondo de los logos. */
+  --color-acento: #ef9f27;
+  --color-fondo-de-logo: #ffffff;
 
   /* Superficies y texto. */
   --color-fondo: #f4f6f9;
@@ -74,18 +78,19 @@
 
   /* Controles: 44 px de alto mínimo para el dedo. */
   --alto-control: calc(2.75rem * var(--densidad));
+  --alto-barra: calc(4rem * var(--densidad));
   --ancho-contenido: 48rem;
   --sombra-1: 0 1px 2px var(--color-sombra);
   --sombra-2: 0 6px 24px var(--color-sombra);
   --duracion-corta: 150ms;
   --capa-velo: 10;
+  --capa-barra: 50;
   --capa-aviso: 100;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --color-primario: #2c5a85;
-    --color-secundario: #2f8a78;
 
     --color-fondo: #11161c;
     --color-superficie: #1a2129;

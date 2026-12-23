@@ -279,15 +279,15 @@ func (s *Servicio) destinoDelCodigo(ctx context.Context, d gen.OtpChallenge, can
 // cooperativaDeLaCuenta: el nombre de la entidad validadora de la cuenta (firma los mensajes) y si tiene SMS.
 func (s *Servicio) cooperativaDeLaCuenta(ctx context.Context, cuenta *uuid.UUID) (string, bool) {
 	if cuenta == nil {
-		return "tu cooperativa", false
+		return "tu entidad", false
 	}
 	c, err := s.q.GetAccount(ctx, *cuenta)
 	if err != nil {
-		return "tu cooperativa", false
+		return "tu entidad", false
 	}
 	coop, err := s.q.GetTenantByID(ctx, c.ValidatingTenantID)
 	if err != nil {
-		return "tu cooperativa", false
+		return "tu entidad", false
 	}
 	return coop.DisplayName, coop.SmsEnabled
 }

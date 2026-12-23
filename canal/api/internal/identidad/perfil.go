@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -17,12 +18,13 @@ import (
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/db/gen"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/mensajeria"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/sobre"
 )
 
 var (
 	ErrCooperativaNoDisponible = sobre.Nuevo(http.StatusForbidden, "Canal.Cooperativa.NoDisponible",
-		"Esta cooperativa ya no está disponible para ti en el canal. Elige otra o comunícate con ella.")
+		"Esta entidad ya no está disponible para ti en Cuenta365. Elige otra o comunícate con ella.")
 	ErrClaveActualIncorrecta = sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Clave.ActualIncorrecta", "La clave actual no es correcta.")
 	ErrContactoInvalido      = sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Contacto.Invalido",
 		"Revisa el dato: el correo debe tener forma de correo y el celular, diez dígitos que empiecen por 3.")
@@ -37,6 +39,29 @@ type CooperativaDelAsociado struct {
 	Brand             json.RawMessage `json:"brand"`
 	Support           json.RawMessage `json:"support"`
 	InactivityMinutes int             `json:"inactivityMinutes"`
+	// Options: lo que la entidad ofrece, en el orden de su menú y sin el texto de las páginas (feature 039).
+	Options []erp.Opcion `json:"options"`
+}
+
+// entidadDelAsociado arma lo que la app muestra de una entidad: la marca con la dirección de su logotipo y sus opciones.
+func entidadDelAsociado(publica uuid.UUID, nombre string, marca, soporte json.RawMessage, inactividad int, crudas []byte, logo *uuid.UUID) (CooperativaDelAsociado, error) {
+	ofrecidas, err := opciones.Leer(crudas)
+	if err != nil {
+		return CooperativaDelAsociado{}, err
+	}
+	if logo != nil {
+		var m erp.MarcaDeCooperativa
+		if err := json.Unmarshal(marca, &m); err != nil {
+			return CooperativaDelAsociado{}, fmt.Errorf("identidad: leer la marca de la cooperativa: %w", err)
+		}
+		ruta := opciones.RutaDelLogo(publica, *logo)
+		m.LogoURL = &ruta
+		if marca, err = json.Marshal(m); err != nil {
+			return CooperativaDelAsociado{}, err
+		}
+	}
+	return CooperativaDelAsociado{TenantPublicID: publica, DisplayName: nombre, Brand: marca, Support: soporte, InactivityMinutes: inactividad,
+		Options: opciones.SinContenido(ofrecidas)}, nil
 }
 
 // perfil atiende GET /api/v1/me.
@@ -82,8 +107,11 @@ func (s *Servicio) cooperativasDe(ctx context.Context, doc Documento) ([]Coopera
 	}
 	r := make([]CooperativaDelAsociado, 0, len(filas))
 	for _, f := range filas {
-		r = append(r, CooperativaDelAsociado{TenantPublicID: f.TenantPublicID, DisplayName: f.DisplayName, Brand: f.Brand, Support: f.Support,
-			InactivityMinutes: inactividadDe(f.InactivityMinutes)})
+		entidad, err := entidadDelAsociado(f.TenantPublicID, f.DisplayName, f.Brand, f.Support, inactividadDe(f.InactivityMinutes), f.Options, f.LogoVersion)
+		if err != nil {
+			return nil, err
+		}
+		r = append(r, entidad)
 	}
 	return r, nil
 }
@@ -146,6 +174,18 @@ func (s *Servicio) elegirCooperativa(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	inactividad := inactividadDe(h.InactivityMinutes)
+	var logo *uuid.UUID
+	if version, err := s.q.LogoVersion(ctx, coop.ID); err == nil {
+		logo = &version
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		s.fallo(w, r, "no se pudo leer el logotipo de la cooperativa", err)
+		return
+	}
+	entidad, err := entidadDelAsociado(coop.TenantPublicID, coop.DisplayName, coop.Brand, coop.Support, inactividad, coop.Options, logo)
+	if err != nil {
+		s.fallo(w, r, "no se pudo armar la cooperativa elegida", err)
+		return
+	}
 	ahora := s.ahora()
 	if err := s.q.SetSessionTenant(ctx, gen.SetSessionTenantParams{ID: activa.ID, TenantID: &coop.ID, InactivityMinutes: int32(inactividad), At: ahora}); err != nil {
 		s.fallo(w, r, "no se pudo acotar la sesión", err)
@@ -157,7 +197,7 @@ func (s *Servicio) elegirCooperativa(w http.ResponseWriter, r *http.Request) {
 	auditado := contexto.ConCooperativa(ctx, contexto.Cooperativa{ID: coop.ID, PublicID: coop.TenantPublicID})
 	s.auditar(auditado, "Canal.Sesion.CooperativaElegida", activa.ID.String(), nil)
 	sobre.JSON(w, http.StatusOK, map[string]any{
-		"tenant":  CooperativaDelAsociado{TenantPublicID: coop.TenantPublicID, DisplayName: coop.DisplayName, Brand: coop.Brand, Support: coop.Support, InactivityMinutes: inactividad},
+		"tenant":  entidad,
 		"session": estadoDe(activa),
 	})
 }

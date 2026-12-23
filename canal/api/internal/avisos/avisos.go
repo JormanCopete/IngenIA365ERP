@@ -170,7 +170,7 @@ func (s *Servicio) Enviar(ctx context.Context, a ArgsEnviarAviso) error {
 	if porCorreo && cuenta.Email != nil && s.o.Mensajero != nil {
 		texto := a.Cuerpo
 		if a.URL != "" {
-			texto += "\n\nÁbrelo en el canal: " + a.URL
+			texto += "\n\nÁbrelo en Cuenta365: " + a.URL
 		}
 		if err := s.o.Mensajero.Enviar(ctx, mensajeria.Mensaje{Canal: mensajeria.Correo, Destino: *cuenta.Email, Asunto: a.Titulo, Texto: texto}); err != nil {
 			if errors.Is(err, mensajeria.ErrNoDisponible) {

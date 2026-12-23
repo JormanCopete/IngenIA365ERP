@@ -13,7 +13,7 @@ export interface PreferenciaDeAviso {
 
 export const NOMBRE_DEL_AVISO: Record<ClaseDeAviso, string> = {
   due_reminder: 'Cuota próxima a vencer',
-  payment_applied: 'Pago registrado por la cooperativa',
+  payment_applied: 'Pago registrado por la entidad',
   payment_rejected: 'Pago no aprobado',
   pending_resolved: 'Pago pendiente resuelto',
   security: 'Seguridad de tu cuenta (no se puede apagar)',

@@ -33,6 +33,7 @@ import (
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/identidad"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/mensajeria"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/mensajeria/push"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/pagos"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/pasarela"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/pasarela/placetopay"
@@ -192,6 +193,7 @@ func correr() error {
 	conceptos.Nuevo(clienteERP, logger).Registrar(servidor, ident.Acotada)
 	conceptos.NuevosDocumentos(clienteERP, logger).Registrar(servidor, ident.Acotada)
 	conceptos.NuevoCredito(clienteERP, logger).Registrar(servidor, ident.Acotada)
+	opciones.Nuevo(q, logger).Registrar(servidor, ident.Acotada)
 	servicioDePagos, err := pagos.Nuevo(pagos.Opciones{
 		Pool:              pool,
 		ERP:               clienteERP,

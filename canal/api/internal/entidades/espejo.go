@@ -375,6 +375,8 @@ func (t *TrabajadorDeResincronizacion) Work(ctx context.Context, _ *river.Job[Ar
 // tras una carga masiva de habilitaciones en el ERP).
 type ArgsArrastrarCooperativa struct {
 	TenantPublicID uuid.UUID `json:"tenant_public_id"`
+	// Directorio: lo que cambió fue la configuración de la entidad (sus opciones), no sus habilitaciones (feature 039).
+	Directorio bool `json:"directorio,omitempty"`
 }
 
 // Kind identifica el trabajo en River.
@@ -397,7 +399,7 @@ type TrabajadorDeCooperativa struct {
 func (t *TrabajadorDeCooperativa) Work(ctx context.Context, job *river.Job[ArgsArrastrarCooperativa]) error {
 	publico := job.Args.TenantPublicID
 	c, err := t.Espejo.q.GetTenantByPublicID(ctx, publico)
-	if errors.Is(err, pgx.ErrNoRows) && t.Directorio != nil {
+	if (job.Args.Directorio || errors.Is(err, pgx.ErrNoRows)) && t.Directorio != nil {
 		if _, err := t.Directorio.Sincronizar(ctx); err != nil {
 			return err
 		}

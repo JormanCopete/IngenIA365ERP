@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { ProveedorDeMarca } from '../marca/ContextoDeMarca'
+import type { Opcion } from '../opciones/opciones'
 import { rutas } from '../rutas'
 import { crearClienteDeConsultas } from '../servicios/consultas'
 
@@ -59,13 +60,29 @@ export const SESION = {
   tenantSelected: false,
 }
 
-export function perfilDePrueba(tenants: { tenantPublicId: string; displayName: string }[], tenant: string | null = null) {
+/** Las seis opciones del sistema, como las manda el servicio a una entidad que no ha configurado nada. */
+export const OPCIONES_DE_SIEMPRE: Opcion[] = [
+  { code: 'products', kind: 'System', name: 'Mis productos', icon: 'wallet', quick: true },
+  { code: 'pay', kind: 'System', name: 'Pagar en línea', icon: 'card', quick: true },
+  { code: 'payments', kind: 'System', name: 'Mis pagos', icon: 'receipt', quick: true },
+  { code: 'documents', kind: 'System', name: 'Extractos y certificados', icon: 'document', quick: true },
+  { code: 'credit', kind: 'System', name: 'Solicitar un crédito', icon: 'coins', quick: false },
+  { code: 'vehicle-services', kind: 'System', name: 'Pagar servicios del vehículo', icon: 'car', quick: false },
+]
+
+interface EntidadDePrueba {
+  tenantPublicId: string
+  displayName: string
+  options?: Opcion[]
+}
+
+export function perfilDePrueba(tenants: EntidadDePrueba[], tenant: string | null = null) {
   return {
     account: {
       firstNames: 'Ana', lastNames: 'Prueba', documentType: 'CC', documentNumberMasked: '••••••1010',
       emailMasked: 'a•••@c•••.test', mobileMasked: null,
     },
-    tenants: tenants.map((t) => ({ ...t, brand: {}, support: {}, inactivityMinutes: 5 })),
+    tenants: tenants.map((t) => ({ options: OPCIONES_DE_SIEMPRE, ...t, brand: {}, support: {}, inactivityMinutes: 5 })),
     tenant,
     session: { ...SESION, tenantSelected: tenant !== null },
     passkeysAvailable: false,

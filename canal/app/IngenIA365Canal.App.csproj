@@ -23,8 +23,8 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
 
-    <ApplicationTitle>Canal del asociado</ApplicationTitle>
-    <ApplicationId>com.ingenia365.canal</ApplicationId>
+    <ApplicationTitle>Cuenta365</ApplicationTitle>
+    <ApplicationId>com.ingenia365.cuenta365</ApplicationId>
     <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
 

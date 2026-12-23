@@ -1,0 +1,24 @@
+@using IngenIA365ERP.Shared.Services.Canal
+
+@* Feature 039 (T025, T026): los campos de una opción de Cuenta365, iguales en la pantalla de la empresa y en la del maestro. La página se
+   escribe en Markdown sin HTML: la app la muestra con títulos, negrilla, listas y enlaces, y nada más. *@
+<CampoTexto Etiqueta="Nombre" Obligatorio="@(Ficha.Tipo != TiposDeOpcion.DelCatalogo)" Maximo="@ReglasDeOpciones.MaximoDelNombre" @bind-Valor="Ficha.Nombre"
+            Placeholder="@Ficha.NombreDelCatalogo" Error="@Ficha.ErrorDelNombre"
+            Nota="@(Ficha.NombreDelCatalogo is { } propio ? $"Vacío: se llama «{propio}»." : null)" Ayuda="Como lo lee el asociado en el menú." />
+<CampoLista TItem="OpcionDeLista<string?>" TValor="string?" Etiqueta="Ícono" Obligatorio="true" Opciones="@ReglasDeOpciones.Iconos" Filtrable="true"
+            @bind-Valor="Ficha.Icono" Error="@Ficha.ErrorDelIcono" />
+@if (Ficha.Tipo == TiposDeOpcion.Enlace)
+{
+    <CampoTexto Etiqueta="Dirección" Obligatorio="true" Ancho="true" Maximo="@ReglasDeOpciones.MaximoDeLaDireccion" @bind-Valor="Ficha.Direccion"
+                Placeholder="https://" Error="@Ficha.ErrorDeLaDireccion" Nota="Se abre fuera de Cuenta365; antes, la app avisa que se sale y a dónde." />
+}
+@if (Ficha.Tipo == TiposDeOpcion.Pagina)
+{
+    <CampoNota Etiqueta="Contenido" Obligatorio="true" Ancho="true" Renglones="12" Maximo="@ReglasDeOpciones.MaximoDelContenido" @bind-Valor="Ficha.Contenido"
+               Error="@Ficha.ErrorDelContenido" Nota="# título, **negrilla**, - lista, [texto](https://…)."
+               Ayuda="Se escribe con marcas sencillas: «# » para un título, «**» a los lados para negrilla y «- » para cada punto de una lista." />
+}
+
+@code {
+    [Parameter, EditorRequired] public FichaDeOpcion Ficha { get; set; } = default!;
+}

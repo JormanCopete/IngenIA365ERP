@@ -5,10 +5,10 @@ self.addEventListener('push', (evento) => {
   try {
     datos = evento.data ? evento.data.json() : {}
   } catch {
-    datos = { title: 'Canal del asociado', body: evento.data ? evento.data.text() : '' }
+    datos = { title: 'Cuenta365', body: evento.data ? evento.data.text() : '' }
   }
   evento.waitUntil(
-    self.registration.showNotification(datos.title || 'Canal del asociado', {
+    self.registration.showNotification(datos.title || 'Cuenta365', {
       body: datos.body || '',
       icon: '/iconos/icono-192.png',
       tag: datos.kind || 'aviso',

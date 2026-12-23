@@ -13,6 +13,7 @@ import (
 
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/contexto"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/sobre"
 )
 
@@ -28,7 +29,7 @@ type DocumentosDelERP interface {
 // Errores de los documentos.
 var (
 	ErrDocumentoNoDisponible = sobre.Nuevo(http.StatusNotFound, "Canal.Documento.NoDisponible",
-		"Ese documento no está disponible para ti en el canal.")
+		"Ese documento no está disponible para ti en Cuenta365.")
 	ErrDocumentoInvalido = sobre.Nuevo(http.StatusBadRequest, "Canal.Documento.Invalido",
 		"Elige el documento y, si lo pide, el período (desde y hasta) o el año.")
 )
@@ -49,8 +50,8 @@ func NuevosDocumentos(e DocumentosDelERP, logger *slog.Logger) *Documentos {
 
 // Registrar pone las rutas, acotadas a la cooperativa elegida.
 func (d *Documentos) Registrar(m Registrador, acotada func(http.Handler) http.Handler) {
-	m.Manejar("GET /api/v1/documents", acotada(http.HandlerFunc(d.listar)))
-	m.Manejar("POST /api/v1/documents", acotada(http.HandlerFunc(d.emitir)))
+	m.Manejar("GET /api/v1/documents", acotada(opciones.Con(d.listar, opciones.Documentos)))
+	m.Manejar("POST /api/v1/documents", acotada(opciones.Con(d.emitir, opciones.Documentos)))
 }
 
 func (d *Documentos) alcance(w http.ResponseWriter, r *http.Request) (uuid.UUID, uuid.UUID, bool) {
