@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Lending.Deposits.Withdrawals;
 using IngenIA365ERP.Application.Lending.Documents;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Lending;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,7 @@ namespace IngenIA365ERP.Application.Lending.Deposits.Documents;
 /// </summary>
 public sealed class DocumentosDeRetiro(IApplicationDbContext db)
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public async Task<Result<DocumentoArmado>> ArmarAsync(PedidoDeDocumentoDeCartera p, CancellationToken ct)
     {

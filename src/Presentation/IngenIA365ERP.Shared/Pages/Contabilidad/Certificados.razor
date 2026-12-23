@@ -90,7 +90,7 @@
 </PermissionGate>
 
 @code {
-    private static readonly System.Globalization.CultureInfo Cultura = System.Globalization.CultureInfo.GetCultureInfo("es-CO");
+    private static readonly System.Globalization.CultureInfo Cultura = CulturaDelProducto.Cultura;
 
     private readonly EstadoDeCarga _carga = new();
     private string _clase = "Withholding";

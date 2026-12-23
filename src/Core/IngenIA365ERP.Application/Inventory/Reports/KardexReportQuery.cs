@@ -5,6 +5,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Application.Inventory.Documents;
 using IngenIA365ERP.Application.Payroll.Services;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Inventory;
 using IngenIA365ERP.Domain.Inventory.Costing;
 using MediatR;
@@ -234,7 +235,7 @@ public sealed class KardexReportQueryHandler(
                               orderby c.Id
                               select new { c.ExitKardexEntryId, c.Quantity, c.UnitCost, capa.OperationDate })
             .ToListAsync(ct);
-        var colombia = CultureInfo.GetCultureInfo("es-CO");
+        var colombia = FormatoDelProducto.Cultura;
         return consumos.GroupBy(c => c.ExitKardexEntryId).ToDictionary(g => g.Key, g => string.Join("; ", g.Select(c =>
             $"{c.Quantity.ToString("#,##0.######", colombia)}{(conCostos ? $" × {c.UnitCost.ToString("N2", colombia)}" : string.Empty)} (capa del {c.OperationDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)})")));
     }

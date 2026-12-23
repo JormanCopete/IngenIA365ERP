@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using IngenIA365ERP.Shared.Configuration;
 using IngenIA365ERP.Shared.Services.Http;
 using IngenIA365ERP.Shared.Services.Inventario;
 using IngenIA365ERP.Shared.Services.Security;
@@ -79,7 +80,7 @@ public sealed record TablerosPorRolDto(IReadOnlyList<TableroDeRolDto> Roles, IRe
 /// <summary>Cómo se escribe una cifra del tablero (pesos sin centavos, porcentaje con uno).</summary>
 public static class TextoDeIndicador
 {
-    private static readonly System.Globalization.CultureInfo Co = new("es-CO");
+    private static readonly System.Globalization.CultureInfo Co = CulturaDelProducto.Cultura;
 
     public static string Valor(decimal? valor, int formato) => valor is not { } v
         ? "—"

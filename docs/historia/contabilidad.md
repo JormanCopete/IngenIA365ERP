@@ -158,6 +158,15 @@ rango es por cooperativa (`Accounting.UserModuleLedger.MaxRangeMonths`, 12). Las
 `contabilidad.auxiliar-usuario-modulo.vistas`, con lista cerrada de claves y sin fechas. El kit ganó `TablaDeInforme` (`SfTreeGrid`).
 Receta: `docs/manual/contabilidad-auxiliar-por-usuario-y-modulo.md`.
 
+## Feature 038 — Comprobante desde un archivo (2026-12-21)
+
+«Cargar desde archivo» en Comprobantes: plantilla, revisión línea por línea que no guarda y carga como **borrador nuevo**; contabilizar sigue
+aparte. Reglas: valida el mismo contrato de digitar y contabilizar (`AccountingPoster.ValidarAsync`) y el importador sólo lleva cada infracción a su
+fila y columna; todo o nada, y el archivo tiene que cuadrar aunque un borrador digitado pueda no hacerlo; «1.234» se rechaza, no se adivina; el mismo
+archivo ya cargado se avisa por su SHA-256 en la auditoría y no se impide. Pide `Accounting.Vouchers.Import` además de `Create`, y sólo el
+administrador lo trae de fábrica. La búsqueda de terceros, centros y sucursales (`ReferenciasDePlano`) es común con la apertura, y escribir el
+borrador (`EscrituraDeBorrador`), con la digitación. Receta: `docs/manual/contabilidad-comprobante-desde-archivo.md`.
+
 ## Centavos en los informes contables (2026-12-21)
 
 Los balances, estados financieros, libros, terceros, impuestos, presupuesto, activos y la exportación de comprobantes mostraban pesos enteros:
@@ -172,6 +181,12 @@ dentro de una celda** (la celda se marca y el texto va en `FranjaDeAvisos`, de a
 ven las decide `VistaDeDigitacion` (Shared, sin interfaz): nunca se oculta algo exigido, con error o con un dato propio; la lista de cuentas y la
 de terceros **flotan** sobre la grilla (`ingeniaTeclado.flotar`). Los valores que admiten las cinco preferencias `contabilidad.comprobante.*`
 están en `Domain/Accounting/VistaDeDigitacion` y los compara `LaVistaDelComprobanteEsLaMisma`. Lo recorre `SinDesplazamientoHorizontalRecorrido`.
+
+## Los saldos de la línea, siempre a la vista (2026-12-22)
+
+Al pasar a la línea siguiente con la grilla ya llena, sólo bajaba lo necesario para ver los campos y los saldos quedaban escondidos. Ahora, al cambiar de
+línea, `FilaDeSaldosDeLinea` llama a `ingeniaTeclado.mostrarSaldos`: baja sólo la caja de las líneas y sólo lo que falte; en la última, hasta el final. Si la
+línea crece después (el tercero ocupa dos renglones), la sigue. Si quien digita se desplaza a mano, no se le deshace. Lo cuida `LineasDelComprobanteRecorrido`.
 
 ## Informes contables con presentación gerencial (2026-12-21)
 

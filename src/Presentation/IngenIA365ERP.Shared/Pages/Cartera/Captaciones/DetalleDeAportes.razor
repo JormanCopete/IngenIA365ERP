@@ -143,7 +143,7 @@
 @code {
     [Parameter] public Guid Id { get; set; }
 
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = CulturaDelProducto.Cultura;
     private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
 
     private readonly EstadoDeCarga _carga = new(), _cargaCuotas = new(), _accion = new();

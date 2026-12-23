@@ -11,7 +11,9 @@
    vigencia o el defecto), sus excepciones por ámbito y lo programado. Nada se edita en su sitio: un cambio es una vigencia
    nueva desde una fecha, con motivo, y la anterior queda en el historial. El modo de paso a contabilidad se registra por
    cadena; dejar sin paso un tipo fiscal pide confirmarlo con la lista de tipos. I5 (T848): Costeo.Metodo y Costeo.Ambito se cambian por
-   su propio diálogo (CambioDeMetodoDialog), que propone la fecha, pide justificación y acta y advierte que no se deshace. *@
+   su propio diálogo (CambioDeMetodoDialog), que propone la fecha, pide justificación y acta y advierte que no se deshace.
+   2026-12-21 (feature 039): una lista cuyo orden cuenta (la referencia de la obligación de Transporte) se arma con OpcionesConOrden, y
+   ?modulo=TRN abre ya con ese módulo. *@
 <PermissionGate Required="Inventory.Parameters.View" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
@@ -106,6 +108,12 @@
                     {
                         <p class="texto-tenue">Exige además el permiso @permiso.</p>
                     }
+                    @if (EsConOrden(p))
+                    {
+                        <OpcionesConOrden Opciones="@(p.MultipleValues!)" Muestras="@p.MultipleValueSamples" @bind-Valor="_valor" />
+                    }
+                    else
+                    {
                     <label class="campo campo-ancho">Valor *
                         @if (p.AllowedValues is { Count: > 0 } valores)
                         {
@@ -123,6 +131,7 @@
                             <input class="e-input" @bind="_valor" />
                         }
                     </label>
+                    }
                     @if (p.AllowedScopes.Count > 1)
                     {
                         <label class="campo">Ámbito
@@ -157,7 +166,7 @@
                     @if (_error is not null) { <p class="aviso aviso-error" role="alert">@_error</p> }
 
                     <div class="toolbar">
-                        <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_motivo) || string.IsNullOrWhiteSpace(_valor))" OnClick="@GuardarAsync">Registrar</SfButton>
+                        <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_motivo) || (string.IsNullOrWhiteSpace(_valor) && !EsConOrden(p)))" OnClick="@GuardarAsync">Registrar</SfButton>
                         <SfButton CssClass="e-outline" OnClick="@(() => _mostrarNueva = false)">Cancelar</SfButton>
                     </div>
                 }
@@ -187,6 +196,11 @@
     /// <summary>El método y el ámbito de costeo tienen su propio diálogo (T848).</summary>
     private static bool EsDeMetodo(ParametroDto p) => p.Key is "Costeo.Metodo" or "Costeo.Ambito";
 
+    /// <summary>2026-12-21: una lista cuyo orden cuenta; ninguna parte también es un valor.</summary>
+    private static bool EsConOrden(ParametroDto p) => p is { MultipleValuesOrdered: true, MultipleValues.Count: > 0 };
+
+    [SupplyParameterFromQuery(Name = "modulo")] public string? ModuloInicial { get; set; }
+
     private void AbrirCambioDeMetodo(ParametroDto p)
     {
         _deMetodo = p;
@@ -204,6 +218,11 @@
     {
         await CargarAsync();
         _modulos = _parametros.Select(p => p.Module).Distinct().OrderBy(m => m).ToList();
+        if (_modulos.FirstOrDefault(m => string.Equals(m, ModuloInicial, StringComparison.OrdinalIgnoreCase)) is { } pedido)
+        {
+            _modulo = pedido;
+            _parametros = _parametros.Where(p => p.Module == pedido).ToList();
+        }
     }
 
     private async Task CargarAsync()
@@ -226,7 +245,7 @@
     private void AbrirNueva(ParametroDto p)
     {
         _editado = p;
-        _valor = p.Type == "Bool" ? p.Current.Value : null;
+        _valor = p.Type == "Bool" || EsConOrden(p) ? p.Current.Value : null;
         _motivo = _fuente = _cadena = _ambitoId = _error = null;
         _ambito = 0;
         _desde = DateOnly.FromDateTime(DateTime.Today);
@@ -238,7 +257,7 @@
 
     private async Task GuardarAsync()
     {
-        if (_editado is not { } p || string.IsNullOrWhiteSpace(_valor) || string.IsNullOrWhiteSpace(_motivo)) return;
+        if (_editado is not { } p || (string.IsNullOrWhiteSpace(_valor) && !EsConOrden(p)) || string.IsNullOrWhiteSpace(_motivo)) return;
         Guid? ambito = null;
         if (_ambito != 0)
         {
@@ -248,7 +267,7 @@
         using var carga = _guardado.Iniciar();
         _error = null;
         var r = await Inventario.NuevaVigenciaAsync(p.Module, p.Key, new NuevaVigenciaDeParametroRequest(
-            _ambito, ambito, string.IsNullOrWhiteSpace(_cadena) ? null : _cadena.Trim(), _valor.Trim(), _desde, _motivo.Trim(),
+            _ambito, ambito, string.IsNullOrWhiteSpace(_cadena) ? null : _cadena.Trim(), _valor?.Trim() ?? "", _desde, _motivo.Trim(),
             string.IsNullOrWhiteSpace(_fuente) ? null : _fuente.Trim(), _tiposFiscales is { Count: > 0 } ? _confirmarFiscal : null), _clave);
         if (!r.IsSuccess)
         {

@@ -1,0 +1,78 @@
+@* Feature 039: registrar la nota crédito o débito que emitió el proveedor, contra una factura del ERP o una anterior. Los impuestos y las retenciones los
+   calcula el servidor en proporción a los de la factura. Las teclas (F9, F10) las registra la página. *@
+<div class="info-card">
+    <h4>Nueva nota</h4>
+    <IndicadorDeCarga Cargando="@Estado.Trabajando.Activa" Texto="Un momento…">
+        @if (Estado.NotaConfirmada is { } confirmada)
+        {
+            <p class="aviso aviso-ok">Nota @confirmada registrada. Baja primero lo que se debe de su factura; lo que sobre queda como saldo a favor del proveedor en Tesorería.
+                <PermissionGate Required="Treasury.Payables.View"><a href="/tesoreria/saldos-a-favor-de-proveedores">Ver los saldos a favor</a></PermissionGate></p>
+        }
+        <label class="campo campo-ancho">Leer la nota crédito de su XML (UBL, AttachedDocument o ZIP)
+            <InputFile OnChange="@LeerXmlAsync" accept=".xml,.zip" />
+        </label>
+        @foreach (var aviso in Estado.AvisosDelXml) { <p class="aviso aviso-alerta">@aviso</p> }
+        <div class="rejilla-campos">
+            <div class="campo campo-ancho">Proveedor * <SelectorDeProveedor Seleccionado="@Estado.Proveedor" SeleccionadoChanged="@Estado.CambiarProveedorAsync" Siguiente="#nota-prefijo" /></div>
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Factura que corrige" Obligatorio="true" Valor="@Estado.Factura?.PublicId" ValorChanged="@Estado.ElegirFacturaAsync"
+                        Opciones="@(Estado.Facturas.Select(f => new OpcionDeLista<Guid?>(f.PublicId, f.Texto)).ToList())"
+                        Ayuda="Las facturas confirmadas del proveedor y las anteriores que ya tienen una devolución." />
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Clase" Obligatorio="true" Opciones="@Clases" @bind-Valor="Estado.Clase" Deshabilitado="@Estado.DeFacturaAnterior" />
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Tipo" Obligatorio="true" @bind-Valor="Estado.Tipo"
+                        Opciones="@(Estado.Tipos.Select(t => new OpcionDeLista<Guid?>(t.PublicId, $"{t.Code} · {t.Name}")).ToList())" />
+            <CampoTexto Etiqueta="Prefijo" Id="nota-prefijo" @bind-Valor="Estado.Prefijo" Maximo="10" />
+            <CampoTexto Etiqueta="Número" Obligatorio="true" @bind-Valor="Estado.Numero" Maximo="20" Ayuda="El número de la nota del proveedor, sin el prefijo." />
+            <CampoFecha TFecha="DateOnly?" Etiqueta="Emisión" Obligatorio="true" @bind-Valor="Estado.Emision" />
+            <CampoTexto Etiqueta="CUDE" @bind-Valor="Estado.Cude" Maximo="96" Ancho="true" />
+            <CampoTexto Etiqueta="Motivo" @bind-Valor="Estado.Motivo" Maximo="500" Ancho="true" />
+            @if (Estado.Referencia is { } referencia) { <CampoDeLectura Etiqueta="Referencia" Valor="@referencia" /> }
+        </div>
+        @if (Estado.Lineas.Count > 0)
+        {
+            <LineasDeDocumento Lineas="@Estado.Lineas" Editable="true" SePuedenQuitar="false" CtrlSuprEnLaFila="false" Entrada="nota-prefijo" Prefijo="nota"
+                               Siguiente="@SiguienteDe" EnAlerta="@(l => l.SePasa)" Cambio="@StateHasChanged">
+                <ColumnaDeLinea Titulo="Línea de la factura" Valor="@(l => l.Texto)" />
+                <ColumnaDeLinea Titulo="Unidad" Valor="@(l => l.Unidad)" />
+                <ColumnaDeLinea Titulo="Facturado" Valor="@(l => l.Facturado)" Formato="FormatoDeColumna.Cantidad" />
+                <ColumnaDeLinea Titulo="Devuelto sin nota" Valor="@(l => l.Acreditable)" Formato="FormatoDeColumna.Cantidad" Visible="@Estado.DeFacturaAnterior" />
+                <ColumnaDeLinea Titulo="Cantidad de la nota" Clave="cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad" Editar="@((l, v) => l.CambiarCantidad(v))"
+                                Visible="@Estado.DeFacturaAnterior" Ayuda="Cuánto acredita el proveedor de esta línea. Su valor sale en proporción al de la factura." />
+                <ColumnaDeLinea Titulo="Valor sin IVA" Clave="valor" Valor="@(l => l.Valor)" Formato="FormatoDeColumna.Dinero" Editar="@((l, v) => l.Valor = v)" Total="true"
+                                Ayuda="El valor de la línea en la nota, después del descuento y antes del IVA." />
+                <ColumnaDeLinea Titulo="Cambia el costo de lo recibido" Visible="@(!Estado.DeFacturaAnterior)" Context="l">
+                    <CampoCasilla Etiqueta="Sí" @bind-Valor="l.AfectaCosto" />
+                </ColumnaDeLinea>
+            </LineasDeDocumento>
+        }
+        <BarraDeAcciones Titulo="Acciones de la nota">
+            <Accion Texto="Guardar y calcular impuestos (F9)" Variante="VarianteDeBoton.Secundario" Deshabilitado="@(!Estado.PuedeGuardar)" AlPulsar="@Estado.GuardarAsync" />
+            <Accion Texto="Confirmar la nota (F10)" Variante="VarianteDeBoton.Principal" Deshabilitado="@(!Estado.PuedeGuardar)" AlPulsar="@Estado.ConfirmarAsync" />
+        </BarraDeAcciones>
+        <ResultadoDeValidacionPrevia @ref="_validacion" Documento="@Estado.Borrador?.PublicId" />
+        @if (Estado.Borrador is { } b)
+        {
+            @foreach (var a in b.Warnings) { <p class="aviso aviso-alerta">@a.Message</p> }
+            @if (Estado.DiferenciaConElXml is { } diferencia) { <p class="aviso aviso-alerta">@diferencia</p> }
+            <ImpuestosDeCompra Renglones="@b.TaxLines" Totales="@b.Totals" />
+        }
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    private static readonly List<OpcionDeLista<string>> Clases = [new(EstadoDeLaNotaDelProveedor.Credito, "Nota crédito"), new(EstadoDeLaNotaDelProveedor.Debito, "Nota débito")];
+
+    private ResultadoDeValidacionPrevia? _validacion;
+
+    [Parameter, EditorRequired] public EstadoDeLaNotaDelProveedor Estado { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        Estado.Validar = borrador => _validacion?.ValidarAsync(borrador) ?? Task.FromResult(true);
+        Estado.MostrarRechazo = r => _validacion?.MostrarRechazo(r) == true;
+    }
+
+    private Task LeerXmlAsync(InputFileChangeEventArgs e) => Estado.LeerXmlAsync(e);
+
+    private string SiguienteDe(int indice) =>
+        indice + 1 < Estado.Lineas.Count ? $"#nota-linea-{indice + 1}-{(Estado.DeFacturaAnterior ? "cantidad" : "valor")}" : "#nota-prefijo";
+}

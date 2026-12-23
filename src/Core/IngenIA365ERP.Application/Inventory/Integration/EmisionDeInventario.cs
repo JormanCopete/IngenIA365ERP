@@ -178,7 +178,7 @@ public sealed class EmisionDeInventario(
     public async Task<FacturaProveedorRegistradaV1> FacturaProveedorRegistradaAsync(
         InventoryDocument documento, Domain.Entities.Inventory.Purchasing.SupplierInvoiceDetail detalle, string kind,
         IReadOnlyList<InventoryDocument> recepciones, IReadOnlyList<LineaDeFacturaDeProveedor> lineas,
-        IReadOnlyList<Domain.Taxes.RenglonTributario> renglones, decimal signo, CancellationToken ct)
+        IReadOnlyList<Domain.Taxes.RenglonTributario> renglones, decimal signo, CancellationToken ct, string? cruceCorregido = null)
     {
         var (grupos, bodegas) = await DimensionesAsync(lineas.Select(l => l.ProductId), lineas.Select(l => l.WarehouseId).OfType<int>(), documento.OperationDate, ct);
         var definiciones = renglones.Select(r => r.TaxDefinitionId).Distinct().ToList();
@@ -198,6 +198,7 @@ public sealed class EmisionDeInventario(
                 DueDate = detalle.DueDate,
                 PaymentForm = detalle.PaymentForm,
                 IsElectronic = detalle.IsElectronic,
+                CorrectedDocumentNumber = cruceCorregido,
             },
             DerivedFrom = recepciones.Select(Referencia).ToList(),
             Lines = lineas
@@ -558,6 +559,8 @@ public sealed class EmisionDeInventario(
                 SalesChannelCode = canal,
                 ReservedLoanNumber = p.ReservedLoanNumber,
                 ReservationPublicId = p.ReservationPublicId,
+                DisplayReference = IngenIA365ERP.Domain.Common.ReferenciaParaMostrar.ConNumero(p.ObligationReference,
+                    VistaDeDocumentos.NumeroVisible(documento.Prefix, documento.Number)),
             });
         }
         return lista;

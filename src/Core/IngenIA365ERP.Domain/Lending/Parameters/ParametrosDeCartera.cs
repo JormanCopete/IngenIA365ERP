@@ -401,6 +401,20 @@ public static class ParametrosDeCartera
     public const string AutorizacionesExigenEvidencia = "Autorizaciones.ExigenEvidencia";
 
     /// <summary>
+    /// 2026-12-21 (feature 039): qué pasa al abrir una cuenta de captación o de aportes, o al cambiar sus partes, si el titular o un cotitular no
+    /// tiene autorización de tratamiento general de datos: <see cref="CuentaSinAutorizacionBloquear"/> (de fábrica, lo de siempre) o
+    /// <see cref="CuentaSinAutorizacionAdvertir"/> (se abre, la
+    /// respuesta lo avisa y queda en la auditoría). No toca los créditos, las centrales de riesgo ni los canales de contacto. (nuevo)
+    /// </summary>
+    public const string AutorizacionesCuentaSinAutorizacion = "Autorizaciones.CuentaSinAutorizacion";
+
+    /// <summary>La cuenta no se abre ni cambia sus partes sin la autorización de tratamiento de datos. (nuevo)</summary>
+    public const string CuentaSinAutorizacionBloquear = "Bloquear";
+
+    /// <summary>La cuenta se abre, con el aviso en la respuesta y la constancia en la auditoría. (nuevo)</summary>
+    public const string CuentaSinAutorizacionAdvertir = "Advertir";
+
+    /// <summary>
     /// 2026-11-24 (pedido del dueño): si desde la página del crédito se puede <b>cambiar el plazo</b> (las cuotas) de un crédito que todavía no tiene
     /// pagos ni causación, sin novedad (<c>ChangeLoanTermCommand</c>). Por cooperativa o por línea. De fábrica, sí. (nuevo)
     /// </summary>
@@ -917,7 +931,7 @@ public static class ParametrosDeCartera
             [InteresesCorridos, InteresesDeLaCuotaCompleta], InteresesCorridos, K1, General, Linea),
         // 2026-11-26 (pedido del dueño): el descuento de intereses por pago anticipado en caja, por empresa y por línea.
         NumeroDecimal(Modulo, PagosDescuentoPorPagoAnticipado,
-            "Fracción del interés de cada cuota anticipada que la cooperativa descuenta en caja, de 0 a 1 (0,2222 = 22,22 %; 0 = sin descuento). Se ofrece "
+            "Fracción del interés de cada cuota anticipada que la cooperativa descuenta en caja, de 0 a 1 (0.2222 = 22.22 %; 0 = sin descuento). Se ofrece "
             + "sólo por cuotas completas de períodos que no han empezado y con el crédito al día después del recibo; el cajero decide si lo aplica. La "
             + "cuota entra completa a Cartera: el descuento lo asume la cooperativa en la cuenta del rol «Descuento por pago anticipado» de Recaudo.",
             "0", K1, General, Linea) with
@@ -989,7 +1003,7 @@ public static class ParametrosDeCartera
             "La causación sigue después del fallecimiento del deudor hasta que se resuelva el crédito.", true, K1, General, Linea),
         // 2026-11-16 (pedido del dueño; feature 024): la tasa general de mora, con vigencia y sin vigencias hacia atrás.
         NumeroDecimal(Modulo, MoraTasaGeneral,
-            "Tasa de mora de la empresa, efectiva anual como fracción (0,30 = 30 %). Desde su vigencia reemplaza la mora de la línea en todos los "
+            "Tasa de mora de la empresa, efectiva anual como fracción (0.30 = 30 %). Desde su vigencia reemplaza la mora de la línea en todos los "
             + "créditos, también los ya desembolsados, siempre topada en la usura del día. Vacía: rige la de la línea. No admite vigencias con fecha "
             + "pasada ni en un día ya causado.", "", K1, General) with
         {
@@ -1202,6 +1216,11 @@ public static class ParametrosDeCartera
             "Registrar la autorización de tratamiento general o de trámite de crédito de un titular exige adjuntar el soporte firmado (el "
             + "formato o la grabación). Con «No» se registran sin él. La consulta y el reporte a centrales y el canal de contacto lo exigen siempre.",
             false, K1, General),
+        Eleccion(Modulo, AutorizacionesCuentaSinAutorizacion,
+            "Qué hacer al abrir una cuenta de ahorro, un CDAT o una cuenta de aportes, o al cambiar sus partes, si al titular o a un cotitular le falta la "
+            + "autorización de tratamiento de datos: «Bloquear» no la abre hasta registrarla; «Advertir» la abre, lo avisa en la pantalla y lo deja en la "
+            + "auditoría, y la autorización queda por registrar. No cambia los créditos, las centrales de riesgo ni los canales de contacto.",
+            [CuentaSinAutorizacionBloquear, CuentaSinAutorizacionAdvertir], CuentaSinAutorizacionBloquear, K1, General),
         SiNo(Modulo, CreditosCambioDePlazo,
             "Desde la página del crédito se puede cambiar el plazo (el número de cuotas) de un crédito que todavía no tiene pagos ni causación: el "
             + "plan se recalcula con las cuotas nuevas y queda como una versión nueva. No es una novedad. Con «No», el plazo sólo cambia con una novedad.",
@@ -1467,12 +1486,12 @@ public static class ParametrosDeCartera
         // --------------------------------------------------------------- feature 014: captaciones y aportes (T017) --
         // Retención en la fuente sobre rendimientos (R06).
         NumeroDecimal(Modulo, RetencionTarifaAhorro,
-            "Tarifa de retención en la fuente sobre los rendimientos del ahorro a la vista, como fracción (0,07 = 7 %).", "0.07", K8, General, Linea) with
+            "Tarifa de retención en la fuente sobre los rendimientos del ahorro a la vista, como fracción (0.07 = 7 %).", "0.07", K8, General, Linea) with
         {
             Maximo = 1m, PendienteDeValidar = "Defecto de data-model §9.1 (DUR 1625 de 2016, tarifa residual), pendiente de validar por la contadora.",
         },
         NumeroDecimal(Modulo, RetencionTarifaCdat,
-            "Tarifa de retención en la fuente sobre los rendimientos del CDAT, como fracción (0,04 = 4 %).", "0.04", K9, General, Linea) with
+            "Tarifa de retención en la fuente sobre los rendimientos del CDAT, como fracción (0.04 = 4 %).", "0.04", K9, General, Linea) with
         {
             Maximo = 1m,
             PendienteDeValidar = "Defecto de data-model §9.1 (DUR 1625 de 2016 art. 1.2.4.2.83; Decreto 572 de 2025), pendiente de validar por la contadora.",
@@ -1508,12 +1527,12 @@ public static class ParametrosDeCartera
         Eleccion(Modulo, RetencionRedondeo, "Redondeo de la retención en la fuente sobre rendimientos y del componente inflacionario: al peso o al centavo.",
             ["Peso", "Centavo"], "Peso", K8, General) with
         {
-            PendienteDeValidar = "Defecto al peso, mitad hacia arriba (investigación §3.6: 8.702 sobre 488.088), pendiente de validar por la contadora.",
+            PendienteDeValidar = "Defecto al peso, mitad hacia arriba (investigación §3.6: 8,702 sobre 488,088), pendiente de validar por la contadora.",
         },
 
         // Gravamen a los movimientos financieros (R07).
         NumeroDecimal(Modulo, GmfTarifa,
-            "Tarifa del GMF como fracción (0,004 = 4 por mil). Admite cero: desde esa vigencia no se calcula.", "0.004", K8, General) with
+            "Tarifa del GMF como fracción (0.004 = 4 por mil). Admite cero: desde esa vigencia no se calcula.", "0.004", K8, General) with
         {
             Maximo = 1m, PendienteDeValidar = "Defecto de data-model §9.1 (Estatuto Tributario art. 872), pendiente de validar por la contadora.",
         },
@@ -1855,7 +1874,7 @@ public static class ParametrosDeCartera
             PendienteDeValidar = "Sin valor (respuesta 89 B del dueño): el concepto, la tarifa y la base los define el tributarista de cada cooperativa.",
         },
         NumeroDecimal(Modulo, AsambleaRetencionTarifaRevalorizacion,
-            "Tarifa de la retención sobre la revalorización de aportes, como fracción (0,035 = 3,5 %). Vacío: no se retiene.", "", K10, General) with
+            "Tarifa de la retención sobre la revalorización de aportes, como fracción (0.035 = 3.5 %). Vacío: no se retiene.", "", K10, General) with
         {
             AdmiteVacio = true, Maximo = 1m, PendienteDeValidar = "Sin valor (respuesta 89 B del dueño): lo fija el tributarista de cada cooperativa.",
         },

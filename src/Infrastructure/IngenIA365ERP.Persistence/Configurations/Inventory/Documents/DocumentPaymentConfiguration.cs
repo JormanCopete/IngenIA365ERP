@@ -43,6 +43,8 @@ public class DocumentPaymentConfiguration : IEntityTypeConfiguration<DocumentPay
         builder.Property(e => e.ReservedLoanNumber).HasMaxLength(30);
         builder.Property(e => e.CreditLineCode).HasMaxLength(20);
         builder.Property(e => e.ConsultationEvidence).HasMaxLength(64);
+        // Feature 039 (B1): el texto con que se reconocerá la obligación, con la marca del número de la factura.
+        builder.Property(e => e.ObligationReference).HasMaxLength(80);
         builder.Property(e => e.CreditWithoutLending).HasDefaultValue(false);
         // Feature 022 (T043; FR-047, FR-048): la cuenta propia de la transferencia y los datos del cheque, todos nulos.
         builder.Property(e => e.OwnBankAccountLabel).HasMaxLength(150);

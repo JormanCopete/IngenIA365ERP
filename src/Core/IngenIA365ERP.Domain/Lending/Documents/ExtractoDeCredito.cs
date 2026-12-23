@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Lending.Replay;
 
@@ -85,7 +86,7 @@ public static class ExtractoDeCredito
     /// <summary>El rechazo de un período sin movimientos ni saldo (el mismo código que el resto de documentos sin nada que certificar).</summary>
     public const string CodigoNadaQueExtractar = "Lending.Document.NothingToCertify";
 
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     /// <summary>Todos los conceptos, en el orden del enum.</summary>
     public static IReadOnlyList<LoanConcept> Conceptos { get; } = Enum.GetValues<LoanConcept>().OrderBy(c => (int)c).ToList();

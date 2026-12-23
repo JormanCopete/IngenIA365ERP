@@ -2,6 +2,7 @@ using System.Globalization;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Treasury.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Treasury.Payments;
 using IngenIA365ERP.Domain.Enums.Treasury;
 using MediatR;
@@ -37,7 +38,7 @@ public sealed record GetPaymentOrderTraceQuery(Guid PublicId) : IRequest<Result<
 
 public sealed class GetPaymentOrderTraceQueryHandler(IApplicationDbContext db) : IRequestHandler<GetPaymentOrderTraceQuery, Result<RecorridoDelPagoDto>>
 {
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = FormatoDelProducto.Cultura;
 
     public async Task<Result<RecorridoDelPagoDto>> Handle(GetPaymentOrderTraceQuery request, CancellationToken ct)
     {

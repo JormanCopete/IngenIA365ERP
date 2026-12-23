@@ -1,6 +1,7 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Inventory.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Inventory;
 using IngenIA365ERP.Domain.Inventory.Purchasing;
 
@@ -93,6 +94,10 @@ public static class ErroresDeCompras
         $"La factura {supplierNumber} de este proveedor ya está registrada en {displayNumber ?? "un borrador"}.",
         new { documentPublicId, displayNumber });
 
+    /// <summary>Feature 039: la factura ya está en Contabilidad como factura de servicios. (nuevo)</summary>
+    public static Error RegisteredAsServiceInvoice(string supplierNumber, string donde) => new("Inventory.SupplierInvoice.RegisteredAsService",
+        $"La factura {supplierNumber} de este proveedor ya está registrada en {donde}: no se registra también en Compras.");
+
     public static Error CufeDuplicate(Guid documentPublicId, string? displayNumber) => new ErrorConDatos("Inventory.SupplierInvoice.CufeDuplicate",
         $"Ese CUFE ya está registrado en {displayNumber ?? "un borrador"}.",
         new { documentPublicId, displayNumber });
@@ -110,14 +115,6 @@ public static class ErroresDeCompras
     public static Error IssueDateInFuture(DateOnly hoy) => new ErrorConDatos("Inventory.SupplierInvoice.IssueDateInvalid",
         $"La fecha de emisión no puede ser posterior a hoy ({hoy:dd/MM/yyyy}).",
         new { today = hoy.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
-
-    public static Error FileUnreadable(string motivo) => new ErrorConDatos("Inventory.SupplierInvoice.FileUnreadable",
-        "No se pudo leer el archivo: suba el XML de la factura electrónica (UBL 2.1), su AttachedDocument o el ZIP que lo trae.",
-        new { reason = motivo });
-
-    public static Error NotAnInvoice(string documento) => new ErrorConDatos("Inventory.SupplierInvoice.NotAnInvoice",
-        $"El archivo es un {documento}, no una factura: registre las notas en Notas de proveedor.",
-        new { document = documento });
 
     // ---------------------------------------------------------------------------------- notas (§14.5) --
 
@@ -267,7 +264,7 @@ public static class ErroresDeCompras
     /// <summary>Se reparte más de lo que queda sin repartir de la factura (lo ya repartido por otros costos adicionales vigentes). (I5, T799)</summary>
     public static Error LandedCostExceedsInvoice(decimal available) => new ErrorConDatos(
         "Inventory.LandedCost.ExceedsInvoice",
-        $"Se reparte más de lo que queda sin repartir de la factura del flete (quedan {available.ToString("N2", CultureInfo.GetCultureInfo("es-CO"))}).",
+        $"Se reparte más de lo que queda sin repartir de la factura del flete (quedan {available.ToString("N2", FormatoDelProducto.Cultura)}).",
         new { available });
 
     /// <summary>Productos sin peso o volumen para repartir por ese método (<c>data.products[]</c>). (I5, T799)</summary>
@@ -281,6 +278,6 @@ public static class ErroresDeCompras
     /// <summary>Lo digitado a mano no suma el monto que se reparte (<c>data.amount</c>, <c>data.allocated</c>). (I5, T799)</summary>
     public static Error LandedCostManualNotBalanced(decimal amount, decimal allocated) => new ErrorConDatos(
         "Inventory.LandedCost.ManualNotBalanced",
-        $"Lo digitado a mano suma {allocated.ToString("N2", CultureInfo.GetCultureInfo("es-CO"))} y se reparten {amount.ToString("N2", CultureInfo.GetCultureInfo("es-CO"))}: tienen que ser iguales.",
+        $"Lo digitado a mano suma {allocated.ToString("N2", FormatoDelProducto.Cultura)} y se reparten {amount.ToString("N2", FormatoDelProducto.Cultura)}: tienen que ser iguales.",
         new { amount, allocated });
 }

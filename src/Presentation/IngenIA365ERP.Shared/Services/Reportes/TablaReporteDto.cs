@@ -1,3 +1,5 @@
+using IngenIA365ERP.Shared.Configuration;
+
 namespace IngenIA365ERP.Shared.Services.Reportes;
 
 /// <summary>
@@ -92,7 +94,7 @@ public sealed record TablaReporteDto(
     /// <summary>Formatea un valor JSON según el tipo de su columna, igual que los exportadores.</summary>
     public static string Texto(System.Text.Json.JsonElement v, string tipo)
     {
-        var cultura = System.Globalization.CultureInfo.GetCultureInfo("es-CO");
+        var cultura = CulturaDelProducto.Cultura;
         switch (v.ValueKind)
         {
             case System.Text.Json.JsonValueKind.Null or System.Text.Json.JsonValueKind.Undefined: return string.Empty;

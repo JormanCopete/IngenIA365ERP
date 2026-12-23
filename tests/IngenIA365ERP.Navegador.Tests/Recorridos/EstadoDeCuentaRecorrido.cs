@@ -42,8 +42,8 @@ public sealed class EstadoDeCuentaRecorrido(ProductoCompleto producto, ITestOutp
         });
         await ListaAsync();
         await Expect(cabecera).ToContainTextAsync($"Documento {documento}");
-        await Expect(Kpi("Saldo de créditos")).ToHaveTextAsync("3.000.000");
-        await Expect(Kpi("Total para cancelar")).ToHaveTextAsync("3.000.000");
+        await Expect(Kpi("Saldo de créditos")).ToHaveTextAsync("3,000,000");
+        await Expect(Kpi("Total para cancelar")).ToHaveTextAsync("3,000,000");
         await Expect(Kpi("Aportes")).ToHaveTextAsync("0");
         await Expect(Kpi("Ahorros")).ToHaveTextAsync("0");
         await Expect(productos).ToHaveCountAsync(1);
@@ -107,7 +107,7 @@ public sealed class EstadoDeCuentaRecorrido(ProductoCompleto producto, ITestOutp
         await TeclaAsync("F9");
         var credito = await DialogoAbiertoAsync("F9 (abrir el producto)");
         await Expect(credito.Locator(".e-dlg-content")).ToContainTextAsync("Deudor: Consulta Desembolso");
-        await Expect(credito.Locator(".e-dlg-content")).ToContainTextAsync("3.000.000,00 COP");
+        await Expect(credito.Locator(".e-dlg-content")).ToContainTextAsync("3,000,000.00 COP");
         await CapturaDeAsync(credito, "credito-por-dentro", Fechas(credito));
         await CerrarConEscAsync("Esc en el crédito");
         (await Pagina.TitleAsync()).Should().StartWith("Estado de cuenta");

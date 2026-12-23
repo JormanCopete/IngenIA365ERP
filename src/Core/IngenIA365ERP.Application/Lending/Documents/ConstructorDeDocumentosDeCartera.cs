@@ -11,6 +11,7 @@ using IngenIA365ERP.Application.Lending.Payments;
 using IngenIA365ERP.Application.Lending.Settlement;
 using IngenIA365ERP.Application.Saas.NationalValues;
 using IngenIA365ERP.Domain.Common.NationalValues;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Entities.Lending.Loans;
 using IngenIA365ERP.Domain.Enums.Lending;
@@ -136,7 +137,7 @@ public sealed class ConstructorDeDocumentosDeCartera(
     private async Task<string?> ReferenciaDePagoAsync(Loan credito, CancellationToken ct) =>
         referenciasDePago is null ? null : (await referenciasDePago.DelProductoAsync(credito.PublicId, credito.Number, ct))?.Reference;
 
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     /// <summary>Los estados en que un crédito no es una obligación que certificar (nunca se desembolsó o se anuló antes).</summary>
     private static readonly LoanStatus[] SinObligacion = [LoanStatus.PendingDisbursement, LoanStatus.Voided];

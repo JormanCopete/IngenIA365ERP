@@ -13,6 +13,7 @@ using IngenIA365ERP.Application.Lending.Loans;
 using IngenIA365ERP.Application.Lending.Origination.CreditLimits;
 using IngenIA365ERP.Application.Lending.Reports;
 using IngenIA365ERP.Application.Lending.Settlement;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Lending.PersonStatement;
 using MediatR;
@@ -75,6 +76,15 @@ public sealed record ProductoDelEstadoDeCuentaDto(
 
     /// <summary>2026-11-24 (feature 025, HU2; FR-012): la tasa mensual vencida pactada, en puntos (1,8 = 1,8 % MV); nula si se pactó en E.A. (nuevo)</summary>
     public decimal? TasaMensual { get; init; }
+
+    /// <summary>
+    /// 2026-12-21 (feature 039, B1): con qué se reconoce la obligación (<c>LND_Loans.DisplayReference</c>: «ABC123 · 045 · DIC-2026» en la facturación
+    /// de servicios); nula si nació sin referencia o es una cuenta. (nuevo)
+    /// </summary>
+    public string? Referencia { get; init; }
+
+    /// <summary>El producto con su referencia al lado: lo que se escribe donde no va la columna «Referencia». (nuevo)</summary>
+    public string ProductoConReferencia => Referencia is null ? Producto : $"{Producto} · {Referencia}";
 }
 
 /// <summary>
@@ -308,7 +318,8 @@ public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext 
         var primera = await db.LoanTermsVersions.AsNoTracking()
             .Where(t => db.Loans.Any(l => l.Id == t.LoanId && l.PublicId == c.PublicId) && t.VersionNumber == 1)
             .Select(t => (DateOnly?)t.FirstDueDate).FirstOrDefaultAsync(ct);
-        var apertura = await db.Loans.AsNoTracking().Where(l => l.PublicId == c.PublicId).Select(l => (DateOnly?)l.OpenedOn).FirstOrDefaultAsync(ct);
+        var datos = await db.Loans.AsNoTracking().Where(l => l.PublicId == c.PublicId)
+            .Select(l => new { l.OpenedOn, l.DisplayReference }).FirstOrDefaultAsync(ct);
 
         LoanStatementDto? estado = null;
         RepaymentScheduleDto? plan = null;
@@ -329,7 +340,7 @@ public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext 
         var regular = plan is null ? null : CuotaRegular(plan.Installments, fecha);
 
         return (new ProductoDelEstadoDeCuentaDto(
-            "Credito", c.PublicId, c.Number, $"{c.Line.Code} · {c.Line.Name}", "Crédito", rol, EstadoDeCredito(c.Status), c.Office.Name, apertura,
+            "Credito", c.PublicId, c.Number, $"{c.Line.Code} · {c.Line.Name}", "Crédito", rol, EstadoDeCredito(c.Status), c.Office.Name, datos?.OpenedOn,
             c.DisbursedAmount, Saldo("Principal") ?? c.PrincipalBalance, estado?.ToPayOff, regular,
             condiciones is null ? null : Periodicidad(condiciones.Periodicity), condiciones?.Installments, condiciones?.TermMonths,
             condiciones?.AnnualRate is { } tasa ? decimal.Round(tasa * 100m, 4) : null,
@@ -352,6 +363,7 @@ public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext 
             ReconocidoPorCausar = estado?.RecognizedPending,
             // 2026-11-24 (feature 025, HU2): la MV pactada, en puntos como la tasa.
             TasaMensual = condiciones is { RateBasis: RateBasis.MonthlyNominal, MonthlyRate: { } mv } ? decimal.Round(mv * 100m, 6) : null,
+            Referencia = datos?.DisplayReference,
         }, estado?.Balances);
     }
 
@@ -462,13 +474,14 @@ public static class TablaDelEstadoDeCuenta
 {
     public const string Titulo = "Estado de cuenta";
 
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Cultura = FormatoDelProducto.Cultura;
 
     private static readonly IReadOnlyDictionary<string, (TipoDeColumna Tipo, Func<ProductoDelEstadoDeCuentaDto, object?> Valor)> Definiciones =
         new Dictionary<string, (TipoDeColumna, Func<ProductoDelEstadoDeCuentaDto, object?>)>(StringComparer.Ordinal)
         {
             ["producto"] = (TipoDeColumna.Texto, p => p.Producto),
             ["numero"] = (TipoDeColumna.Texto, p => p.Numero),
+            ["referencia"] = (TipoDeColumna.Texto, p => p.Referencia),
             ["rol"] = (TipoDeColumna.Texto, p => p.Rol),
             ["estado"] = (TipoDeColumna.Texto, p => p.Estado),
             ["fecha"] = (TipoDeColumna.Fecha, p => p.Fecha),
@@ -507,18 +520,23 @@ public static class TablaDelEstadoDeCuenta
     public static IReadOnlyCollection<string> CodigosDefinidos => [.. Definiciones.Keys];
 
     /// <summary>El tipo y el valor de una columna del catálogo: los usa también <see cref="DocumentoDelEstadoDeCuenta"/>.</summary>
-    internal static (TipoDeColumna Tipo, Func<ProductoDelEstadoDeCuentaDto, object?> Valor) Definicion(string codigo) => Definiciones[codigo];
+    /// <remarks>2026-12-21 (feature 039): si la columna «Referencia» no está entre las elegidas, la referencia va junto al producto.</remarks>
+    internal static (TipoDeColumna Tipo, Func<ProductoDelEstadoDeCuentaDto, object?> Valor) Definicion(string codigo, IEnumerable<string> elegidas) =>
+        codigo == "producto" && !elegidas.Contains(ColumnasDelEstadoDeCuenta.Referencia)
+            ? (TipoDeColumna.Texto, p => p.ProductoConReferencia)
+            : Definiciones[codigo];
 
     public static TablaExportable Armar(EstadoDeCuentaDeLaPersonaDto e, IEnumerable<string>? columnas)
     {
         var elegidas = ColumnasDelEstadoDeCuenta.Normalizar(columnas).Where(Definiciones.ContainsKey).ToList();
         var nombres = ColumnasDelEstadoDeCuenta.Todas.ToDictionary(c => c.Codigo, c => c.Nombre, StringComparer.Ordinal);
+        var definiciones = elegidas.Select(c => Definicion(c, elegidas)).ToList();
         var columnasExportables = new List<ColumnaExportable> { new("Clase") };
         columnasExportables.AddRange(elegidas.Select(c => new ColumnaExportable(nombres[c], Definiciones[c].Tipo, c)));
 
         var filas = e.Productos
             .OrderBy(p => p.Clase == "Credito" ? 0 : 1).ThenBy(p => p.Rol).ThenBy(p => p.Numero, StringComparer.Ordinal)
-            .Select(p => new FilaExportable([p.Clase == "Credito" ? "Crédito" : p.Naturaleza, .. elegidas.Select(c => Definiciones[c].Valor(p))]))
+            .Select(p => new FilaExportable([p.Clase == "Credito" ? "Crédito" : p.Naturaleza, .. definiciones.Select(d => d.Valor(p))]))
             .ToList();
 
         var t = e.Totales;

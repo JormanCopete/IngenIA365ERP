@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using IngenIA365ERP.Application.Receipts.Sessions;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Receipts;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -13,7 +14,7 @@ namespace IngenIA365ERP.API.Reports;
 /// </summary>
 public static class DocumentosDeRecaudoReport
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public static byte[] CierreDeSesion(CierreDeSesionModel m)
     {

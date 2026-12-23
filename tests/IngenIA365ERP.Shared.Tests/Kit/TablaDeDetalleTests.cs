@@ -39,7 +39,7 @@ public class TablaDeDetalleTests : PruebaDelKit
 
         cut.FindAll("thead th").Select(t => t.TextContent).Should().Equal("Cuota", "Vence", "Valor");
         var primera = cut.FindAll("tbody tr")[0].QuerySelectorAll("td").Select(t => t.TextContent.Trim()).ToList();
-        primera.Should().Equal("1", "31/01/2026", "150.000,00");
+        primera.Should().Equal("1", "31/01/2026", "150,000.00");
         cut.FindAll("tbody tr")[0].QuerySelectorAll("td")[2].ClassList.Should().Contain("numero", "el dinero va a la derecha");
         cut.Find("table").ClassList.Should().Contain("data-grid").And.Contain("kit-tabla-detalle");
     }
@@ -49,7 +49,7 @@ public class TablaDeDetalleTests : PruebaDelKit
     {
         var cut = Tabla(Cuotas);
 
-        cut.FindAll("tfoot th").Select(t => t.TextContent.Trim()).Should().Equal("Total", "", "300.000,50");
+        cut.FindAll("tfoot th").Select(t => t.TextContent.Trim()).Should().Equal("Total", "", "300,000.50");
     }
 
     [Fact]

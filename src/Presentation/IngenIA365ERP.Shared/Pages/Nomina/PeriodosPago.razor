@@ -203,7 +203,7 @@
             PlanPublicId = porDefecto?.PublicId.ToString() ?? string.Empty,
             StartDate = new DateTime(hoy.Year, hoy.Month, 1),
             EndDate = new DateTime(hoy.Year, hoy.Month, DateTime.DaysInMonth(hoy.Year, hoy.Month)),
-            Description = hoy.ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("es-CO")),
+            Description = hoy.ToString("MMMM yyyy", CulturaDelProducto.Cultura),
         };
         _editId = null;
         _titulo = "Nuevo período de pago";

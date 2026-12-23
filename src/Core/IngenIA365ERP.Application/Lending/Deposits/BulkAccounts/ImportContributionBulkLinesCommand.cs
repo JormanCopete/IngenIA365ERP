@@ -49,7 +49,7 @@ public static class PlantillasDeCorridasDeAportes
                 Ejemplo: "APM-000001"),
             new(C.Cuenta, TipoDeValor.Texto, Obligatoria: true, Largo: MemberAccount.LargoDelNumero,
                 Reglas: "llave; número de la cuenta de aportes, de la línea de la corrida", Ejemplo: "APORTES-16261749-243"),
-            new(C.Cuota, TipoDeValor.Monto, Reglas: "vacío = la acción de la corrida; cero o más (cero = la cuenta no cobra cuota)", Ejemplo: "35018,00"),
+            new(C.Cuota, TipoDeValor.Monto, Reglas: "vacío = la acción de la corrida; cero o más (cero = la cuenta no cobra cuota)", Ejemplo: "35018.00"),
             new(C.Canal, TipoDeValor.Texto, Largo: 20, Reglas: ReglasDelCanal, Ejemplo: ""),
         ]),
     ]);

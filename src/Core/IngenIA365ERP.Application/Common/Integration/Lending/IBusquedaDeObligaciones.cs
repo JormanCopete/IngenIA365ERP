@@ -12,7 +12,14 @@ public enum ClaseDeObligacionEncontrada
 /// sin espacios, guiones, puntos, barras ni guiones bajos de ningún lado: es la base de una referencia de pago (<c>DigitoDeVerificacion.Normalizar</c>), que los quita,
 /// y el número guardado los tiene (<c>CR-000001</c>; corrida e2e del 2026-10-26: ningún pago de convenio se identificaba). (nuevo)
 /// </summary>
-public sealed record BusquedaPorNumero(string Number, bool SinSeparadores = false);
+public sealed record BusquedaPorNumero(string Number, bool SinSeparadores = false)
+{
+    /// <summary>
+    /// 2026-12-21 (feature 039, B1): si ningún crédito ni cuenta tiene ese número, buscarlo como una <b>parte completa</b> de la referencia de los créditos
+    /// vigentes («ABC123» en «ABC123 · 045 · DIC-2026»). Lo pide la caja, donde una persona ve a quién llegó; el cruce automático de pagos, nunca. (nuevo)
+    /// </summary>
+    public bool TambienPorReferencia { get; init; }
+}
 
 /// <summary>
 /// Una obligación encontrada por su número: la clase, su <c>PublicId</c> y su número, y la persona dueña (deudor del crédito o titular de la cuenta) con su

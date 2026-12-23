@@ -1,4 +1,5 @@
 using IngenIA365ERP.Domain.Common;
+using IngenIA365ERP.Domain.ElectronicInvoicing;
 using IngenIA365ERP.Domain.Enums.Inventory;
 using IngenIA365ERP.Domain.Exceptions;
 
@@ -23,8 +24,12 @@ namespace IngenIA365ERP.Domain.Entities.Inventory.Documents;
 /// de reparto de los costos adicionales no vive aquí sino en cada fila de <c>INV_LandedCostAllocations</c> (T778).
 /// </para>
 /// </summary>
-public class InventoryDocument : AuditableEntity, IInmutableTrasConfirmar
+public class InventoryDocument : AuditableEntity, IInmutableTrasConfirmar, IDocumentoConNumeroFiscal
 {
+    bool IDocumentoConNumeroFiscal.TieneNumeroFiscal => Number is not null;
+
+    void IDocumentoConNumeroFiscal.AsignarNumeroFiscal(string prefijo, long consecutivo) => (Prefix, Number) = (prefijo, consecutivo);
+
     public const int MaxLineas = 4000;
     public const string MonedaPorDefecto = "COP";
 

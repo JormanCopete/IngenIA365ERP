@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Imports;
+using IngenIA365ERP.Domain.Common.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -13,7 +14,7 @@ namespace IngenIA365ERP.API.Reports;
 /// </summary>
 public static class GuiaDePlantillaReport
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public static byte[] Generate(GuiaDePlantillaDto guia, DateTimeOffset generadoEn)
     {

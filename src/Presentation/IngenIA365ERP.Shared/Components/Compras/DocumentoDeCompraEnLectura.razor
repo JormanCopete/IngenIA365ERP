@@ -27,6 +27,10 @@
             <div class="campo">Registró <span>@d.CreatedBy.Name · @d.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span></div>
             @if (d.ConfirmedBy is { } confirmo) { <div class="campo">Confirmó <span>@confirmo.Name@(d.ConfirmedAt is { } cuando ? $" · {cuando.ToLocalTime():dd/MM/yyyy HH:mm}" : "")</span></div> }
         </div>
+        @if (d.PriorInvoices.Count > 0)
+        {
+            <p class="aviso aviso-info">Va contra @(d.PriorInvoices.Count == 1 ? "la factura anterior" : "las facturas anteriores") del proveedor: @string.Join(", ", d.PriorInvoices.Select(f => $"{f.DisplayNumber} del {f.IssueDate:dd/MM/yyyy}")).</p>
+        }
         @if (d.VoidedBy is { } anulacion)
         {
             <p class="aviso aviso-alerta">Anulado con @(anulacion.DisplayNumber ?? "un documento de anulación").</p>
@@ -53,7 +57,7 @@
                         <td>@l.LineNumber</td>
                         <td>@l.Product.Code · @l.Product.Name</td>
                         <td>@l.Unit.Code</td>
-                        <td>@(vinculo?.DisplayNumber ?? "—")</td>
+                        <td>@(vinculo?.DisplayNumber ?? l.PriorInvoiceNumber ?? "—")</td>
                         <td class="numero">@l.Quantity.ToString("N4")</td>
                         <td class="numero">@l.UnitPrice?.ToString("N2")</td>
                         <td class="numero">@l.DiscountAmount?.ToString("N2")</td>

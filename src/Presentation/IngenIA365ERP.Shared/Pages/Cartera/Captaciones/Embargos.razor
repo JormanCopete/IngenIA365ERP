@@ -189,7 +189,7 @@
     /// <summary>El dueño de los soportes de embargos (la persona embargada).</summary>
     public const string DuenoDeSoportes = "LendingGarnishmentSupport";
 
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = CulturaDelProducto.Cultura;
     private readonly EstadoDeCarga _carga = new(), _cargaRegistro = new(), _cargaDetalle = new();
     private List<EmbargoDto> _embargos = [];
     private EmbargoDto? _detalle;

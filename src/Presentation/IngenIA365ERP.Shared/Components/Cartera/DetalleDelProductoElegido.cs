@@ -1,6 +1,8 @@
 using IngenIA365ERP.Shared.Services;
 using IngenIA365ERP.Shared.Services.Cartera;
+using IngenIA365ERP.Shared.Services.Contabilidad;
 using IngenIA365ERP.Shared.Services.Nomina;
+using IngenIA365ERP.Shared.Services.Security;
 
 namespace IngenIA365ERP.Shared.Components.Cartera;
 
@@ -19,6 +21,8 @@ public sealed class DetalleDelProductoElegido(
     CreditosClient creditos,
     CaptacionesClient captaciones,
     InformesDeCarteraClient informes,
+    IntegracionContableDeCarteraClient contabilidad,
+    PermisosDelUsuario permisos,
     DescargaDeArchivos descargas,
     IImpresionDeDocumentos impresion,
     INotificationService notification)
@@ -29,6 +33,9 @@ public sealed class DetalleDelProductoElegido(
     private List<CuotaDeCuentaDto> _cuotasDeCuenta = [];
 
     public EstadoDeCarga Carga { get; } = new();
+
+    /// <summary>Feature 039: el comprobante contable de cada movimiento y su ventana.</summary>
+    public ComprobantesDeLosMovimientos Comprobantes { get; } = new(ventana, contabilidad, permisos, notification);
 
     /// <summary>Lo que se está mirando; con «Ninguno» no hay detalle abierto.</summary>
     public VistaDelDetalle Ver { get; private set; } = VistaDelDetalle.Ninguno;
@@ -89,6 +96,7 @@ public sealed class DetalleDelProductoElegido(
         _movimientosDeCuenta = [];
         SaldoInicialDeCuenta = null;
         _anticiposDelCredito = [];
+        Comprobantes.Olvidar();
     }
 
     public async Task CargarAsync()
@@ -207,6 +215,7 @@ public sealed class DetalleDelProductoElegido(
             }
             MovimientosTruncados = filas.Count >= MaximoDeMovimientos;
             _movimientosDeCredito = filas;
+            await Comprobantes.CargarAsync(filas.Select(f => f.MessagePublicId).OfType<Guid>());
         }
         else
         {
@@ -224,6 +233,7 @@ public sealed class DetalleDelProductoElegido(
             if (!r.IsSuccess || r.Value is null) { await notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron leer los movimientos de la cuenta."); _movimientosDeCuenta = []; return; }
             _movimientosDeCuenta = [.. r.Value.Lines];
             SaldoInicialDeCuenta = (r.Value.From, r.Value.OpeningBalance);
+            await Comprobantes.CargarAsync(_movimientosDeCuenta.SelectMany(l => l.Messages ?? []));
         }
     }
 
@@ -283,8 +293,10 @@ public sealed class DetalleDelProductoElegido(
         if (ventana.Elegido is not { EsCredito: true } p) return;
         using var carga = Carga.Iniciar();
         var partes = new List<string> { $"loan={p.PublicId}" };
-        if (Desde is { } d) partes.Add($"from={d:yyyy-MM-dd}");
-        if (Hasta is { } h) partes.Add($"to={h:yyyy-MM-dd}");
+        // Sin «from» el informe trae sólo el mes en curso: sin fechas en pantalla se pide desde el primer movimiento que se ve (feature 039).
+        var fechas = _movimientosDeCredito.Select(m => (DateOnly?)m.ValueDate).ToList();
+        if ((Desde ?? fechas.Min()) is { } d) partes.Add($"from={d:yyyy-MM-dd}");
+        if ((Hasta ?? fechas.Max()) is { } h) partes.Add($"to={h:yyyy-MM-dd}");
         var r = await informes.DescargarAsync("transactions", string.Join('&', partes), "xlsx");
         if (!r.IsSuccess || r.Value is null) { await notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron exportar los movimientos."); return; }
         await descargas.GuardarAsync(r.Value.Nombre, r.Value.TipoContenido, r.Value.Contenido);

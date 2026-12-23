@@ -58,6 +58,9 @@ public class LendingIntegrationEndpoints : ICarterModule
 
     public sealed record VersionDeReglaRequest(Guid AccountPublicId, DateOnly ValidFrom, string? Notes, string? Reason, Guid? CostCenterPublicId);
 
+    /// <summary>Los mensajes de los movimientos que se están viendo (feature 039, B2).</summary>
+    public sealed record ComprobantesDeMovimientosRequest(IReadOnlyList<Guid>? Messages);
+
     public sealed record DesactivarReglaRequest(DateOnly ValidTo, string? Reason);
 
     public sealed record ResolverRequest(string? Operation, string? Role, DimensionesDeReglaDeCarteraDto? Dimensions, DateOnly? Date);
@@ -280,6 +283,19 @@ public class LendingIntegrationEndpoints : ICarterModule
                     ISender sender, CancellationToken ct) =>
                 await sender.Send(new ListLendingPostingsQuery(document, source, message, batch, from, to, new PageRequest(page ?? 1, pageSize ?? 50)), ct))
             .WithName("Accounting_Lending_Postings_List").AddEndpointFilter<ErrorEnvelopeFilter>().RequirePermission(ComprobantesVer);
+
+        // Feature 039 (B2): el comprobante de los movimientos del estado de cuenta. El número lo ve quien ve los movimientos (créditos o cuentas);
+        // las líneas, quien tiene el permiso del libro o el de los comprobantes. POST porque lleva hasta mil mensajes: no escribe nada.
+        g.MapPost("/movement-vouchers", async (ComprobantesDeMovimientosRequest body, ISender sender, CancellationToken ct) =>
+                await sender.Send(new GetMovementVouchersQuery(body.Messages ?? []), ct))
+            .WithName("Accounting_Lending_MovementVouchers").AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission(new AlgunPermiso("Lending.Loans.Read", "Lending.Accounts.Read"));
+
+        g.MapGet("/movement-vouchers/{id:guid}", async (Guid id, string? product, Guid? person, bool? onlyOwn, int? page, int? pageSize, ISender sender,
+                    CancellationToken ct) =>
+                await sender.Send(new GetMovementVoucherDetailQuery(id, product, person, onlyOwn, new PageRequest(page ?? 1, pageSize ?? 20)), ct))
+            .WithName("Accounting_Lending_MovementVouchers_Detail").AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission(new AlgunPermiso(GetMovementVouchersQueryHandler.PermisosDelDetalle));
     }
 
     private static void Indicadores(RouteGroupBuilder g)

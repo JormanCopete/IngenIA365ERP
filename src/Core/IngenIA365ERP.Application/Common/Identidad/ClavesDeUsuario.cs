@@ -1,4 +1,5 @@
 using IngenIA365ERP.Application.Common.Interfaces;
+using IngenIA365ERP.Domain.Common.Text;
 using Microsoft.EntityFrameworkCore;
 
 namespace IngenIA365ERP.Application.Common.Identidad;
@@ -148,7 +149,7 @@ public sealed class ClavesDeUsuario(IApplicationDbContext db)
         var inactivos = filas.Where(f => !f.Activo).Select(f => f.Clave).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return Desambiguar(lista).Values
             .Select(u => inactivos.Contains(u.Clave) ? u with { Texto = u.Texto + " (inactivo)" } : u)
-            .OrderBy(u => u.Texto, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("es-CO"), true)).ToList();
+            .OrderBy(u => u.Texto, StringComparer.Create(FormatoDelProducto.Cultura, true)).ToList();
     }
 
     private static string Texto(Fila f) => f.NombreCompleto.Length > 0 ? f.NombreCompleto : f.Clave;

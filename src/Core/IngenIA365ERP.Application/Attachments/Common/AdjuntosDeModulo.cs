@@ -48,6 +48,12 @@ public static class AdjuntosDeModulo
     /// <summary>El tipo de dueño de los soportes de un comprobante contable.</summary>
     public const string Comprobante = "AccountingDocument";
 
+    /// <summary>
+    /// Los soportes de una factura de servicios (feature 039, frente D): el XML y el PDF del proveedor, que deja el servidor, y los que suba la persona. Se
+    /// borran sólo mientras es borrador; confirmada o anulada, los conserva.
+    /// </summary>
+    public const string FacturaDeServicios = "ServiceInvoice";
+
     /// <summary>El permiso genérico de borrar adjuntos; además, la regla del dueño (<see cref="PuedeBorrarAsync"/>).</summary>
     public const string PermisoDeBorrar = "Attachments.Delete";
 
@@ -614,6 +620,7 @@ public static class AdjuntosDeModulo
     private const string ResponderSolicitud = "Compliance.DataSubjectRequests.Respond";
 
     private const string LeerComprobantes = "Accounting.Vouchers.View";
+    private const string DigitarFacturasDeServicios = "Accounting.ServiceInvoices.Create";
     private const string EscribirComprobantes = "Accounting.Vouchers.Create";
 
     /// <summary>Los tipos que genera un módulo: inmutables y nunca destino de una subida de personas.</summary>
@@ -672,6 +679,7 @@ public static class AdjuntosDeModulo
         var permiso = ownerEntityType switch
         {
             Comprobante => LeerComprobantes,
+            FacturaDeServicios => "Accounting.ServiceInvoices.View",
             ProductoDeInventario => VerCatalogo,
             SoporteDeAjuste => VerAjustes,
             EventoDeContingencia => VerContingencias,
@@ -1092,6 +1100,12 @@ public static class AdjuntosDeModulo
                 return new Error("Generic.NotFound", "Empresa no encontrada.");
             return null;
         }
+        if (ownerEntityType == FacturaDeServicios)
+        {
+            if (!await permisos.HasPermissionAsync(DigitarFacturasDeServicios, ct) || !await db.ServiceInvoices.AnyAsync(f => f.PublicId == ownerEntityPublicId, ct))
+                return new Error("Generic.NotFound", "Factura de servicios no encontrada.");
+            return null;
+        }
         if (ownerEntityType != Comprobante)
             return new Error(AttachmentErrorCodes.OwnerNotAllowed,
                 "Este tipo de documento todavía no admite soportes.");
@@ -1301,6 +1315,16 @@ public static class AdjuntosDeModulo
             if (permisos is not null && !await permisos.HasPermissionAsync(CrearAjustes, ct))
                 return new Error("Generic.NotFound", "Adjunto no encontrado.");
             return ajuste is EstadoDelDocumentoDeInventario.Confirmed or EstadoDelDocumentoDeInventario.Voided ? AjusteBloqueado() : null;
+        }
+        if (ownerEntityType == FacturaDeServicios)
+        {
+            var factura = await db.ServiceInvoices.AsNoTracking().Where(f => f.PublicId == ownerEntityPublicId)
+                .Select(f => (Domain.Enums.Accounting.ServiceInvoiceStatus?)f.Status).FirstOrDefaultAsync(ct);
+            if (permisos is not null && !await permisos.HasPermissionAsync(DigitarFacturasDeServicios, ct)) return new Error("Generic.NotFound", "Adjunto no encontrado.");
+            return factura is null or Domain.Enums.Accounting.ServiceInvoiceStatus.Draft
+                ? null
+                : new ErrorConDatos(AttachmentErrorCodes.OwnerLocked, "Es soporte de una factura de servicios confirmada: se conserva con ella y no se puede borrar.",
+                    new { ownerEntityType });
         }
         if (ownerEntityType != Comprobante)
             return null;

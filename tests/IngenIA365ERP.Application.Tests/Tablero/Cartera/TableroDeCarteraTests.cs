@@ -111,7 +111,7 @@ public class TableroDeCarteraTests : IAsyncLifetime
 
         r.Valor.Should().Be(40m, "2.000.000 con 40 días sobre 5.000.000, lo mismo que la ficha «calidad» del tablero de Cartera");
         r.Anterior.Should().Be(0m);
-        r.Nota.Should().Contain("2.000.000").And.Contain("30 días");
+        r.Nota.Should().Contain("2,000,000").And.Contain("30 días");
     }
 
     [Fact]

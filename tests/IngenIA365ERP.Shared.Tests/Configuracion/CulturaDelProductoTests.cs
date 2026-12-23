@@ -33,7 +33,7 @@ public class CulturaDelProductoTests
 
         cultura.Name.Should().Be("es-CO");
         cultura.IsReadOnly.Should().BeTrue();
-        1234567.5m.ToString("N2", cultura).Should().Be("1.234.567,50");
+        1234567.5m.ToString("N2", cultura).Should().Be("1,234,567.50");
         new DateTime(2026, 12, 31).ToString("d", cultura).Should().Be("31/12/2026");
     }
 

@@ -88,9 +88,9 @@ public sealed class ItemsDeLaCaja(EstadoDeLaCaja caja, CajaClient cliente, INoti
     public void AgregarCredito(ObligacionPagableDto o)
     {
         if (o.ConVencido && (caja.LoQuePuedePagar?.OverdueOnlyDue ?? true))
-            Agregar(new ItemPedidoRequest(1, o.DueToday, o.ObligationPublicId, LoanModality: 2), $"Crédito {o.Number}");
+            Agregar(new ItemPedidoRequest(1, o.DueToday, o.ObligationPublicId, LoanModality: 2), $"Crédito {o.NumeroConReferencia}");
         else
-            Agregar(new ItemPedidoRequest(1, o.CycleInstallment > 0 ? o.CycleInstallment : o.DueToday, o.ObligationPublicId, LoanModality: 3), $"Crédito {o.Number}");
+            Agregar(new ItemPedidoRequest(1, o.CycleInstallment > 0 ? o.CycleInstallment : o.DueToday, o.ObligationPublicId, LoanModality: 3), $"Crédito {o.NumeroConReferencia}");
     }
 
     public void AgregarCuenta(CuentaPagableDto c)
@@ -296,7 +296,7 @@ public sealed class ItemsDeLaCaja(EstadoDeLaCaja caja, CajaClient cliente, INoti
         foreach (var o in caja.Pagables.CreditosParaCancelar)
         {
             var (modalidad, valor) = CuotaEnviadaEnLaCaja.ParaCancelar(o);
-            Agregar(new ItemPedidoRequest(1, valor, o.ObligationPublicId, LoanModality: modalidad), $"Crédito {o.Number}");
+            Agregar(new ItemPedidoRequest(1, valor, o.ObligationPublicId, LoanModality: modalidad), $"Crédito {o.NumeroConReferencia}");
         }
         foreach (var c in caja.LoQuePuedePagar.Accounts?.Accounts ?? [])
             if (c.AcceptsDeposits && (caja.LoQuePuedePagar.DueInstallments?.Installments ?? []).Any(x => x.AccountPublicId == c.AccountPublicId && x.Pending > 0m))

@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Lending.Collections;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Loans;
 using IngenIA365ERP.Domain.Entities.Lending.Operations;
 using IngenIA365ERP.Domain.Enums.Integration;
@@ -28,7 +29,7 @@ public sealed class AvisoDeAbonoPorMensajeria(ColaDeMensajesAlDeudor cola, ILogg
         ArgumentNullException.ThrowIfNull(pago);
         try
         {
-            var es = new CultureInfo("es-CO");
+            var es = FormatoDelProducto.Cultura;
             var r = await cola.EncolarAsync(new PedidoDeMensajeAlDeudor(credito.DebtorPersonId, credito.Id, DebtorMessagePurpose.Informative,
                 MessageChannel.Email, CodigoDePlantilla, "LoanOperation", pago.PublicId.ToString("N"), ActorKind.Person, pago.ActorUserId)
             {

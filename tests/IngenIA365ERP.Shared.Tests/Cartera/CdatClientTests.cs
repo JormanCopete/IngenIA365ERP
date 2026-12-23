@@ -78,7 +78,7 @@ public class CdatClientTests
     [Fact]
     public void Los_puntos_se_muestran_desde_la_fraccion()
     {
-        TextosDeCdat.Puntos(0.102m).Should().Be("10,2 %");
+        TextosDeCdat.Puntos(0.102m).Should().Be("10.2 %");
         TextosDeCdat.Puntos(null).Should().Be("—");
         TextosDeCdat.Periodicidad(TextosDeCdat.AlVencimiento).Should().Be("Al vencimiento");
         TextosDeCdat.PlazoDeEmision(2).Should().Be("De 6 a 12 meses");

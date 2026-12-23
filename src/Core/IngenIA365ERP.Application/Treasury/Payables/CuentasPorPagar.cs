@@ -13,6 +13,7 @@ using IngenIA365ERP.Application.Treasury.Batches;
 using IngenIA365ERP.Application.Treasury.Common;
 using IngenIA365ERP.Application.Treasury.Integration;
 using IngenIA365ERP.Application.Treasury.Orders;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Treasury.Payments;
 using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Integration;
@@ -31,7 +32,11 @@ namespace IngenIA365ERP.Application.Treasury.Payables;
 
 /// <summary>Una cuenta por pagar que Tesorería puede pagar: una orden de un proveedor o una cuenta por pagar contable (con lo que ya tiene en órdenes). (nuevo)</summary>
 public sealed record PayableDto(string Source, Guid? PaymentOrderPublicId, string? OrderNumber, Guid? DocumentPublicId, string Document, Guid PersonPublicId, string PersonName,
-    DateOnly DueDate, decimal Pending, decimal InOrders, PaymentOrderState? OrderStatus);
+    DateOnly DueDate, decimal Pending, decimal InOrders, PaymentOrderState? OrderStatus)
+{
+    /// <summary>Feature 039: el saldo a favor disponible del tercero (de notas crédito), que se puede aplicar a lo que se le debe.</summary>
+    public decimal SupplierCreditAvailable { get; init; }
+}
 
 /// <summary>Un día del calendario de pagos: cuántas órdenes abiertas y por cuánto. (nuevo)</summary>
 public sealed record DiaDelCalendarioDto(DateOnly Date, int Orders, decimal Total, IReadOnlyList<string> OrderNumbers);
@@ -50,6 +55,9 @@ public static class CuentasPorPagarDeTesoreria
         PaymentOrderState.Grouped,
     };
 
+    /// <summary>Las abiertas cuyo pago todavía no salió (feature 039).</summary>
+    public static readonly IReadOnlyList<PaymentOrderState> SinSalir = Abiertas.Where(e => e != PaymentOrderState.Sent).ToList();
+
     /// <summary>La cuenta destino activa más reciente de la persona (la que el validador verifica después).</summary>
     public static async Task<(string? Banco, string? Numero, string? Tipo, int? Id)> CuentaDestinoAsync(IApplicationDbContext db, int persona, CancellationToken ct)
     {
@@ -64,7 +72,7 @@ public static class CuentasPorPagarDeTesoreria
     /// <summary>Una orden nueva de la bandeja para pagar a una persona; el validador la deja lista o pendiente con sus motivos. Sin guardar.</summary>
     public static async Task<PaymentOrder> NuevaOrdenAsync(IApplicationDbContext db, NumeradorDeTesoreria numerador, ValidadorDeOrdenes validador, ParametrosDeTesoreria parametros,
         PaymentOrderOrigin origen, string clase, Guid origenPublicId, string numeroDelOrigen, int persona, decimal neto, decimal bruto, DateOnly fechaDePago, string concepto,
-        Guid? documento, Guid? mensaje, DateTime ahora, CancellationToken ct, PaymentForm forma = PaymentForm.Transfer)
+        Guid? documento, Guid? mensaje, DateTime ahora, CancellationToken ct, PaymentForm forma = PaymentForm.Transfer, string? cruce = null)
     {
         var p = await db.People.AsNoTracking().FirstAsync(x => x.Id == persona, ct);
         // 2026-12-04: un cheque o un pago ya hecho por PSE no lleva cuenta destino.
@@ -75,7 +83,8 @@ public static class CuentasPorPagarDeTesoreria
         {
             // Feature 034, D-04: una cuenta por pagar contable admite varias órdenes (pagos parciales, o pagarla otra vez tras reversar su pago) y la UK
             // (Origin, OriginOrderPublicId) no las dejaba convivir: cada orden lleva su propia identidad y el documento queda en SourceDocumentPublicId.
-            Origin = origen, OriginOrderPublicId = origen == PaymentOrderOrigin.AccountingPayable ? Guid.NewGuid() : origenPublicId, OriginOrderNumber = Recortar(numeroDelOrigen, 40), OriginMessagePublicId = mensaje,
+            Origin = origen, OriginOrderPublicId = origen == PaymentOrderOrigin.AccountingPayable ? Guid.NewGuid() : origenPublicId, OriginOrderNumber = Recortar(numeroDelOrigen, 40),
+            CrossDocumentNumber = string.IsNullOrWhiteSpace(cruce) ? null : Recortar(cruce, SupplierCredit.LargoDelCruce), OriginMessagePublicId = mensaje,
             OriginMessageVersion = mensaje is null ? null : (short)1, OrderKind = clase, Form = forma, BeneficiaryPersonId = persona,
             BeneficiaryName = Recortar(Receipts.CashDesk.OperacionesDeCaja.Nombre(p), 200), BeneficiaryTaxIdType = p.IdType, BeneficiaryTaxId = Recortar(p.TaxId ?? string.Empty, 20),
             DestinationBankCode = banco, DestinationAccountNumber = numero, DestinationAccountType = tipo, PersonBankAccountId = cuentaId, GrossAmount = bruto, NetAmount = neto,
@@ -134,7 +143,9 @@ public sealed class ConsumeSupplierInvoiceMessageCommandHandler(
     ValidadorDeOrdenes validador,
     ParametrosDeTesoreria parametros,
     IMotorDeAprobaciones motor,
-    IDateTimeService reloj) : IRequestHandler<ConsumeSupplierInvoiceMessageCommand, Result<ResultadoDeConsumo>>
+    IDateTimeService reloj,
+    ICerrojoDeTesoreria cerrojo,
+    DeudaPorCruce deuda) : IRequestHandler<ConsumeSupplierInvoiceMessageCommand, Result<ResultadoDeConsumo>>
 {
     public const string CodigoYaEnviada = "Treasury.Payable.AlreadySent";
     public const string CodigoProveedorInexistente = "Treasury.Payable.SupplierNotFound";
@@ -149,6 +160,8 @@ public sealed class ConsumeSupplierInvoiceMessageCommandHandler(
         return await TransaccionExplicita.EjecutarAsync(db, async () =>
         {
             var ahora = reloj.UtcNow;
+            // Feature 039: las notas y las anulaciones mueven saldos a favor: con la configuración en exclusivo no se cruzan con quien los aplica.
+            if (mensaje.Payload is not FacturaDeProveedorPorPagarV1) await cerrojo.TomarSetupAsync(exclusivo: true, ct: ct);
             switch (mensaje.Payload)
             {
                 case FacturaDeProveedorPorPagarV1 f when mensaje.Version == 1:
@@ -160,14 +173,18 @@ public sealed class ConsumeSupplierInvoiceMessageCommandHandler(
                         return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Rejected, CodigoProveedorInexistente, $"El proveedor de la factura {f.InvoiceNumber} no existe.");
                     var orden = await CuentasPorPagarDeTesoreria.NuevaOrdenAsync(db, numerador, validador, parametros, PaymentOrderOrigin.SupplierInvoice,
                         CuentasPorPagarDeTesoreria.ClaseProveedor, f.InvoicePublicId, f.InvoiceNumber, proveedor.Value, f.AmountDue, f.Total, f.DueDate,
-                        $"Factura {f.SupplierDocumentNumber}", f.InvoicePublicId, mensaje.MessageId, ahora, ct);
+                        $"Factura {f.SupplierDocumentNumber}", f.InvoicePublicId, mensaje.MessageId, ahora, ct, cruce: f.SupplierDocumentNumber);
                     return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null,
-                        string.Create(CultureInfo.GetCultureInfo("es-CO"), $"Factura {f.InvoiceNumber} por {f.AmountDue:N2}: orden {orden.Number} ({orden.Status})."));
+                        string.Create(FormatoDelProducto.Cultura, $"Factura {f.InvoiceNumber} por {f.AmountDue:N2}: orden {orden.Number} ({orden.Status})."));
                 }
                 case AnulacionDeFacturaDeProveedorV1 a when mensaje.Version == 1:
                 {
                     var orden = await db.PaymentOrders.FirstOrDefaultAsync(o => o.Origin == PaymentOrderOrigin.SupplierInvoice && o.OriginOrderPublicId == a.InvoicePublicId, ct);
                     if (orden is null) return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null, "La factura no tenía orden en la bandeja.");
+                    // Feature 039: Comercial lo pregunta antes de anular; si alguien aplicó un saldo mientras el mensaje llegaba, espera a que se retire.
+                    if (await db.SupplierCreditApplications.AnyAsync(x => x.PaymentOrderId == orden.Id && x.ReversedAt == null, ct))
+                        return Result.Success<ResultadoDeConsumo>(new ResultadoDeConsumo.Rejected("Treasury.SupplierCredit.AppliedToInvoice",
+                            $"La factura {a.InvoiceNumber} se pagó en todo o en parte con saldo a favor: retire esa aplicación y vuelva a procesar el mensaje."));
                     if (!await DesagruparSiHaceFaltaAsync(orden, $"Factura {a.InvoiceNumber} anulada en Comercial", ahora, ct)
                         || orden.Status is PaymentOrderState.Sent or PaymentOrderState.Disbursed)
                         return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Rejected, CodigoYaEnviada,
@@ -195,12 +212,12 @@ public sealed class ConsumeSupplierInvoiceMessageCommandHandler(
     /// <summary>
     /// Revisión comercial (2026-11-12): la nota <b>débito</b> nace como orden propia del proveedor (enlazada a la factura por <c>SourceDocumentPublicId</c>); la
     /// nota <b>crédito</b> disminuye la orden de la factura —sacándola de su lote si no salió al banco— y, si la deja en cero, la anula. Si la orden ya salió al
-    /// banco, la nota crédito se rechaza con su recibo: el saldo a favor se cruza con el proveedor. Sin orden de la factura (de contado o anulada), no cambia nada.
+    /// banco o la nota vale más, lo que sobra queda como saldo a favor (feature 039, <see cref="NotaCreditoAsync"/>).
     /// El recibo guarda la orden tocada: su anulación revierte exactamente eso.
     /// </summary>
     private async Task<Result<ResultadoDeConsumo>> NotaAsync(MensajeEntrante mensaje, NotaDeProveedorPorPagarV1 n, DateTime ahora, CancellationToken ct)
     {
-        var es = CultureInfo.GetCultureInfo("es-CO");
+        var es = FormatoDelProducto.Cultura;
         if (n.AmountDue <= 0m) return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null, $"La nota {n.NoteNumber} no cambia lo que se le debe al proveedor.");
         if (n.Kind == ClasesDeNotaPorPagar.Debito)
         {
@@ -211,32 +228,105 @@ public sealed class ConsumeSupplierInvoiceMessageCommandHandler(
                 return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Rejected, CodigoProveedorInexistente, $"El proveedor de la nota {n.NoteNumber} no existe.");
             var nueva = await CuentasPorPagarDeTesoreria.NuevaOrdenAsync(db, numerador, validador, parametros, PaymentOrderOrigin.SupplierInvoice,
                 CuentasPorPagarDeTesoreria.ClaseProveedor, n.NotePublicId, n.NoteNumber, proveedor.Value, n.AmountDue, n.Total, n.DueDate,
-                $"Nota débito {n.SupplierDocumentNumber} de la factura {n.InvoiceNumber}", n.InvoicePublicId, mensaje.MessageId, ahora, ct);
+                $"Nota débito {n.SupplierDocumentNumber} de la factura {n.InvoiceNumber}", n.InvoicePublicId, mensaje.MessageId, ahora, ct, cruce: n.InvoiceCrossNumber);
             await db.SaveChangesAsync(ct);
             return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null,
                 string.Create(es, $"Nota débito {n.NoteNumber} por {n.AmountDue:N2}: orden {nueva.Number} ({nueva.Status})."), nueva.Id);
         }
 
-        var orden = await db.PaymentOrders.FirstOrDefaultAsync(o => o.Origin == PaymentOrderOrigin.SupplierInvoice && o.OriginOrderPublicId == n.InvoicePublicId, ct);
-        if (orden is null || orden.Status == PaymentOrderState.Voided)
-            return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null,
-                $"La factura {n.InvoiceNumber} no tiene orden abierta en Tesorería: la nota crédito {n.NoteNumber} no cambia nada aquí.");
-        if (!await DesagruparSiHaceFaltaAsync(orden, $"Nota crédito {n.NoteNumber} de la factura {n.InvoiceNumber}", ahora, ct)
-            || orden.Status is PaymentOrderState.Sent or PaymentOrderState.Disbursed)
-            return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Rejected, CodigoYaEnviada,
-                $"La orden {orden.Number} de la factura {n.InvoiceNumber} ya salió al banco: el saldo a favor de la nota crédito {n.NoteNumber} se cruza con el proveedor.");
-        await SacarDelLoteAsync(orden, $"Nota crédito {n.NoteNumber} de la factura {n.InvoiceNumber}", ahora, ct);
-        var neto = orden.NetAmount - n.AmountDue;
-        if (neto <= 0m)
+        return await NotaCreditoAsync(mensaje, n, ahora, ct);
+    }
+
+    /// <summary>
+    /// Feature 039: la nota crédito baja primero lo que se debe de su factura —la orden abierta o, en una factura anterior o sin orden, lo que Contabilidad aún debe
+    /// por ese documento cruce— y sólo lo que sobra es saldo a favor (<see cref="SupplierCredit"/>). Una factura ya pagada deja la nota entera como saldo.
+    /// </summary>
+    private async Task<Result<ResultadoDeConsumo>> NotaCreditoAsync(MensajeEntrante mensaje, NotaDeProveedorPorPagarV1 n, DateTime ahora, CancellationToken ct)
+    {
+        if (await db.SupplierCredits.AnyAsync(c => c.NotePublicId == n.NotePublicId, ct))
+            return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null, "La nota crédito ya estaba en Tesorería.");
+        var proveedor = await db.People.AsNoTracking().Where(p => p.PublicId == n.SupplierPersonPublicId).Select(p => (int?)p.Id).FirstOrDefaultAsync(ct);
+        if (proveedor is null)
+            return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Rejected, CodigoProveedorInexistente, $"El proveedor de la nota {n.NoteNumber} no existe.");
+
+        var es = IngenIA365ERP.Domain.Common.Text.FormatoDelProducto.Cultura;
+        var motivo = $"Nota crédito {n.NoteNumber} de la factura {n.InvoiceNumber}";
+        var cruce = CuentasPorPagarDeTesoreria.Recortar(string.IsNullOrWhiteSpace(n.InvoiceCrossNumber) ? n.InvoiceNumber : n.InvoiceCrossNumber, SupplierCredit.LargoDelCruce);
+        var orden = n.IsPriorInvoice ? null
+            : await db.PaymentOrders.FirstOrDefaultAsync(o => o.Origin == PaymentOrderOrigin.SupplierInvoice && o.OriginOrderPublicId == n.InvoicePublicId, ct);
+
+        decimal absorbido;
+        string detalle;
+        int? tocada = null;
+        if (orden is not null && (OrdenesPorAjustar.YaSalio(orden) || !await OrdenesPorAjustar.DesagruparSiHaceFaltaAsync(db, motor, orden, motivo, ahora, ct)))
         {
-            (orden.Status, orden.VoidRequested, orden.VoidReason) = (PaymentOrderState.Voided, false,
-                CuentasPorPagarDeTesoreria.Recortar($"{MotivoNotaEnCero} {n.NoteNumber}: la factura {n.InvoiceNumber} queda sin saldo.", 500));
-            return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null,
-                $"Nota crédito {n.NoteNumber}: la orden {orden.Number} de la factura {n.InvoiceNumber} queda sin saldo y anulada.", orden.Id);
+            absorbido = 0m;
+            detalle = $"La orden {orden.Number} de la factura {n.InvoiceNumber} ya salió a pagarse";
         }
-        await CuentasPorPagarDeTesoreria.ReajustarAsync(orden, neto, orden.GrossAmount - n.Total, validador, parametros, ct);
+        else if (orden is not null && orden.Status is not (PaymentOrderState.Voided or PaymentOrderState.Reversed))
+        {
+            tocada = orden.Id;
+            absorbido = Math.Min(orden.NetAmount, n.AmountDue);
+            await OrdenesPorAjustar.SacarDelLoteAsync(db, motor, orden, motivo, ahora, ct);
+            if (absorbido == orden.NetAmount)
+            {
+                (orden.Status, orden.VoidRequested, orden.VoidReason) = (PaymentOrderState.Voided, false,
+                    CuentasPorPagarDeTesoreria.Recortar($"{MotivoNotaEnCero} {n.NoteNumber}: la factura {n.InvoiceNumber} queda sin saldo.", 500));
+                detalle = $"La orden {orden.Number} de la factura {n.InvoiceNumber} queda sin saldo y cerrada";
+            }
+            else
+            {
+                await CuentasPorPagarDeTesoreria.ReajustarAsync(orden, orden.NetAmount - absorbido, orden.GrossAmount - n.Total, validador, parametros, ct);
+                detalle = string.Create(es, $"La orden {orden.Number} queda en {orden.NetAmount:N2} ({NombresDeTesoreria.Orden(orden.Status)})");
+            }
+        }
+        else
+        {
+            // Sin orden, lo que se debe lo dicen los libros; si la factura todavía no está contabilizada, no se sabe y la nota espera.
+            if (!n.IsPriorInvoice && await deuda.SinContabilizarAsync(n.InvoicePublicId, ct))
+                return Result.Success<ResultadoDeConsumo>(new ResultadoDeConsumo.Retry($"La factura {n.InvoiceNumber} de la nota {n.NoteNumber} todavía no está contabilizada."));
+            var enOrdenes = await db.PaymentOrders.Where(o => o.Origin == PaymentOrderOrigin.AccountingPayable && o.BeneficiaryPersonId == proveedor && o.OriginOrderNumber == cruce
+                                                              && (CuentasPorPagarDeTesoreria.SinSalir.Contains(o.Status) || o.Status == PaymentOrderState.Sent))
+                .OrderByDescending(o => o.Id).ToListAsync(ct);
+            var debe = Math.Max(0m, await deuda.PendienteAsync(n.SupplierPersonPublicId, cruce, ct) - enOrdenes.Where(o => o.Status == PaymentOrderState.Sent).Sum(o => o.NetAmount));
+            absorbido = Math.Min(debe, n.AmountDue);
+            await BajarOrdenesContablesAsync(enOrdenes.Where(o => o.Status != PaymentOrderState.Sent).ToList(), debe - absorbido, n, motivo, ahora, ct);
+            detalle = absorbido > 0m
+                ? string.Create(es, $"De la factura {n.InvoiceNumber} se debían {debe:N2} en Contabilidad y quedan {debe - absorbido:N2}")
+                : $"De la factura {n.InvoiceNumber} no se debe nada";
+        }
+
+        var credito = new SupplierCredit
+        {
+            SupplierPersonId = proveedor.Value, NotePublicId = n.NotePublicId, NoteNumber = CuentasPorPagarDeTesoreria.Recortar(n.NoteNumber, 40),
+            SupplierNoteNumber = CuentasPorPagarDeTesoreria.Recortar(n.SupplierDocumentNumber, 40), InvoicePublicId = n.InvoicePublicId,
+            InvoiceNumber = CuentasPorPagarDeTesoreria.Recortar(n.InvoiceNumber, 40), CrossDocumentNumber = cruce, IsPriorInvoice = n.IsPriorInvoice, IssueDate = n.IssueDate,
+            NoteAmount = n.AmountDue, AbsorbedAmount = absorbido, OriginalAmount = n.AmountDue - absorbido, BranchPublicId = mensaje.Envelope.BranchPublicId,
+            OriginMessagePublicId = mensaje.MessageId,
+        };
+        db.SupplierCredits.Add(credito);
         return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null,
-            string.Create(es, $"Nota crédito {n.NoteNumber} por {n.AmountDue:N2}: la orden {orden.Number} queda en {orden.NetAmount:N2} ({orden.Status})."), orden.Id);
+            string.Create(es, $"Nota crédito {n.NoteNumber} por {n.AmountDue:N2}. {detalle}. Saldo a favor: {credito.OriginalAmount:N2}."), tocada);
+    }
+
+    /// <summary>Las órdenes de esa cuenta por pagar contable que no han salido no pueden pagar más de lo que queda: se bajan de la más nueva a la más vieja.</summary>
+    private async Task BajarOrdenesContablesAsync(IReadOnlyList<PaymentOrder> ordenes, decimal queda, NotaDeProveedorPorPagarV1 n, string motivo, DateTime ahora, CancellationToken ct)
+    {
+        var sobra = ordenes.Sum(o => o.NetAmount) - queda;
+        foreach (var o in ordenes)
+        {
+            if (sobra <= 0m) return;
+            // La agrupada cuya agrupadora ya salió se está pagando: no se toca.
+            if (!await OrdenesPorAjustar.DesagruparSiHaceFaltaAsync(db, motor, o, motivo, ahora, ct)) continue;
+            await OrdenesPorAjustar.SacarDelLoteAsync(db, motor, o, motivo, ahora, ct);
+            var baja = Math.Min(sobra, o.NetAmount);
+            sobra -= baja;
+            if (baja == o.NetAmount)
+                (o.Status, o.VoidRequested, o.VoidReason) = (PaymentOrderState.Voided, false,
+                    CuentasPorPagarDeTesoreria.Recortar($"{MotivoNotaEnCero} {n.NoteNumber}: la factura {n.InvoiceNumber} queda sin saldo.", 500));
+            else
+                await CuentasPorPagarDeTesoreria.ReajustarAsync(o, o.NetAmount - baja, o.GrossAmount - baja, validador, parametros, ct);
+        }
     }
 
     /// <summary>
@@ -246,14 +336,30 @@ public sealed class ConsumeSupplierInvoiceMessageCommandHandler(
     /// </summary>
     private async Task<Result<ResultadoDeConsumo>> AnulacionDeNotaAsync(MensajeEntrante mensaje, AnulacionDeNotaDeProveedorV1 a, DateTime ahora, CancellationToken ct)
     {
-        var es = CultureInfo.GetCultureInfo("es-CO");
+        var es = FormatoDelProducto.Cultura;
+        // Feature 039: el saldo a favor que dejó la nota se va con ella; si ya se usó, primero se retira ese uso (Comercial lo pregunta antes de anular).
+        var credito = a.Kind == ClasesDeNotaPorPagar.Credito ? await db.SupplierCredits.FirstOrDefaultAsync(c => c.NotePublicId == a.NotePublicId, ct) : null;
+        if (credito is not null)
+        {
+            if (credito.UsedAmount > 0m)
+            {
+                var enUso = ErroresDeSaldosAFavor.EnUso(credito, await SaldosAFavorDeProveedor.FacturasAsync(db, credito.Id, ct));
+                return Result.Success<ResultadoDeConsumo>(new ResultadoDeConsumo.Rejected(enUso.Code, enUso.Message));
+            }
+            (credito.Status, credito.VoidingPublicId) = (SupplierCreditState.Voided, mensaje.Envelope.Origin.PublicId);
+        }
+        // Lo que se devuelve es lo que la nota había bajado; el resto era saldo a favor y ya no existe.
+        var devuelve = credito?.AbsorbedAmount ?? a.AmountDue;
+        var devuelveBruto = credito is null || credito.OriginalAmount == 0m ? a.Total : devuelve;
         var mensajesDeLaNota = await db.IntegrationMessages.AsNoTracking()
             .Where(m => m.OriginPublicId == a.NotePublicId && m.Type == NotaDeProveedorPorPagarV1.Type).Select(m => m.PublicId).ToListAsync(ct);
         var aplicada = await db.TreasuryInboundMessages.AsNoTracking()
             .Where(r => mensajesDeLaNota.Contains(r.MessagePublicId) && r.Outcome == InboundMessageOutcome.Processed && r.PaymentOrderId != null)
             .Select(r => r.PaymentOrderId).FirstOrDefaultAsync(ct);
         if (aplicada is not { } ordenId)
-            return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null, $"La nota {a.NoteNumber} no había cambiado nada en Tesorería.");
+            return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null, credito is null
+                ? $"La nota {a.NoteNumber} no había cambiado nada en Tesorería."
+                : string.Create(es, $"Nota crédito {a.NoteNumber} anulada: se retiró su saldo a favor de {credito.OriginalAmount:N2}."));
         var orden = await db.PaymentOrders.FirstAsync(o => o.Id == ordenId, ct);
         if (!await DesagruparSiHaceFaltaAsync(orden, $"Nota {a.NoteNumber} anulada en Comercial", ahora, ct))
             return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Rejected, CodigoYaEnviada,
@@ -277,48 +383,31 @@ public sealed class ConsumeSupplierInvoiceMessageCommandHandler(
             if (await db.PaymentOrders.AnyAsync(o => o.Origin == PaymentOrderOrigin.SupplierInvoice && o.OriginOrderPublicId == mensaje.Envelope.Origin.PublicId, ct))
                 return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null, "La devolución de la nota ya estaba en la bandeja.");
             var nueva = await CuentasPorPagarDeTesoreria.NuevaOrdenAsync(db, numerador, validador, parametros, PaymentOrderOrigin.SupplierInvoice,
-                CuentasPorPagarDeTesoreria.ClaseProveedor, mensaje.Envelope.Origin.PublicId, a.NoteNumber, orden.BeneficiaryPersonId, a.AmountDue, a.Total,
-                reloj.HoyLocal, $"Anulación de la nota crédito {a.NoteNumber} de la factura {a.InvoiceNumber}", a.InvoicePublicId, mensaje.MessageId, ahora, ct);
+                CuentasPorPagarDeTesoreria.ClaseProveedor, mensaje.Envelope.Origin.PublicId, a.NoteNumber, orden.BeneficiaryPersonId, devuelve, devuelveBruto,
+                reloj.HoyLocal, $"Anulación de la nota crédito {a.NoteNumber} de la factura {a.InvoiceNumber}", a.InvoicePublicId, mensaje.MessageId, ahora, ct,
+                cruce: orden.CrossDocumentNumber);
             await db.SaveChangesAsync(ct);
             return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null,
-                string.Create(es, $"Nota crédito {a.NoteNumber} anulada después del pago: orden {nueva.Number} por {a.AmountDue:N2}."), nueva.Id);
+                string.Create(es, $"Nota crédito {a.NoteNumber} anulada después del pago: orden {nueva.Number} por {devuelve:N2}."), nueva.Id);
         }
-        if (orden.Status == PaymentOrderState.Voided && (orden.VoidRequested || orden.VoidReason?.StartsWith(MotivoNotaEnCero, StringComparison.Ordinal) != true))
+        if (orden.Status == PaymentOrderState.Voided && !OrdenesPorAjustar.CerradaEnCero(orden))
             return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null,
                 $"La orden {orden.Number} de la factura {a.InvoiceNumber} está anulada: no hay nada que devolverle.", orden.Id);
 
         await SacarDelLoteAsync(orden, $"Nota crédito {a.NoteNumber} anulada en Comercial", ahora, ct);
-        var neto = orden.Status == PaymentOrderState.Voided ? a.AmountDue : orden.NetAmount + a.AmountDue;
-        var bruto = orden.Status == PaymentOrderState.Voided ? a.Total : orden.GrossAmount + a.Total;
+        var neto = orden.Status == PaymentOrderState.Voided ? devuelve : orden.NetAmount + devuelve;
+        var bruto = orden.Status == PaymentOrderState.Voided ? devuelveBruto : orden.GrossAmount + devuelveBruto;
         if (orden.Status == PaymentOrderState.Voided) (orden.VoidRequested, orden.VoidReason) = (false, null);
         await CuentasPorPagarDeTesoreria.ReajustarAsync(orden, neto, bruto, validador, parametros, ct);
         return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null,
             string.Create(es, $"Nota crédito {a.NoteNumber} anulada: la orden {orden.Number} vuelve a {orden.NetAmount:N2} ({orden.Status})."), orden.Id);
     }
 
-    /// <summary>
-    /// 2026-11-15: una orden agrupada no cambia de valor mientras su agrupadora la paga. Si la agrupadora todavía no salió al banco, se deshace la agrupación
-    /// (la agrupadora sale de su lote y queda anulada; todas sus agrupadas vuelven a quedar listas) y la orden sigue como cualquier otra; si ya salió (enviada o
-    /// girada), devuelve falso y la nota se trata como sobre una orden enviada.
-    /// </summary>
-    private async Task<bool> DesagruparSiHaceFaltaAsync(PaymentOrder orden, string motivo, DateTime ahora, CancellationToken ct)
-    {
-        if (orden.Status != PaymentOrderState.Grouped || orden.ConsolidatedIntoOrderId is not { } id) return true;
-        var agrupadora = await db.PaymentOrders.FirstAsync(o => o.Id == id, ct);
-        if (agrupadora.Status is PaymentOrderState.Sent or PaymentOrderState.Disbursed) return false;
-        await SacarDelLoteAsync(agrupadora, motivo, ahora, ct);
-        await Orders.AgrupacionDeOrdenes.LiberarAsync(db, agrupadora, ct);
-        (agrupadora.Status, agrupadora.VoidReason) = (PaymentOrderState.Voided, CuentasPorPagarDeTesoreria.Recortar($"Desagrupada: {motivo}", 500));
-        return true;
-    }
+    private Task<bool> DesagruparSiHaceFaltaAsync(PaymentOrder orden, string motivo, DateTime ahora, CancellationToken ct) =>
+        OrdenesPorAjustar.DesagruparSiHaceFaltaAsync(db, motor, orden, motivo, ahora, ct);
 
-    /// <summary>Una orden en un lote no enviado sale de él antes de cambiar su valor (el lote se recalcula y su aprobación se invalida).</summary>
-    private async Task SacarDelLoteAsync(PaymentOrder orden, string motivo, DateTime ahora, CancellationToken ct)
-    {
-        if (orden.Status is PaymentOrderState.InBatch or PaymentOrderState.Approved
-            && await db.PaymentBatchItems.FirstOrDefaultAsync(i => i.PaymentOrderId == orden.Id && i.IsLive, ct) is { } item)
-            await LotesDePago.SacarAsync(db, motor, item, motivo, ahora, ct);
-    }
+    private Task SacarDelLoteAsync(PaymentOrder orden, string motivo, DateTime ahora, CancellationToken ct) =>
+        OrdenesPorAjustar.SacarDelLoteAsync(db, motor, orden, motivo, ahora, ct);
 
     private async Task<Result<ResultadoDeConsumo>> ReciboAsync(MensajeEntrante mensaje, DateTime ahora, InboundMessageOutcome resultado, string? codigo, string detalle,
         int? orden = null)
@@ -339,7 +428,7 @@ public sealed class ConsumeSupplierInvoiceMessageCommandHandler(
 /// </summary>
 public sealed record ListPayablesQuery(Guid? PersonPublicId = null, DateOnly? DueUntil = null) : IRequest<Result<IReadOnlyList<PayableDto>>>;
 
-public sealed class ListPayablesQueryHandler(IApplicationDbContext db, IContabilidadParaTesoreria contabilidad)
+public sealed class ListPayablesQueryHandler(IApplicationDbContext db, DeudaPorCruce deuda)
     : IRequestHandler<ListPayablesQuery, Result<IReadOnlyList<PayableDto>>>
 {
     public async Task<Result<IReadOnlyList<PayableDto>>> Handle(ListPayablesQuery request, CancellationToken ct)
@@ -359,7 +448,7 @@ public sealed class ListPayablesQueryHandler(IApplicationDbContext db, IContabil
         lista.AddRange(ordenes.Where(o => o.Origin == PaymentOrderOrigin.SupplierInvoice).Select(o => new PayableDto(CuentasPorPagarDeTesoreria.ClaseProveedor, o.PublicId, o.Number,
             o.OriginOrderPublicId, o.OriginOrderNumber, personas[o.BeneficiaryPersonId], o.BeneficiaryName, o.PayDate, o.NetAmount, o.NetAmount, o.Status)));
 
-        var contables = await contabilidad.CuentasPorPagarAsync(new FiltroDeCuentasPorPagar(request.PersonPublicId, request.DueUntil), ct);
+        var contables = await deuda.CuentasPorPagarAsync(new FiltroDeCuentasPorPagar(request.PersonPublicId, request.DueUntil), ct);
         var nombres = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => contables.Select(c => c.PersonPublicId).Contains(p.PublicId))
             .ToDictionaryAsync(p => p.PublicId, p => Receipts.CashDesk.OperacionesDeCaja.Nombre(p), ct);
         foreach (var c in contables)
@@ -369,7 +458,14 @@ public sealed class ListPayablesQueryHandler(IApplicationDbContext db, IContabil
             lista.Add(new PayableDto(CuentasPorPagarDeTesoreria.ClaseContable, null, null, c.DocumentPublicId, c.Number, c.PersonPublicId, nombres.GetValueOrDefault(c.PersonPublicId, ""),
                 c.DueDate, c.Pending, enOrdenes, null));
         }
-        return Result.Success<IReadOnlyList<PayableDto>>(lista.OrderBy(x => x.DueDate).ThenBy(x => x.Document).ToList());
+        // Feature 039: el saldo a favor que cada proveedor tiene para pagar menos.
+        var saldos = (await (from c in db.SupplierCredits.AsNoTracking()
+                             join p in db.People.AsNoTracking().IgnoreQueryFilters() on c.SupplierPersonId equals p.Id
+                             where c.Status == SupplierCreditState.Available && c.OriginalAmount > c.UsedAmount
+                             select new { p.PublicId, Disponible = c.OriginalAmount - c.UsedAmount }).ToListAsync(ct))
+            .GroupBy(x => x.PublicId).ToDictionary(g => g.Key, g => g.Sum(x => x.Disponible));
+        return Result.Success<IReadOnlyList<PayableDto>>(lista.OrderBy(x => x.DueDate).ThenBy(x => x.Document)
+            .Select(x => saldos.TryGetValue(x.PersonPublicId, out var saldo) ? x with { SupplierCreditAvailable = saldo } : x).ToList());
     }
 }
 
@@ -397,7 +493,7 @@ public sealed class ConvertAccountingPayableCommandValidator : AbstractValidator
 
 public sealed class ConvertAccountingPayableCommandHandler(
     IApplicationDbContext db,
-    IContabilidadParaTesoreria contabilidad,
+    DeudaPorCruce deuda,
     IActorActual actorActual,
     ICerrojoDeTesoreria cerrojo,
     NumeradorDeTesoreria numerador,
@@ -412,7 +508,7 @@ public sealed class ConvertAccountingPayableCommandHandler(
         var persona = await db.People.AsNoTracking().Where(p => p.PublicId == request.PersonPublicId).Select(p => (int?)p.Id).FirstOrDefaultAsync(ct);
         if (persona is null) return Result.Failure<PayableDto>(ErroresDeTesoreria.NoEncontrado("El tercero"));
         var cruce = request.CrossDocument.Trim();
-        var cuenta = (await contabilidad.CuentasPorPagarAsync(new FiltroDeCuentasPorPagar(request.PersonPublicId, null), ct)).FirstOrDefault(c => c.Number == cruce);
+        var cuenta = (await deuda.CuentasPorPagarAsync(new FiltroDeCuentasPorPagar(request.PersonPublicId, null), ct)).FirstOrDefault(c => c.Number == cruce);
         if (cuenta is null) return Result.Failure<PayableDto>(ErroresDeTesoreriaT2Pagos.CuentaPorPagarInexistente(cruce));
         await cerrojo.TomarSetupAsync(ct: ct);
         var abiertas = CuentasPorPagarDeTesoreria.Abiertas.ToList();
@@ -471,7 +567,7 @@ public sealed class ConvertAccountingPayablesCommandValidator : AbstractValidato
 
 public sealed class ConvertAccountingPayablesCommandHandler(
     IApplicationDbContext db,
-    IContabilidadParaTesoreria contabilidad,
+    DeudaPorCruce deuda,
     IActorActual actorActual,
     ICerrojoDeTesoreria cerrojo,
     NumeradorDeTesoreria numerador,
@@ -508,7 +604,7 @@ public sealed class ConvertAccountingPayablesCommandHandler(
                 continue;
             }
             if (!pendientesPorPersona.TryGetValue(item.PersonPublicId, out var pendientes))
-                pendientesPorPersona[item.PersonPublicId] = pendientes = await contabilidad.CuentasPorPagarAsync(new FiltroDeCuentasPorPagar(item.PersonPublicId, null), ct);
+                pendientesPorPersona[item.PersonPublicId] = pendientes = await deuda.CuentasPorPagarAsync(new FiltroDeCuentasPorPagar(item.PersonPublicId, null), ct);
             var cuenta = pendientes.FirstOrDefault(c => c.Number == cruce);
             if (cuenta is null)
             {
@@ -604,6 +700,6 @@ public static class ErroresDeTesoreriaT2Pagos
         $"La cuenta por pagar {cruce} ya no está pendiente para ese tercero: se pagó, se reversó en Contabilidad o cambió su documento. Actualice la bandeja y vuelva a elegirla.");
 
     public static Error SobreLoPendiente(decimal disponible) => new ErrorConDatos("Treasury.Payable.OverPending",
-        string.Create(CultureInfo.GetCultureInfo("es-CO"), $"Lo que se puede pagar de esa cuenta es {disponible:N2} (lo pendiente menos lo que ya está en órdenes)."),
+        string.Create(FormatoDelProducto.Cultura, $"Lo que se puede pagar de esa cuenta es {disponible:N2} (lo pendiente menos lo que ya está en órdenes)."),
         new { available = disponible });
 }

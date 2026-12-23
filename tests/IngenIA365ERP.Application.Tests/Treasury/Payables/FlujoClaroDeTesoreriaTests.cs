@@ -27,7 +27,7 @@ public class FlujoClaroDeTesoreriaTests
     private AuditoriaDeTesoreria Auditoria => new(_t.E.Servicios, NullLogger<AuditoriaDeTesoreria>.Instance);
 
     private ConvertAccountingPayablesCommandHandler Programar() =>
-        new(_t.E.Db, _t.Contabilidad, _t.E.Actor, _t.Cerrojo, _t.Numerador, _t.Validador, _t.Parametros, Auditoria, _t.E.Reloj);
+        new(_t.E.Db, _t.Deuda, _t.E.Actor, _t.Cerrojo, _t.Numerador, _t.Validador, _t.Parametros, Auditoria, _t.E.Reloj);
 
     private void Pendientes(params (string Cruce, decimal Pendiente)[] cuentas) =>
         _t.Contabilidad.CuentasPorPagarAsync(Arg.Any<FiltroDeCuentasPorPagar>(), Arg.Any<CancellationToken>())

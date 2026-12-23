@@ -113,7 +113,11 @@ public sealed record MemberAccountMarksDto(bool RequiresDataUpdate, bool Inactiv
 public sealed record MemberAccountBalancesDto(IReadOnlyDictionary<string, decimal> ByConcept, decimal Balance);
 
 /// <summary>Un aviso de una respuesta exitosa (p. ej. <c>Lending.Screening.Blocked</c> con el resultado que el oficial debe liberar). (nuevo)</summary>
-public sealed record MemberAccountWarningDto(string Code, string Message, Guid? ScreeningResultPublicId = null);
+public sealed record MemberAccountWarningDto(string Code, string Message, Guid? ScreeningResultPublicId = null)
+{
+    /// <summary>Feature 039: la persona a la que se refiere el aviso (la que no tiene autorización de tratamiento de datos).</summary>
+    public Guid? PersonPublicId { get; init; }
+}
 
 /// <summary>
 /// Una cuenta con todo lo suyo (api.md §4, <c>MemberAccountDto</c>). <see cref="OpeningBlockers"/> dice por qué sigue en apertura: <c>ScreeningMatch</c>
@@ -163,7 +167,11 @@ public sealed record MemberAccountPartiesDto(
     IReadOnlyList<MemberAccountPartyDto> Parties,
     IReadOnlyList<MemberAccountBeneficiaryDto> Beneficiaries,
     bool RequiresDataUpdate,
-    IReadOnlyList<MemberAccountPartyDto> History);
+    IReadOnlyList<MemberAccountPartyDto> History)
+{
+    /// <summary>Feature 039: los avisos de un cambio de partes que se guardó (una parte sin autorización de tratamiento de datos).</summary>
+    public IReadOnlyList<MemberAccountWarningDto> Warnings { get; init; } = [];
+}
 
 /// <summary>Los conteos de cuentas por estado y por línea, sin titulares (api.md §4, <c>GET /counts</c>). (nuevo)</summary>
 public sealed record MemberAccountCountsDto(IReadOnlyList<MemberAccountCountByStatusDto> ByStatus, IReadOnlyList<MemberAccountCountByLineDto> ByLine);

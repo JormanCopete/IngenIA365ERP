@@ -66,7 +66,7 @@ public static class OpcionesDeDescuento
             || opciones.Select(o => o.Code.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != opciones.Count)
             return "Cada opción de descuento lleva código (hasta 10 caracteres) y nombre, y el código no se repite.";
         if (opciones.Any(o => o.Fraction is < 0m or >= 1m))
-            return "El descuento de cada opción es una fracción entre 0 y menos de 1 (el 50 % es 0,5).";
+            return "El descuento de cada opción es una fracción entre 0 y menos de 1 (el 50 % es 0.5).";
         if (opciones.Any(o => o.Amount is < 0m))
             return "El valor fijo de una opción de descuento no puede ser negativo.";
         if (opciones.Any(o => o.Amount > 0m && o.Fraction > 0m))

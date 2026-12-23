@@ -35,7 +35,8 @@ public sealed class AddDocumentSequenceCommandValidator : ValidadorConMotivo<Add
     }
 }
 
-public sealed class AddDocumentSequenceCommandHandler(IApplicationDbContext db, VistaDeTiposDeDocumento vista)
+public sealed class AddDocumentSequenceCommandHandler(IApplicationDbContext db, VistaDeTiposDeDocumento vista,
+    ElectronicInvoicing.Numeracion.PrefijosDeLosModulos? prefijos = null)
     : IRequestHandler<AddDocumentSequenceCommand, Result<DocumentTypeDto>>
 {
     public async Task<Result<DocumentTypeDto>> Handle(AddDocumentSequenceCommand request, CancellationToken ct)
@@ -46,7 +47,7 @@ public sealed class AddDocumentSequenceCommandHandler(IApplicationDbContext db, 
 
         var prefijo = ReglasDeTipoDeDocumento.Prefijo(request.Prefix);
         // I4 (T710): el prefijo de una nota electrónica no puede ser el de una resolución DIAN (data-model §27 duda 9).
-        var libre = await Integration.PrefijosDeInventario.ValidarPrefijoDeNotaAsync(db, tipo.Class, prefijo, ct);
+        var libre = await Integration.PrefijosDeInventario.ValidarPrefijoDeNotaAsync(db, tipo.Class, prefijo, ct, prefijos);
         if (libre.IsFailure) return Falla(libre.Error);
 
         // Lo ya emitido con ese prefijo (también en documentos anulados: el número es único por tipo y prefijo).

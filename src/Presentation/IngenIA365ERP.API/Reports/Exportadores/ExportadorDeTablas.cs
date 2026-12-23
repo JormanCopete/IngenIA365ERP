@@ -5,6 +5,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 using IngenIA365ERP.Application.Common.Reports;
+using IngenIA365ERP.Domain.Common.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -18,11 +19,11 @@ public sealed record ArchivoExportado(byte[] Contenido, string TipoContenido, st
 /// Convierte una <see cref="TablaExportable"/> en Excel (ClosedXML), Word (OpenXML SDK, sin
 /// Office) o PDF (QuestPDF). Los tres muestran lo mismo que la pantalla: mismas columnas,
 /// mismas filas, mismos totales. Los números van como números (Excel suma; Word y PDF
-/// formatean con la cultura es-CO).
+/// formatean con el formato único del producto).
 /// </summary>
 public static class ExportadorDeTablas
 {
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Cultura = FormatoDelProducto.Cultura;
 
     public static ArchivoExportado Exportar(TablaExportable tabla, string formato, string nombreBase) => Exportar2(tabla.SinOcultas(), formato, nombreBase);
 

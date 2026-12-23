@@ -375,6 +375,12 @@ public static class AuditEventTypes
     /// <summary>Feature 014, US16 (T164; api.md §4): el extracto en pantalla de una cuenta de un titular.</summary>
     public const string LendingSavingsStatementViewed = "Lending.Savings.StatementViewed";
 
+    /// <summary>
+    /// Feature 039: una cuenta abierta (o con sus partes cambiadas) sin la autorización de tratamiento de datos del titular o de un cotitular, porque la
+    /// cooperativa sólo advierte (<c>Autorizaciones.CuentaSinAutorizacion</c>). No es lectura.
+    /// </summary>
+    public const string LendingAccountWithoutAuthorization = "Lending.MemberAccount.WithoutDataAuthorization";
+
     /// <summary>Feature 014, US11 (T189; FR-003): un embargo o la lista de embargos —oficio, demandante y lo retenido de la persona— vistos en la pantalla.</summary>
     public const string LendingGarnishmentViewed = "Lending.Garnishment.Viewed";
 

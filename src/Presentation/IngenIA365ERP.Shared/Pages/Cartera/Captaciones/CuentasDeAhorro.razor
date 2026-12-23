@@ -213,7 +213,7 @@
                     </div>
                 }
 
-                @foreach (var e in _errores) { <p class="aviso aviso-error" role="alert">@e</p> }
+                <ErroresConAutorizacion Errores="@_errores" Persona="@_sinAutorizacion" AlRegistrar="@(_ => { _errores = []; _sinAutorizacion = null; })" />
                 <div class="toolbar">
                     <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || _titular is null || _linea is null || _oficina is null
                                                                   || (EsContractual && _pedido.Contractual is not { Installment: > 0m, TermMonths: > 0 }))"
@@ -230,7 +230,7 @@
 
 @code {
     private const int TamanoDePagina = 20;
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = CulturaDelProducto.Cultura;
 
     private readonly EstadoDeCarga _carga = new(), _cargaApertura = new(), _guardado = new();
     private List<CuentaEnListaDto> _cuentas = [];
@@ -261,7 +261,7 @@
     private IEnumerable<(int Valor, string Texto)> CanalesDeAportes =>
         TextosDeCaptaciones.CanalesDePagoDeAportes.Where(c => _modoDeCuota is null || _modoDeCuota.Channels.Contains(c.Valor));
     private int _alVencer, _admitidos = 3;
-    private Guid? _cuentaDestino;
+    private Guid? _cuentaDestino, _sinAutorizacion;
     private IReadOnlyList<CuentaEnListaDto> _cuentasVista = [];
     private List<string> _errores = [];
     private ClaveDeOperacion _clave = new();
@@ -435,14 +435,14 @@
         var r = await Cliente.AbrirCuentaAsync(_pedido, _clave);
         if (!r.IsSuccess || r.Value is null)
         {
-            _errores = [.. LineasDeCreditoClient.Explicar(r)];
+            (_errores, _sinAutorizacion) = ([.. LineasDeCreditoClient.Explicar(r)], AutorizacionFaltante.De(r));
             if (r.ErrorCode == "Lending.Savings.MembersOnly") _errores.Add("Vincúlelo primero en Asociados › Registro y vuelva a abrir la cuenta.");
             return;
         }
         _mostrarApertura = false;
         var cuenta = r.Value;
         if (cuenta.Warnings.Count > 0)
-            await Notification.WarningAsync($"Cuenta {cuenta.Number} en apertura: {cuenta.Warnings[0].Message}");
+            await Notification.WarningAsync($"Cuenta {cuenta.Number} {(cuenta.Status == TextosDeCaptaciones.Activa ? "abierta" : "en apertura")}: {string.Join(" ", cuenta.Warnings.Select(w => w.Message))}");
         else
             await Notification.SuccessAsync($"Cuenta {cuenta.Number} {(cuenta.Status == TextosDeCaptaciones.Activa ? "abierta" : "en apertura")}.");
         Navegacion.NavigateTo($"/cartera/ahorros/{cuenta.PublicId}");

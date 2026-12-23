@@ -299,6 +299,25 @@ public class CreditoEnLaVentaTests
         contenido["pendingValidation"]!.GetValue<bool>().Should().BeFalse();
     }
 
+    [Fact]
+    public async Task La_referencia_del_pago_a_credito_viaja_con_el_numero_de_la_factura_puesto_al_confirmar()
+    {
+        // 2026-12-21 (feature 039, B1): Comercial cambia la marca por el número de la factura, que nace al confirmar, sin saber de qué trata el resto.
+        var (c, _) = await CrearAsync(ConsultasDeCarteraDePrueba.Activa());
+        c.Reservas.RespuestaDeReserva = ReservasDeCarteraDePrueba.Reservada("CR-0002003");
+        var venta = await VentaAsync(c);
+        var id = c.V.Documento(venta).Id;
+        c.Db.DocumentPayments.Single(p => p.DocumentId == id && !p.IsDeleted).ObligationReference = "ABC123 · {documento} · DIC-2026";
+        await c.Db.SaveChangesAsync();
+
+        (await c.ConfirmarAsync(venta)).IsSuccess.Should().BeTrue();
+
+        var documento = c.V.Documento(venta);
+        var mensaje = c.Db.IntegrationMessages.AsNoTracking().Single(m => m.OriginPublicId == venta && m.Type == VentaACreditoRegistradaV2.Type);
+        JsonNode.Parse(mensaje.PayloadJson)!["displayReference"]!.GetValue<string>().Should()
+            .Be($"ABC123 · {documento.Prefix}{documento.Number} · DIC-2026");
+    }
+
     // ------------------------------------------------------------------- la mora para vender (decisión del dueño del 2026-11-12) --
 
     private static EstadoCrediticioDto EnMora(string accion, bool admite, int dias = 40) => ConsultasDeCarteraDePrueba.Activa(evidencia: "evt-mora") with

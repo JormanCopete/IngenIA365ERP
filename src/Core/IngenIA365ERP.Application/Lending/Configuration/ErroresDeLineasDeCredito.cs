@@ -1,6 +1,7 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Lending.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Lending;
 using IngenIA365ERP.Domain.Lending.Rates;
 
@@ -128,7 +129,7 @@ public static class ErroresDeLineasDeCredito
     private static string Fecha(DateOnly fecha) => fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static string Porcentaje(decimal fraccion) =>
-        (fraccion * 100m).ToString("0.##", CultureInfo.GetCultureInfo("es-CO")) + " %";
+        (fraccion * 100m).ToString("0.##", FormatoDelProducto.Cultura) + " %";
 }
 
 /// <summary>Un error de un campo dentro de <c>data.errors</c> (api.md §1.2). (nuevo)</summary>

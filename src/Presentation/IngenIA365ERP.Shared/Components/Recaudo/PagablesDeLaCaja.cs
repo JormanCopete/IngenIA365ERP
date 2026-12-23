@@ -68,10 +68,10 @@ public sealed class PagablesDeLaCaja(EstadoDeLaCaja caja, INotificationService n
             foreach (var o in p.Obligations?.Obligations ?? [])
             {
                 var obligacion = o;
-                lista.Add(new PagableEnLaCaja(GrupoCartera, $"{o.Number} · {o.CreditLineName}{(o.Role == 2 ? " (codeudor)" : "")}",
+                lista.Add(new PagableEnLaCaja(GrupoCartera, $"{o.NumeroConReferencia} · {o.CreditLineName}{(o.Role == 2 ? " (codeudor)" : "")}",
                     $"exigible {caja.V(o.DueToday)} · cuota {caja.V(o.CycleInstallment)}{(o.CuotaReconocida ? " (reconocida: se paga completa)" : "")} · vencido {caja.V(o.PastDue)} · para cancelar {caja.V(o.PayoffAmount)}{(o.DaysPastDue > 0 ? $" · {o.DaysPastDue} días de mora" : "")}{(o.SentInstallment is { } enviada ? $" · {(enviada.InstallmentNumber is { } n ? $"cuota {n}" : "cuota del período")} enviada a {(enviada.EnNominaPropia ? "la nómina" : "la pagaduría")}" : "")}",
                     o.DueToday > 0 ? o.DueToday : o.CycleInstallment, o.BlockReasons.Count > 0 ? string.Join(", ", o.BlockReasons.Select(Bloqueo)) : null,
-                    () => caja.Items.AgregarCredito(obligacion), o.ObligationPublicId, o.Number));
+                    () => caja.Items.AgregarCredito(obligacion), o.ObligationPublicId, o.NumeroConReferencia));
             }
             foreach (var c in p.Accounts?.Accounts ?? [])
             {

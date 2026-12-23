@@ -56,7 +56,7 @@ public sealed class RegisterRegulatoryIndicatorCommandValidator : AbstractValida
         RuleFor(x => x.CutoffDate).NotEqual(default(DateOnly)).WithMessage("Indique la fecha de corte.");
         RuleFor(x => x.Value).GreaterThan(0m).WithMessage("El valor tiene que ser mayor que cero.");
         RuleFor(x => x.Value).LessThanOrEqualTo(10m).When(x => x.Kind == RegulatoryIndicatorKind.SolvencyRatio)
-            .WithMessage("La relación de solvencia va como fracción (0,12 = 12 %).");
+            .WithMessage("La relación de solvencia va como fracción (0.12 = 12 %).");
         RuleFor(x => x.Source).NotEmpty().WithMessage("Indique de dónde sale (p. ej. «formato de patrimonio técnico de diciembre»).").MaximumLength(200);
         RuleFor(x => x.Notes).MaximumLength(500);
         RuleFor(x => x.SupportAttachmentPublicId).NotNull().WithMessage("Adjunte el soporte del indicador.");

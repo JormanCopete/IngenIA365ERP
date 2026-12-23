@@ -164,7 +164,7 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
         await TeclaAsync("Control+A");
         await DigitarAsync("1.125", "peso con punto decimal");
         await Campo("Volumen (l)").FocusAsync();
-        await Expect(Campo("Peso (kg)")).ToHaveValueAsync("1,1250");
+        await Expect(Campo("Peso (kg)")).ToHaveValueAsync("1.1250");
         await Pagina.GetByRole(AriaRole.Button, new() { Name = "Guardar datos" }).FocusAsync();
         await TeclaAsync("Enter");
         await AvisoAsync("Datos guardados.");

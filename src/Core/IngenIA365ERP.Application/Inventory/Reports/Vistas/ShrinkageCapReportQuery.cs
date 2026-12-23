@@ -6,6 +6,7 @@ using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Application.Payroll.Services;
 using IngenIA365ERP.Application.Inventory.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Inventory;
 using IngenIA365ERP.Domain.Inventory.Parameters;
 using MediatR;
@@ -121,7 +122,7 @@ public sealed class ShrinkageCapReportQueryHandler(
         notas.Add("Base = inventario inicial (valorizado al 31 de diciembre anterior) + compras del año al costo (menos devoluciones a proveedores).");
         foreach (var g in faltantes.GroupBy(x => x.AdjustmentCauseId is int id ? causas.GetValueOrDefault(id) ?? "Sin causa" : "Sin causa")
                      .OrderBy(g => g.Key, StringComparer.CurrentCulture))
-            notas.Add($"Faltantes y mermas por causa — {g.Key}: {(-g.Sum(x => x.TotalCost)).ToString("N2", CultureInfo.GetCultureInfo("es-CO"))}.");
+            notas.Add($"Faltantes y mermas por causa — {g.Key}: {(-g.Sum(x => x.TotalCost)).ToString("N2", FormatoDelProducto.Cultura)}.");
 
         var fila = new FilaExportable([inicial, comprasDelAnio, baseDelTope, porcentaje, tope, mermas, exceso], Resaltada: exceso > 0m);
         return Result.Success(new TablaExportable("Tope de faltantes y mermas", $"Año {anio} · {a.Descripcion}", Columnas, [fila], null, notas));

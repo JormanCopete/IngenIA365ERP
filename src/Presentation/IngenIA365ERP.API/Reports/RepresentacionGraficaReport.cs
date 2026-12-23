@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Common.Impresos;
 using IngenIA365ERP.Application.ElectronicInvoicing;
 using IngenIA365ERP.Application.Treasury.Checkbooks;
 using IngenIA365ERP.Application.ElectronicInvoicing.Canonical;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.ElectronicInvoicing;
 using QRCoder;
 using QuestPDF.Fluent;
@@ -22,7 +23,7 @@ namespace IngenIA365ERP.API.Reports;
 /// </summary>
 public static class RepresentacionGraficaReport
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     /// <summary>El ancho de la tirilla del POS, en milímetros.</summary>
     private const float AnchoDeTirillaMm = 80f;

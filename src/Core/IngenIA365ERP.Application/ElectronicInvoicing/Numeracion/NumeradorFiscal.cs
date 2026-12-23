@@ -1,8 +1,8 @@
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Inventory.Common;
+using IngenIA365ERP.Domain.ElectronicInvoicing;
 using IngenIA365ERP.Domain.Entities.ElectronicInvoicing;
-using IngenIA365ERP.Domain.Entities.Inventory.Documents;
 using IngenIA365ERP.Domain.Enums.Dian;
 using IngenIA365ERP.Domain.Enums.ElectronicInvoicing;
 using Microsoft.EntityFrameworkCore;
@@ -95,26 +95,45 @@ public sealed class NumeradorFiscal(IApplicationDbContext db, ICerrojoDeInventar
                 $"El catálogo DIAN vigente el {fecha:dd/MM/yyyy} no trae el prefijo de la numeración de {tipo}.");
         prefijo = ReglasDeResolucion.Prefijo(prefijo);
 
+        return Result.Success(new NumeroDeEvento(prefijo, await SiguienteAsync(ambiente, prefijo, ct)));
+    }
+
+    /// <summary>
+    /// La nota de ajuste de un documento soporte de Contabilidad (feature 039, D2): las notas no tienen resolución, así que lleva el prefijo que la
+    /// empresa eligió y el consecutivo que sigue al mayor emitido con él, bajo el mismo candado de los eventos. El índice único de
+    /// <c>COR_ElectronicDocuments (Environment, Prefix, Consecutive)</c> es la última defensa. (nuevo)
+    /// </summary>
+    public async Task NumerarNotaDeAjusteAsync(IDocumentoConNumeroFiscal nota, DianEnvironment ambiente, string prefijo, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(nota);
+        if (nota.TieneNumeroFiscal)
+            throw new InvalidOperationException($"La nota {nota.PublicId} ya tiene número: un documento numerado no se renumera.");
+        prefijo = ReglasDeResolucion.Prefijo(prefijo);
+        nota.AsignarNumeroFiscal(prefijo, await SiguienteAsync(ambiente, prefijo, ct));
+    }
+
+    /// <summary>El que sigue al mayor de (ambiente, prefijo), bajo el candado de esa pareja y dentro de la transacción de quien pide.</summary>
+    private async Task<long> SiguienteAsync(DianEnvironment ambiente, string prefijo, CancellationToken ct)
+    {
         if (cerrojoPorClave is not null) await cerrojoPorClave.BloquearAsync(ClaveDeEvento(ambiente, prefijo), ct);
         var guardado = await db.ElectronicDocuments.AsNoTracking()
             .Where(d => d.Environment == ambiente && d.Prefix == prefijo)
             .MaxAsync(d => (long?)d.Consecutive, ct) ?? 0;
         var local = db.ElectronicDocuments.Local.Where(d => d.Environment == ambiente && d.Prefix == prefijo)
             .Select(d => (long?)d.Consecutive).Max() ?? 0;
-        return Result.Success(new NumeroDeEvento(prefijo, Math.Max(guardado, local) + 1));
+        return Math.Max(guardado, local) + 1;
     }
 
     /// <summary>Numera <paramref name="documento"/> (sin número todavía) y le copia prefijo y consecutivo.</summary>
-    public async Task<Result<NumeroFiscal>> NumerarDocumentoAsync(InventoryDocument documento, SolicitudDeNumeroFiscal solicitud, CancellationToken ct = default)
+    public async Task<Result<NumeroFiscal>> NumerarDocumentoAsync(IDocumentoConNumeroFiscal documento, SolicitudDeNumeroFiscal solicitud, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(documento);
-        if (documento.Number is not null)
+        if (documento.TieneNumeroFiscal)
             throw new InvalidOperationException($"El documento {documento.PublicId} ya tiene número: un documento numerado no se renumera.");
 
         var numero = await NumerarAsync(solicitud, ct);
         if (numero.IsFailure) return numero;
-        documento.Prefix = numero.Value.Prefijo;
-        documento.Number = numero.Value.Consecutivo;
+        documento.AsignarNumeroFiscal(numero.Value.Prefijo, numero.Value.Consecutivo);
         return numero;
     }
 
@@ -185,14 +204,13 @@ public sealed class NumeradorFiscal(IApplicationDbContext db, ICerrojoDeInventar
     /// consumir la resolución. Sólo la invoca <c>ReplaceRejectedDocumentCommand</c> (lo vigila <c>SoloElNumeradorNumera</c>). A diferencia
     /// de la nómina electrónica, un número rechazado se reusa. (nuevo)
     /// </summary>
-    public static void ReutilizarNumeroParaReemplazo(InventoryDocument reemplazo, string prefijo, long consecutivo)
+    public static void ReutilizarNumeroParaReemplazo(IDocumentoConNumeroFiscal reemplazo, string prefijo, long consecutivo)
     {
         ArgumentNullException.ThrowIfNull(reemplazo);
-        if (reemplazo.Number is not null)
+        if (reemplazo.TieneNumeroFiscal)
             throw new InvalidOperationException($"El reemplazo {reemplazo.PublicId} ya tiene número: un documento numerado no se renumera.");
         if (consecutivo < 1) throw new ArgumentOutOfRangeException(nameof(consecutivo), consecutivo, "El consecutivo del rechazado es 1 o mayor.");
-        reemplazo.Prefix = ReglasDeResolucion.Prefijo(prefijo);
-        reemplazo.Number = consecutivo;
+        reemplazo.AsignarNumeroFiscal(ReglasDeResolucion.Prefijo(prefijo), consecutivo);
     }
 
     /// <summary>Por qué no hay resolución: vencida si alguna asociada al canal ya pasó su vigencia; si no, no disponible.</summary>

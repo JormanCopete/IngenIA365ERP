@@ -100,7 +100,7 @@ public sealed class RegisterCreditReportClaimCommandValidator : AbstractValidato
         RuleFor(x => x.PersonPublicId).NotEmpty();
         RuleFor(x => x.Kind).IsInEnum();
         RuleFor(x => x.Channel).NotEmpty().MaximumLength(30).WithMessage("Indique el medio por el que llegó el reclamo.");
-        RuleFor(x => x.Description).NotEmpty().MaximumLength(2000).WithMessage("Describa el reclamo (hasta 2.000 caracteres).");
+        RuleFor(x => x.Description).NotEmpty().MaximumLength(2000).WithMessage("Describa el reclamo (hasta 2,000 caracteres).");
         RuleFor(x => x.BureauCode).MaximumLength(20);
     }
 }
@@ -224,7 +224,7 @@ public sealed class AnswerCreditReportClaimCommandValidator : AbstractValidator<
     public AnswerCreditReportClaimCommandValidator()
     {
         RuleFor(x => x.ClaimPublicId).NotEmpty();
-        RuleFor(x => x.Answer).NotEmpty().MaximumLength(2000).WithMessage("Resuma la respuesta al titular (hasta 2.000 caracteres).");
+        RuleFor(x => x.Answer).NotEmpty().MaximumLength(2000).WithMessage("Resuma la respuesta al titular (hasta 2,000 caracteres).");
     }
 }
 

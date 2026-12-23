@@ -109,7 +109,7 @@ public sealed class SaldosPorLineaTests : IAsyncLifetime
         V(t, t.Totales!, "Saldo a cargo").Should().Be(307.50m);
         t.Subtitulo.Should().Contain(Corte.ToString("yyyy-MM-dd"));
         t.Notas.Should().Contain(n => n.StartsWith("De la carga"));
-        t.Notas.Should().Contain(n => n.Contains("Capital: 2 por 300,50"));
+        t.Notas.Should().Contain(n => n.Contains("Capital: 2 por 300.50"));
     }
 
     [Fact]

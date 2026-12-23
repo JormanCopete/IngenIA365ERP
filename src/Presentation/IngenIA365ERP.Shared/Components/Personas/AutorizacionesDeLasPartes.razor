@@ -1,0 +1,26 @@
+@* Feature 039: el aviso de la solicitud de crédito sobre las autorizaciones, con un botón por persona (el solicitante y sus codeudores) que las muestra y las
+   registra sin salir de la solicitud. Lo usan sus dos versiones. *@
+<div class="aviso aviso-info">
+    <p>Cada persona necesita su autorización de tratamiento de datos para el estudio del crédito. Si la línea consulta centrales de riesgo, esa autorización lleva
+        además el soporte firmado.</p>
+    @if (Personas.Count > 0)
+    {
+        <div class="toolbar">
+            @foreach (var p in Personas)
+            {
+                <Boton Texto="@($"Autorizaciones de {p.Nombre}")" Pequeno="true" AlPulsar="@(() => { _persona = p.PublicId; _abierto = true; })" />
+            }
+        </div>
+    }
+</div>
+<DialogoDeAutorizaciones @bind-Visible="_abierto" Persona="@_persona" />
+
+@code {
+    /// <summary>Una persona de la solicitud.</summary>
+    public sealed record Parte(Guid PublicId, string Nombre);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Parte> Personas { get; set; } = [];
+
+    private bool _abierto;
+    private Guid? _persona;
+}

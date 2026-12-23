@@ -59,7 +59,8 @@ public sealed class CreateInventoryDocumentTypeCommandHandler(
     IApplicationDbContext db,
     IMaestrosDelDocumento maestros,
     IDateTimeService reloj,
-    VistaDeTiposDeDocumento vista)
+    VistaDeTiposDeDocumento vista,
+    ElectronicInvoicing.Numeracion.PrefijosDeLosModulos? prefijos = null)
     : IRequestHandler<CreateInventoryDocumentTypeCommand, Result<DocumentTypeDto>>
 {
     public async Task<Result<DocumentTypeDto>> Handle(CreateInventoryDocumentTypeCommand request, CancellationToken ct)
@@ -89,7 +90,7 @@ public sealed class CreateInventoryDocumentTypeCommandHandler(
         // I4 (T710): el prefijo de una nota electrónica no puede ser el de una resolución DIAN (data-model §27 duda 9).
         if (!porResolucion)
         {
-            var libre = await Integration.PrefijosDeInventario.ValidarPrefijoDeNotaAsync(db, request.Class, prefijo, ct);
+            var libre = await Integration.PrefijosDeInventario.ValidarPrefijoDeNotaAsync(db, request.Class, prefijo, ct, prefijos);
             if (libre.IsFailure) return Falla(libre.Error);
         }
         var tipo = new InventoryDocumentType

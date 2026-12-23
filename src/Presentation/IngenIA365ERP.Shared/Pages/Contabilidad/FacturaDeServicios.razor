@@ -1,0 +1,60 @@
+@page "/contabilidad/facturas-de-servicios/nueva"
+@page "/contabilidad/facturas-de-servicios/{Id:guid}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Contabilidad.FacturasDeServicios
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@using IngenIA365ERP.Shared.Services.Teclado
+@inject FacturasDeServiciosClient Facturas
+@inject HttpClient Http
+@inject INotificationService Notification
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<PageTitle>Factura de servicios - IngenIA365ERP</PageTitle>
+
+@* Feature 039 (frente D): la factura de servicios o gastos de un proveedor (telefonía, software, servicios públicos, honorarios), leída del XML o digitada.
+   La lógica vive en EstadoDeLaFacturaDeServicios; aquí se registran las teclas. Con ?corrige= empieza la nota crédito de esa factura. *@
+<PermissionGate Required="Accounting.ServiceInvoices.View" MostrarAviso="true">
+    <VentanaDeLaFacturaDeServicios Estado="@_estado" EsNueva="@(Id is null && Corrige is null)" Tecla="@Tecla" />
+</PermissionGate>
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "corrige")] public Guid? Corrige { get; set; }
+
+    private EstadoDeLaFacturaDeServicios _estado = default!;
+    private RegistroDeTeclas _teclas = default!;
+
+    protected override void OnInitialized()
+    {
+        _estado = new EstadoDeLaFacturaDeServicios(Facturas, Http, Notification, Nav, InvokeAsync, () => _ = InvokeAsync(StateHasChanged));
+        _teclas = new RegistroDeTeclas(JS, Tecla);
+    }
+
+    protected override Task OnParametersSetAsync() => _estado.AbrirAsync(Id, Corrige);
+
+    /// <summary>Lo que avisa teclado.js (o un botón de la barra): una tecla de la tabla de comandos.</summary>
+    public Task Tecla(string tecla) => InvokeAsync(async () =>
+    {
+        try
+        {
+            var r = await _estado.Comandos.EjecutarAsync(tecla);
+            if (r.Aviso is { } aviso) await Notification.WarningAsync(aviso);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await Notification.ErrorAsync($"No se pudo completar la acción ({ex.Message}). Intente de nuevo.");
+        }
+        StateHasChanged();
+    });
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _teclas.RegistrarAsync(EstadoDeLaFacturaDeServicios.TeclasRegistradas);
+
+    public async ValueTask DisposeAsync()
+    {
+        _estado.Dispose();
+        await _teclas.DisposeAsync();
+    }
+}

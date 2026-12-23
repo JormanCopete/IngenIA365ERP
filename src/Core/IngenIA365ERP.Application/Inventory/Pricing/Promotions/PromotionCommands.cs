@@ -345,7 +345,7 @@ public static class ReglasDePromociones
         {
             case PromotionKind.Percent:
                 if (m.Percent is not { } tasa || tasa <= 0m || tasa > 1m || decimal.Round(tasa, DecimalesDeTarifa) != tasa)
-                    problemas.Add("Un porcentaje es una fracción mayor que 0 y hasta 1 (0,10 = 10 %), con hasta seis decimales.");
+                    problemas.Add("Un porcentaje es una fracción mayor que 0 y hasta 1 (0.10 = 10 %), con hasta seis decimales.");
                 break;
             case PromotionKind.Amount:
                 if (m.Amount is not > 0m) problemas.Add("Un descuento por valor necesita un valor por unidad mayor que 0.");

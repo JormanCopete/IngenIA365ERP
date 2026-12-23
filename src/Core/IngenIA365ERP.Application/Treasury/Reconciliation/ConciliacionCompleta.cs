@@ -8,6 +8,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Scope;
 using IngenIA365ERP.Application.Treasury.Accounting;
 using IngenIA365ERP.Application.Treasury.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Treasury.Reconciliation;
 using IngenIA365ERP.Domain.Enums.Treasury;
 using IngenIA365ERP.Domain.Receipts.Parameters;
@@ -370,7 +371,7 @@ public static partial class ErroresDeTesoreriaT2
     public static Error LineaDeOtraCuenta() => new("Treasury.BankNote.StatementLineMismatch", "La línea no es del extracto de esa cuenta: elija una línea de la cuenta de la nota.");
 
     public static Error ValorDistintoDeLaLinea(decimal linea) => new ErrorConDatos("Treasury.BankNote.AmountMismatch",
-        string.Create(CultureInfo.GetCultureInfo("es-CO"), $"La línea del extracto es de {linea:N2}: la nota mueve ese mismo valor."), new { statementLine = linea });
+        string.Create(FormatoDelProducto.Cultura, $"La línea del extracto es de {linea:N2}: la nota mueve ese mismo valor."), new { statementLine = linea });
 
     public static Error LineaConNota() => new("Treasury.BankNote.StatementLineHasNote", "La línea del extracto ya tiene su nota bancaria.");
 

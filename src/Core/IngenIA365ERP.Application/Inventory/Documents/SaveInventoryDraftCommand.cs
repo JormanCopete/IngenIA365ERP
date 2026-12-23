@@ -45,9 +45,9 @@ public sealed class SaveInventoryDraftCommandValidator : AbstractValidator<SaveI
         RuleForEach(x => x.Draft.Lines).ChildRules(l =>
         {
             // Una línea con origen (recepción o factura, compras US9) toma de él producto, unidad y, en una nota, la cantidad.
-            l.RuleFor(x => x.ProductPublicId).NotEmpty().When(x => x.Origen is null).WithMessage("Cada línea lleva su producto.");
-            l.RuleFor(x => x.UnitPublicId).NotEmpty().When(x => x.Origen is null).WithMessage("Cada línea lleva su unidad.");
-            l.RuleFor(x => x.Quantity).GreaterThan(0).When(x => x.InvoiceLinePublicId is null || x.Quantity != 0)
+            l.RuleFor(x => x.ProductPublicId).NotEmpty().When(x => !x.ConOrigen).WithMessage("Cada línea lleva su producto.");
+            l.RuleFor(x => x.UnitPublicId).NotEmpty().When(x => !x.ConOrigen).WithMessage("Cada línea lleva su unidad.");
+            l.RuleFor(x => x.Quantity).GreaterThan(0).When(x => (x.InvoiceLinePublicId is null && x.PriorInvoiceLinePublicId is null) || x.Quantity != 0)
                 .WithMessage("La cantidad va positiva: el signo lo pone la clase.");
             l.RuleFor(x => x.Quantity).Must(q => Decimales(q) <= 4).WithMessage("La cantidad admite hasta 4 decimales.");
             l.RuleFor(x => x.Amount).GreaterThanOrEqualTo(0).Must(a => a is null || Decimales(a.Value) <= 2)
@@ -58,7 +58,7 @@ public sealed class SaveInventoryDraftCommandValidator : AbstractValidator<SaveI
                 .WithMessage("El costo unitario admite hasta 6 decimales.");
             // 2026-11-13: el porcentaje va como fracción (0,05 = 5 %) en todo el ciclo, como en ventas y el POS.
             l.RuleFor(x => x.DiscountPercent).InclusiveBetween(0m, 1m).When(x => x.DiscountPercent is not null)
-                .WithMessage("El descuento en porcentaje va como fracción, de 0 a 1 (0,05 = 5 %).");
+                .WithMessage("El descuento en porcentaje va como fracción, de 0 a 1 (0.05 = 5 %).");
             l.RuleFor(x => x.DiscountAmount).GreaterThanOrEqualTo(0).Must(d => d is null || Decimales(d.Value) <= 2)
                 .WithMessage("El descuento en pesos admite hasta 2 decimales.");
             l.RuleFor(x => x.Notes).MaximumLength(200);

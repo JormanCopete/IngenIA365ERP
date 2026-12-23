@@ -31,7 +31,7 @@ public sealed partial class EmisionDeTesoreria
             RegisteredBy = await UsuarioAsync(ct),
             Lines =
             [
-                Linea(RolesDeTesoreriaT2.CuentasPorPagarProveedores, RolesDeTesoreria.Debito, resultado.Amount, dim, proveedor, orden.OriginOrderNumber),
+                Linea(RolesDeTesoreriaT2.CuentasPorPagarProveedores, RolesDeTesoreria.Debito, resultado.Amount, dim, proveedor, orden.CruceDelPago),
                 Linea(RolesDeTesoreria.Banco, RolesDeTesoreria.Credito, resultado.Amount, dim, cruce: orden.Number),
             ],
         };

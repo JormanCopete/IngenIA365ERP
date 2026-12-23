@@ -74,6 +74,20 @@ type VehiculoDelCatalogo struct {
 	NumeroInterno      string             `json:"numeroInterno"`
 	Lateral            *string            `json:"lateral"`
 	PreciosPorServicio map[string]float64 `json:"preciosPorServicio"`
+	// Combos son los servicios que juntos cuestan menos para este vehículo (la promoción «Precio de paquete» del ERP).
+	Combos []ComboDelCatalogo `json:"combos"`
+}
+
+// SeparadorDeCombo une los códigos de un combo en la clave de su renglón: SERVICE:F:APP+RADIO:ABC123.
+const SeparadorDeCombo = "+"
+
+// ComboDelCatalogo es un combo: se paga en un solo renglón, por su precio, y sale en una sola factura con el descuento.
+type ComboDelCatalogo struct {
+	Codigo       string   `json:"codigo"`
+	Nombre       string   `json:"nombre"`
+	Codigos      []string `json:"codigos"`
+	PrecioNormal float64  `json:"precioNormal"`
+	Precio       float64  `json:"precio"`
 }
 
 // ServicioDelCatalogo es un servicio (facturación) o un concepto (recaudo) que la app puede cobrar.

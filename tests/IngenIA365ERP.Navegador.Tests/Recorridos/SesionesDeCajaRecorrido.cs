@@ -45,7 +45,7 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
 
         // ---- La caja abierta ----
         await Expect(abierta.Locator("h4")).ToContainTextAsync("Su caja abierta:");
-        await Expect(abierta.Locator(".caja-resumen")).ToContainTextAsync(new Regex(@"Base\s*500\.000"));
+        await Expect(abierta.Locator(".caja-resumen")).ToContainTextAsync(new Regex(@"Base\s*500,000"));
         await Expect(abierta.Locator("table.caja-esperado tbody tr")).ToHaveCountAsync(2);
         // El resumen trae el día y la hora de apertura; la hora cambia de ancho y corre lo que sigue: va tapado entero.
         await CapturaAsync("mi-caja-abierta", abierta.Locator(".caja-resumen"));
@@ -55,7 +55,7 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         await Pagina.WaitForURLAsync(new Regex("/recaudo/sesiones/[0-9a-f-]{36}/cierre$"));
         await ListaAsync();
         await Expect(contenido.Locator("ol.caja-pasos li.activo")).ToHaveTextAsync("1. Cuente");
-        await Expect(efectivo.Locator("p").Last).ToContainTextAsync("Esperado 500.000 · contado 0 · diferencia -500.000");
+        await Expect(efectivo.Locator("p").Last).ToContainTextAsync("Esperado 500,000 · contado 0 · diferencia -500,000");
         await CapturaAsync("arqueo-paso-1", diaDelArqueo);
 
         // El guion de teclado: billete por billete, Enter baja de una cantidad a la siguiente.
@@ -65,16 +65,16 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
             await Expect(Pagina.Locator(Cantidades)).ToHaveCountAsync(11);
         });
         // Al elegirlo, el cursor queda en el primer billete (decisión del dueño, 2026-12-14; antes había que ponerlo ahí).
-        await CursorDentroDeAsync("tr", "Billete de 100.000", "al elegir «Billete por billete»");
+        await CursorDentroDeAsync("tr", "Billete de 100,000", "al elegir «Billete por billete»");
         await TeclaAsync("Enter");
-        await CursorDentroDeAsync("tr", "Billete de 50.000", "Enter en los de 100.000");
-        await DigitarAsync("10", "cantidad de billetes de 50.000");
+        await CursorDentroDeAsync("tr", "Billete de 50,000", "Enter en los de 100,000");
+        await DigitarAsync("10", "cantidad de billetes de 50,000");
         string[] siguientes =
         [
-            "Billete de 20.000", "Billete de 10.000", "Billete de 5.000", "Billete de 2.000",
-            "Moneda de 1.000", "Moneda de 500", "Moneda de 200", "Moneda de 100", "Moneda de 50",
+            "Billete de 20,000", "Billete de 10,000", "Billete de 5,000", "Billete de 2,000",
+            "Moneda de 1,000", "Moneda de 500", "Moneda de 200", "Moneda de 100", "Moneda de 50",
         ];
-        var anterior = "Billete de 50.000";
+        var anterior = "Billete de 50,000";
         foreach (var valor in siguientes)
         {
             await tiempos.MedirAsync($"Enter en «{anterior}»", async () =>
@@ -88,7 +88,7 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         await CursorDentroDeAsync("label", "Total contado", "Enter en la última moneda");
         await TeclaAsync("Enter");
         await CursorEnBotonAsync("Siguiente: revisar", "Enter en el total del otro medio");
-        await Expect(efectivo.Locator("p").Last).ToContainTextAsync("Esperado 500.000 · contado 500.000 · diferencia 0");
+        await Expect(efectivo.Locator("p").Last).ToContainTextAsync("Esperado 500,000 · contado 500,000 · diferencia 0");
         await CapturaAsync("arqueo-paso-1-billetes", diaDelArqueo);
 
         // ---- El arqueo, paso 2: revisar y cerrar ----

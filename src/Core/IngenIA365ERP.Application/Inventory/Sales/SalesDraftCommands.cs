@@ -149,6 +149,13 @@ public sealed record DatosDeVentaDelBorrador(
     IReadOnlyList<DocumentClass>? ClasesAdmitidas = null)
 {
     public static DatosDeVentaDelBorrador Vacio { get; } = new(null, null, null, []);
+
+    /// <summary>
+    /// 2026-12-16: lo que ya se cobró por la venta (<see cref="PedidoDePrecificacion.TotalCobrado"/>). No se lee del JSON a propósito: sólo lo
+    /// pone un proceso del servidor (el combo de servicios pagado en la app).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public decimal? TotalCobrado { get; init; }
 }
 
 // ---------------------------------------------------------------------------------------------- el grupo --
@@ -270,7 +277,7 @@ public sealed class BorradorDeVenta(
             if (alTotal?.Percent is > 0m && alTotal.Amount is > 0m) return Result.Failure<ResultadoDelBorrador>(ErroresDePrecios.PercentAndAmount(null));
             var pedidoDePrecio = new PedidoDePrecificacion(documento.OperationDate, documento.CounterpartyPersonId, documento.SalesChannelId,
                 documento.BranchId, documento.WarehouseId, actor.UserId, lineas, alTotal?.Amount is > 0m ? alTotal.Amount : null, municipio,
-                DescuentoPorTotalFraccion: alTotal?.Percent is > 0m ? alTotal.Percent : null);
+                DescuentoPorTotalFraccion: alTotal?.Percent is > 0m ? alTotal.Percent : null, TotalCobrado: datos.TotalCobrado);
             var precificada = await precificacion.PrecificarAsync(pedidoDePrecio, ct);
             if (precificada.IsFailure) return Result.Failure<ResultadoDelBorrador>(precificada.Error);
 

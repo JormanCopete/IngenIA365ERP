@@ -438,9 +438,13 @@ public static class ConstructorDeLineasDeInventario
         // El número del proveedor es el cruce de la factura; una nota del proveedor salda su factura (§3.2).
         var numeroDelProveedor = $"{f.SupplierDocument.Prefix}{f.SupplierDocument.Number}";
         var esNota = f.SupplierDocument.Kind is "CreditNote" or "DebitNote" or "SupportDocumentAdjustmentNote";
-        var cruce = esNota && sobre.Related is { } original
-            ? new CruceDeLaPartida(O.FacturaProveedor, original.Number)
-            : new CruceDeLaPartida(O.FacturaProveedor, numeroDelProveedor);
+        // Feature 039: el mensaje dice el número con que quedó la factura en la cuenta por pagar. Antes la nota cruzaba con el número interno del ERP y la
+        // factura con el del proveedor: la deuda quedaba abierta por los dos lados. Los mensajes sin el dato (y la nota de un documento soporte) siguen igual.
+        var cruce = esNota && f.SupplierDocument.CorrectedDocumentNumber is { Length: > 0 } corregida
+            ? new CruceDeLaPartida(O.FacturaProveedor, corregida)
+            : esNota && sobre.Related is { } original
+                ? new CruceDeLaPartida(O.FacturaProveedor, original.Number)
+                : new CruceDeLaPartida(O.FacturaProveedor, numeroDelProveedor);
 
         foreach (var l in f.Lines)
         {

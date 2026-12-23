@@ -79,7 +79,7 @@ public sealed class SolicitudDeCreditoRecorrido(ProductoCompleto producto, ITest
             await Pagina.WaitForFunctionAsync("() => document.querySelectorAll('.simulador-credito table.data-grid tbody tr').length === 24");
         });
         await Expect(Kpi(simulador, "Tasa efectiva anual")).ToHaveTextAsync("22 %");
-        await Expect(simulador).ToContainTextAsync("2.000.000 COP en 24 cuotas (Mensual)");
+        await Expect(simulador).ToContainTextAsync("2,000,000 COP en 24 cuotas (Mensual)");
         // Los intereses de cada cuota dependen del día en que se simula: se tapan las cifras y queda la forma.
         await FotoAsync("con-la-simulacion",
             [simulador.Locator("table.data-grid tbody"), Kpi(simulador, "Costo total"), simulador.Locator("p.texto-apoyo").Last, .. Fechas(contenido)]);
@@ -131,7 +131,7 @@ public sealed class SolicitudDeCreditoRecorrido(ProductoCompleto producto, ITest
         await AvisoAsync("Solicitud radicada con el número SOL-");
         await Expect(pasoActual).ToContainTextAsync("Decisión");
         await Expect(Kpi(contenido, "Estado")).ToHaveTextAsync("Pendiente de decisión");
-        await Expect(Kpi(contenido, "Monto")).ToHaveTextAsync("2.000.000 COP");
+        await Expect(Kpi(contenido, "Monto")).ToHaveTextAsync("2,000,000 COP");
         await ListaAsync();
         var numero = (await Titulo.InnerTextAsync()).Replace("Solicitud ", "").Trim();
         numero.Should().MatchRegex(@"^SOL-\d{6}$");

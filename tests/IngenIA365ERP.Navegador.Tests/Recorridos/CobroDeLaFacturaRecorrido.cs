@@ -181,7 +181,7 @@ public class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOutputHel
         await PonerCursorAsync(CampoDelProducto);
 
         var cobro = await AbrirElCobroAsync();
-        var aPagar = decimal.Parse(Regex.Replace(await cobro.Locator(".cobro-a-pagar strong").InnerTextAsync(), @"\.|(,\d+)?\s*$", ""));
+        var aPagar = decimal.Parse(Regex.Replace(await cobro.Locator(".cobro-a-pagar strong").InnerTextAsync(), @",|(\.\d+)?\s*$", ""));
         aPagar.Should().BeInRange(100_000m, 123_800m, "dos líneas con descuento de línea y al total");
 
         // Tarjeta: trae su datáfono y el cursor vuelve al valor, que es lo que falta.
@@ -201,7 +201,7 @@ public class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOutputHel
         await DigitarAsync("TR-9001", "referencia de la transferencia");
         await TeclaAsync("Enter");
         await CursorEnAsync(ValorDelAbono, "Enter en la referencia");
-        await Expect(cobro.Locator(".cobro-falta strong")).ToHaveTextAsync((aPagar - 50_000m).ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("es-CO")));
+        await Expect(cobro.Locator(".cobro-falta strong")).ToHaveTextAsync((aPagar - 50_000m).ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
 
         // Un bono por más de lo que falta: no da vueltas, queda por lo que faltaba y lo dice. Se quita con Supr en los medios.
         await AbonoAsync("900000", "Bono de mercancía");
@@ -214,7 +214,7 @@ public class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOutputHel
         // Efectivo con vueltas; Alt+0 lo deja exacto y el primer billete (Alt+1) lo cambia.
         await AbonoAsync("100000", "Efectivo");
         await CursorEnAsync(BotonDeConfirmar, "Enter en el efectivo");
-        await Expect(cobro.Locator(".cobro-vueltas strong")).ToHaveTextAsync((50_000m + 100_000m - aPagar).ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("es-CO")));
+        await Expect(cobro.Locator(".cobro-vueltas strong")).ToHaveTextAsync((50_000m + 100_000m - aPagar).ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
         await CapturaDeAsync(cobro, Foto("varios-medios"));
         var efectivo = PagosRegistrados.Nth(2).Locator("input");
         await efectivo.FocusAsync();
@@ -226,7 +226,7 @@ public class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOutputHel
 
         // Esc vuelve a la factura sin perder los pagos, y F10 los encuentra.
         await VolverALaFacturaAsync();
-        await Expect(Pie).ToContainTextAsync("Transferencia 30.000");
+        await Expect(Pie).ToContainTextAsync("Transferencia 30,000");
         await Expect(Pie).ToContainTextAsync("vueltas");
         cobro = await AbrirElCobroAsync();
         await Expect(PagosRegistrados).ToHaveCountAsync(3);
@@ -351,9 +351,9 @@ public class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOutputHel
         await PonerCursorAsync(CampoDelProducto);
         await AbrirElCobroAsync();
         await PonerCursorAsync(BotonDeConfirmar);
-        contestar = ruta => RechazarAsync(ruta, 422, "Inventory.Document.TotalChanged", "El total cambió: ahora son 6.000.", new { amountDue = 6_000m });
+        contestar = ruta => RechazarAsync(ruta, 422, "Inventory.Document.TotalChanged", "El total cambió: ahora son 6,000.", new { amountDue = 6_000m });
         await TeclaAsync("F10");
-        await AvisoAsync("El total cambió: ahora son 6.000.");
+        await AvisoAsync("El total cambió: ahora son 6,000.");
         await ListaAsync();
         await Expect(SinVentanas).ToHaveCountAsync(1);
 

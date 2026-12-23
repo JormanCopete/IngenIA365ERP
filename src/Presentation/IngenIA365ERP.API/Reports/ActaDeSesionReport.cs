@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Lending.Sessions;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -16,7 +17,7 @@ namespace IngenIA365ERP.API.Reports;
 /// </summary>
 public static class ActaDeSesionReport
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public static byte[] Generate(ActaParaImprimir datos) =>
         Document.Create(c => Pagina(c, datos)).GeneratePdf();

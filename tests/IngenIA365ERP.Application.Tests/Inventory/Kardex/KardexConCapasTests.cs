@@ -50,7 +50,7 @@ public class KardexConCapasTests
         indice.Should().Be(15, "va tras «Costo promedio» y antes de las columnas ocultas");
         r.Value.Columnas.Where(c => c.EsOculta).Select(c => c.Clave).Should().Equal("_documento", "_producto", "_bodega");
         var salida = r.Value.Filas.Single(f => f.Valores[8] is decimal s && s == 15m);
-        salida.Valores[indice].Should().Be("10 × 1.000,00 (capa del 05/09/2026); 5 × 1.300,00 (capa del 10/09/2026)");
+        salida.Valores[indice].Should().Be("10 × 1,000.00 (capa del 05/09/2026); 5 × 1,300.00 (capa del 10/09/2026)");
         r.Value.Filas.Where(f => f != salida).Should().OnlyContain(f => f.Valores[indice] == null, "las entradas no consumen capas");
     }
 

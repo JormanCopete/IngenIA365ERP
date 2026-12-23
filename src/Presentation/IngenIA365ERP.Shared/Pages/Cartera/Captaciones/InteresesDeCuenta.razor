@@ -147,7 +147,7 @@
 }
 
 @code {
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = CulturaDelProducto.Cultura;
 
     [Parameter, EditorRequired] public CuentaDto Cuenta { get; set; } = default!;
     [Parameter] public EventCallback OnCambio { get; set; }

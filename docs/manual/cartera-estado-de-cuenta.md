@@ -55,6 +55,36 @@ En **F9** de un crédito, la pestaña **«Documentos firmados»** descarga la co
 reimprimirlas. El sistema no genera esos documentos: son las copias firmadas que se adjuntaron al registrar el pagaré o como soportes de la
 solicitud (decisión del dueño del 2026-11-16). La libranza se reconoce porque su requisito dice «libranza» o «autorización de descuento».
 
+### El comprobante contable de cada movimiento
+
+Desde el 2026-12-21, los movimientos (F8) de créditos, aportes y ahorros traen la columna **«Comprobante»**:
+
+| Dice | Qué significa |
+|---|---|
+| `RC-125` | El comprobante en que quedó el movimiento. Si está anulado, lo dice |
+| `CA-40 y 29 más` | Una línea que junta varios días (lo causado de un mes en una cuenta) y tiene un comprobante por día |
+| Pendiente | Contabilidad todavía no lo ha registrado, o lo rechazó y falta corregirlo (lo explica al pasar el ratón) |
+| `Pendiente (rechazado)` | Sólo en el Excel: Contabilidad lo rechazó y falta corregirlo; en la pantalla lo dice la ayuda de «Pendiente» |
+| No aplica | No lleva comprobante: es informativo, no tiene valor, entra y sale de las mismas cuentas o es el saldo cargado al empezar |
+
+Con permiso contable el número es un enlace: **clic o Enter** abre una ventana con la cuenta, el tercero, el débito y el crédito de cada línea.
+Un comprobante masivo, como la causación del día, trae las líneas de muchos créditos: la ventana muestra primero **sólo las de lo consultado**;
+al quitar esa casilla se ven todas, con las suyas en negrita. Se reconocen por el documento cruce (el número del crédito o de la cuenta) y, si la
+cuenta contable no lo pide, por el tercero. **«Abrir comprobante»** lo abre en otra ventana, sin perder el estado de cuenta. El **Excel** de los movimientos de un crédito también trae la columna, junto al recibo; sin fechas, va desde el primer movimiento que se ve.
+
+- El **número** lo ve quien puede ver los movimientos. Las **líneas** piden el permiso de consultar libros e informes
+  contables (`Accounting.Reports.View`) o el de ver comprobantes (`Accounting.Vouchers.View`), y respetan las sucursales del usuario. El botón
+  «Abrir comprobante» pide este último.
+- La columna también sale al **imprimir** los movimientos. El Excel de movimientos no la trae.
+- Por dentro: `POST /api/accounting/lending/movement-vouchers` con los mensajes de los movimientos (hasta mil por consulta) y
+  `GET /api/accounting/lending/movement-vouchers/{comprobante}`. Los responde Contabilidad; Cartera no la conoce.
+
+### La referencia de la obligación
+
+Las obligaciones de la facturación mensual de Transporte llevan una **referencia** que las distingue, por ejemplo `ABC123 · 045 · DIC-2026`. Sale
+junto al producto, en el detalle, en los impresos y en la caja; en «Vista» se puede pedir como columna aparte («Referencia»). Cómo se configura:
+[transporte.md](transporte.md), «La referencia de cada obligación».
+
 ## 4. Información de la persona
 
 Botones de la barra, cada uno con su permiso:

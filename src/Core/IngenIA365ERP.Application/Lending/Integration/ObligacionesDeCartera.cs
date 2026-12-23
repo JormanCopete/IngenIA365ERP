@@ -200,14 +200,14 @@ public sealed class ObligacionesDeCartera(IApplicationDbContext db, CargadorDeRe
         estado = e;
         if (e?.Plan is null)
             return new ObligacionDto(credito.PublicId, credito.Number, linea.Code ?? string.Empty, linea.Name ?? string.Empty, clase, null, rol,
-                ComprobantesDePago.Estado(credito.Status), vivo, cerrada, 0m, 0m, 0, 0, 0m, 0m, 0m, 0, 0m);
+                ComprobantesDePago.Estado(credito.Status), vivo, cerrada, 0m, 0m, 0, 0, 0m, 0m, 0m, 0, 0m) { DisplayReference = credito.DisplayReference };
         var total = Cobrables.Sum(c => e.Saldo(c));
         var proxima = e.Plan.Cuotas.FirstOrDefault(c => c.Vencimiento > fecha);
         return new ObligacionDto(credito.PublicId, credito.Number, linea.Code ?? string.Empty, linea.Name ?? string.Empty, clase,
             vinculo?.PaymasterPersonPublicId, rol, ComprobantesDePago.Estado(credito.Status), vivo, cerrada, total, ComprobantesDePago.Exigible(e),
             e.Cuotas.Count(c => c.Vencida), e.AlturaDeMora.Dias, e.Saldo(LoanConcept.Principal), e.Saldo(LoanConcept.CurrentInterest),
             e.Saldo(LoanConcept.DefaultInterest), e.Cuotas.Count(c => c.CapitalPendiente > 0m),
-            e.Plan.CuotaNivelada ?? proxima?.Total ?? 0m);
+            e.Plan.CuotaNivelada ?? proxima?.Total ?? 0m) { DisplayReference = credito.DisplayReference };
     }
 
     private async Task<IReadOnlyDictionary<int, (string Code, string Name)>> LineasAsync(IReadOnlyCollection<Loan> creditos, CancellationToken ct)

@@ -108,7 +108,7 @@
         : null;
 
     private static string EscribirTope(decimal? tope) =>
-        tope?.ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) ?? "";
+        tope?.ToString("0.####", CulturaDelProducto.Cultura) ?? "";
 
     private string Texto(decimal? valor)
     {

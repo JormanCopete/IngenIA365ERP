@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using IngenIA365ERP.Shared.Configuration;
 using IngenIA365ERP.Shared.Services.Http;
 using IngenIA365ERP.Shared.Services.Inventario;
 using IngenIA365ERP.Shared.Services.Nomina;
@@ -29,8 +30,8 @@ public sealed record OpcionDeDescuentoDeConceptoDto(Guid PublicId, string Code, 
 {
     /// <summary>Cómo se lee lo que descuenta: «50 %» o «$ 250.000».</summary>
     public string Descuenta => Amount is > 0m and var fijo
-        ? fijo.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("es-CO"))
-        : (Fraction * 100m).ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + " %";
+        ? fijo.ToString("C0", CulturaDelProducto.Cultura)
+        : (Fraction * 100m).ToString("0.##", CulturaDelProducto.Cultura) + " %";
 }
 
 /// <summary>2026-11-23: un anticipo de concepto disponible de la persona, con el medio con que la caja lo cruza.</summary>
@@ -41,6 +42,12 @@ public sealed record ObligacionPagableDto(Guid ObligationPublicId, string Number
     decimal CycleInstallment, decimal PastDue, decimal PayoffAmount, IReadOnlyList<int> AdmittedModalities, IReadOnlyList<string> BlockReasons,
     decimal Advance = 0m, decimal CreditBalance = 0m)
 {
+    /// <summary>2026-12-21 (feature 039): con qué se reconoce la obligación («ABC123 · 045 · DIC-2026»); nula si no tiene.</summary>
+    public string? DisplayReference { get; init; }
+
+    /// <summary>El crédito como se nombra en la caja: su número y, si la tiene, su referencia.</summary>
+    public string NumeroConReferencia => DisplayReference is null ? Number : $"{Number} · {DisplayReference}";
+
     /// <summary>2026-11-16: tiene algo causado o vencido por pagar (lo exigible a hoy).</summary>
     public bool ConExigible => DueToday > 0m;
 
@@ -149,6 +156,9 @@ public sealed record DetalleDeObligacionDto(Guid ObligationPublicId, string Numb
     IReadOnlyList<SaldoPorConceptoDto> Balances, IReadOnlyList<CuotaDeObligacionDto> Installments, IReadOnlyList<int> AdmittedModalities,
     bool AllowsSpecificInstallmentOutOfOrder, IReadOnlyList<string> Notices)
 {
+    /// <summary>2026-12-21 (feature 039): con qué se reconoce la obligación; nula si no tiene.</summary>
+    public string? DisplayReference { get; init; }
+
     /// <summary>2026-11-16 (pedido del dueño; feature 024, fase 4): lo reconocido al inicio del ciclo y todavía no causado de la cuota del ciclo.</summary>
     public decimal RecognizedPending { get; init; }
 

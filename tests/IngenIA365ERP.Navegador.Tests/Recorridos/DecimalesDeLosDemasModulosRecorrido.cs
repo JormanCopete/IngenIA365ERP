@@ -94,7 +94,7 @@ public sealed class DecimalesDeLosDemasModulosRecorrido(ProductoCompleto product
         await Dialogo.Locator(".e-date-wrapper input").First.FillAsync("2026-01-01");
         await TeclaAsync("Tab");
         await BotonAsync(Dialogo, "Agregar tarifa");
-        await Expect(Dialogo.Locator("table")).ToContainTextAsync("1,50 %");
+        await Expect(Dialogo.Locator("table")).ToContainTextAsync("1.50 %");
         await EnviaAsync("Guardar", "/api/accounting/accounts", ("rate", 0.015m));
 
         SinErrores();

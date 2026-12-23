@@ -155,17 +155,17 @@ public class LecturaDeValorTests
     }
 
     [Theory]
-    [InlineData(50000, 0, "50.000")]
-    [InlineData(1234.5, 2, "1.234,50")]
+    [InlineData(50000, 0, "50,000")]
+    [InlineData(1234.5, 2, "1,234.50")]
     public void Se_muestra_con_los_miles_de_Colombia(decimal valor, int decimales, string esperado)
     {
         LecturaDeValor.Mostrar(valor, decimales).Should().Be(esperado);
     }
 
     [Theory]
-    [InlineData(46782, "46.782", "46782")]
-    [InlineData(46782.35, "46.782,35", "46782,35")]
-    [InlineData(0.5, "0,50", "0,50")]
+    [InlineData(46782, "46,782", "46782")]
+    [InlineData(46782.35, "46,782.35", "46782.35")]
+    [InlineData(0.5, "0.50", "0.50")]
     public void Un_monto_del_cobro_muestra_sus_centavos_solo_si_los_tiene(decimal valor, string enPantalla, string alDigitar)
     {
         // 2026-11-12: con «N0» un total de 46.782,35 se veía 46.782 y lo escrito nunca cuadraba.
@@ -187,7 +187,7 @@ public class LecturaDeValorTests
     {
         var mostrado = LecturaDeValor.ParaEditar(valor, decimales);
 
-        mostrado.Should().NotContain(".");
+        mostrado.Should().NotContain(",", "no separa los miles");
         LecturaDeValor.Leer(mostrado, decimales, permiteNegativos: true).Valor.Should().Be(valor, $"«{mostrado}»");
     }
 }

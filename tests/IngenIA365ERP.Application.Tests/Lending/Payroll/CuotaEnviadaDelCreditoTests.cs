@@ -236,7 +236,7 @@ public sealed class CuotaEnviadaDelCreditoTests : IAsyncLifetime
             0m, 312_400m);
 
         TextosDeCuotaEnviada.EnLaRecogida(7, 312_400m, InstallmentTreatment.Exclude, enviada).Should().StartWith(
-            "La cuota 7 por $312.400 ya se envió a la pagaduría COLPENSIONES en el archivo ADP-000123 de noviembre de 2026 y no ha respondido: se deja en el "
+            "La cuota 7 por $312,400 ya se envió a la pagaduría COLPENSIONES en el archivo ADP-000123 de noviembre de 2026 y no ha respondido: se deja en el "
             + "crédito y la pagará la pagaduría; el crédito queda cancelado cuando la gire.");
         TextosDeCuotaEnviada.EnLaRecogida(7, 312_400m, InstallmentTreatment.Include, enviada).Should().EndWith(
             "se recoge completa; lo que la pagaduría gire después se tratará según " + TextosDeCuotaEnviada.GiroPosterior + ".");

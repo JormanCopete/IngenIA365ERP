@@ -13,6 +13,7 @@ using IngenIA365ERP.Application.Lending.Deposits.Ledger;
 using IngenIA365ERP.Application.Lending.Deposits.Lines;
 using IngenIA365ERP.Application.Lending.Deposits.Operations;
 using IngenIA365ERP.Application.Lending.Integration;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Collections;
 using IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts;
 using IngenIA365ERP.Domain.Entities.Lending.Deposits.Processes;
@@ -453,7 +454,7 @@ public sealed class NoReclamados(
                 {
                     ["NumeroDeCuenta"] = cuenta.Number,
                     ["NombreDeLaLinea"] = linea,
-                    ["ValorNoReclamado"] = valor.ToString("N2", CultureInfo.GetCultureInfo("es-CO")),
+                    ["ValorNoReclamado"] = valor.ToString("N2", FormatoDelProducto.Cultura),
                     ["FechaDelTraslado"] = hoy.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 },
             }, ct);
