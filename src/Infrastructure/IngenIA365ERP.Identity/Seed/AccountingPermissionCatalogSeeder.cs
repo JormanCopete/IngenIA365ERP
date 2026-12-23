@@ -61,7 +61,10 @@ public static class AccountingPermissionCatalogSeeder
         ("Accounting.Reconciliation", "Manage",       "Cargar extractos, conciliar, cerrar y reabrir conciliaciones"),
 
         ("Accounting.Budget",         "View",         "Ver el presupuesto y su ejecución"),
-        ("Accounting.Budget",         "Manage",       "Registrar, modificar y aprobar el presupuesto"),
+        ("Accounting.Budget",         "Manage",       "Digitar, copiar y proyectar el presupuesto"),
+        // Feature 042: cargar y aprobar tienen permiso propio. Ver HeredadosDe: al nacer los reciben los roles que ya tenían Manage.
+        ("Accounting.Budget",         "Import",       "Cargar el presupuesto desde un archivo"),
+        ("Accounting.Budget",         "Approve",      "Aprobar el presupuesto"),
 
         ("Accounting.Taxes",          "View",         "Ver cuentas de impuesto, tarifas, formularios e informes tributarios"),
         ("Accounting.Taxes",          "Manage",       "Parametrizar cuentas de impuesto, tarifas y formularios"),
@@ -94,6 +97,32 @@ public static class AccountingPermissionCatalogSeeder
         ("Accounting.RegulatoryIndicators",  "Manage", "Registrar el patrimonio técnico y la relación de solvencia con su soporte"),
     ];
 
+    /// <summary>
+    /// Permisos que se separaron de otro (feature 042, D-03): el día que nacen los recibe todo rol que tenía el de origen, para que nadie pierda
+    /// lo que ya hacía. Sólo ese día: si después un administrador se lo quita a un rol, la siembra no se lo devuelve.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string> HeredadosDe = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Accounting.Budget.Import"] = "Accounting.Budget.Manage",
+        ["Accounting.Budget.Approve"] = "Accounting.Budget.Manage",
+    };
+
+    /// <summary>Los vínculos de los permisos recién nacidos con los roles que tenían el de origen; se guardan junto con el permiso.</summary>
+    private static async Task HeredarAsync(IApplicationDbContext db, IReadOnlyList<Permission> nuevos)
+    {
+        foreach (var nuevo in nuevos)
+        {
+            if (!HeredadosDe.TryGetValue($"{nuevo.Resource}.{nuevo.Action}", out var origen)) continue;
+            var corte = origen.LastIndexOf('.');
+            var (recurso, accion) = (origen[..corte], origen[(corte + 1)..]);
+            var roles = await db.RolePermissions.IgnoreQueryFilters()
+                .Where(rp => !rp.IsDeleted && rp.Permission!.Resource == recurso && rp.Permission.Action == accion)
+                .Select(rp => rp.RoleId).Distinct().ToListAsync();
+            foreach (var rol in roles)
+                db.RolePermissions.Add(new RolePermission { RoleId = rol, Permission = nuevo, CreatedBy = "Seed", UpdatedBy = "Seed" });
+        }
+    }
+
     public static async Task SeedAsync(IApplicationDbContext db, ILogger logger)
     {
         var existing = await db.Permissions
@@ -125,6 +154,7 @@ public static class AccountingPermissionCatalogSeeder
         }
 
         db.Permissions.AddRange(toInsert);
+        await HeredarAsync(db, toInsert);
         await db.SaveChangesAsync(default);
         logger.LogInformation("Permisos de contabilidad sembrados: {Inserted} nuevos de {Total}.", toInsert.Count, Catalog.Length);
     }

@@ -111,8 +111,8 @@ public sealed class UpdateBudgetCommandHandler(IApplicationDbContext db, IUserBr
 
 // ----------------------------------------------------------------------------------- aprobar --
 
-/// <summary>Borrador → aprobado, con quién y cuándo. Desde ahí cualquier cambio versiona.</summary>
-public sealed record ApproveBudgetCommand(int Year) : IRequest<Result<BudgetDto>>;
+/// <summary>Borrador → aprobado, con quién y cuándo. Desde ahí cualquier cambio versiona. Con <c>Revision</c>, sólo si sigue siendo lo que se leyó.</summary>
+public sealed record ApproveBudgetCommand(int Year, string? Revision = null) : IRequest<Result<BudgetDto>>;
 
 public sealed class ApproveBudgetCommandValidator : AbstractValidator<ApproveBudgetCommand>
 {
@@ -129,6 +129,7 @@ public sealed class ApproveBudgetCommandHandler(IApplicationDbContext db, IUserB
         var vigente = await ArmadoDePresupuesto.VigenteAsync(db, ejercicio.Id, ct);
         if (vigente is null) return Result.Failure<BudgetDto>(BudgetErrors.NotFound);
         if (vigente.Presupuesto.Status != BudgetStatus.Draft) return Result.Failure<BudgetDto>(BudgetErrors.NotDraft);
+        if (EscrituraDePresupuesto.Cambiado(vigente, request.Revision) is { } cambiado) return Result.Failure<BudgetDto>(cambiado);
 
         var ahora = clock.UtcNow;
         var quien = user.UserName ?? "system";
@@ -136,6 +137,7 @@ public sealed class ApproveBudgetCommandHandler(IApplicationDbContext db, IUserB
         p.Status = BudgetStatus.Approved;
         p.ApprovedAt = ahora;
         p.ApprovedBy = quien;
+        p.Revision++;
         p.UpdatedAt = ahora;
         p.UpdatedBy = quien;
         await db.SaveChangesAsync(ct);
@@ -193,7 +195,7 @@ public sealed class CopyBudgetCommandHandler(IApplicationDbContext db, IUserBran
         var quien = user.UserName ?? "system";
         var factor = 1m + request.AdjustPercent / 100m;
         var copiadas = fuente.Lineas
-            .Select(l => LineasDePresupuesto.Nueva(l.AccountId, l.BranchId, l.CostCenterId, l.Month, LineasDePresupuesto.APesos(l.Amount * factor), ahora, quien))
+            .Select(l => LineasDePresupuesto.Nueva(l.AccountId, l.BranchId, l.CostCenterId, l.Month, LineasDePresupuesto.APesos(l.Amount * factor), ahora, quien, BudgetLineOrigin.Copy))
             .Where(l => l.Amount != 0m)
             .ToList();
         if (copiadas.Any(l => l.Amount > LineasDePresupuesto.TopeDeMonto)) return Result.Failure<BudgetDto>(BudgetErrors.AmountTooLarge);
@@ -364,8 +366,9 @@ public static class LineasDePresupuesto
     /// <summary>Si el valor ya está en pesos enteros (el presupuesto no admite centavos).</summary>
     public static bool EsEnPesos(decimal valor) => decimal.Truncate(valor) == valor;
 
-    public static BudgetLine Nueva(int accountId, int? branchId, int? costCenterId, byte month, decimal amount, DateTime ahora, string quien) =>
-        new() { AccountId = accountId, BranchId = branchId, CostCenterId = costCenterId, Month = month, Amount = amount, CreatedAt = ahora, CreatedBy = quien };
+    public static BudgetLine Nueva(int accountId, int? branchId, int? costCenterId, byte month, decimal amount, DateTime ahora, string quien,
+        BudgetLineOrigin? origen = BudgetLineOrigin.Typed) =>
+        new() { AccountId = accountId, BranchId = branchId, CostCenterId = costCenterId, Month = month, Amount = amount, Origin = origen, CreatedAt = ahora, CreatedBy = quien };
 
     /// <summary>
     /// Las líneas vivas de la vigente partidas por el alcance: <c>Dentro</c> las que quien opera
@@ -390,6 +393,16 @@ public static class LineasDePresupuesto
     public static async Task<Result<List<BudgetLine>>> ResolverAsync(IApplicationDbContext db, IReadOnlyList<BudgetLineInput> inputs, AlcanceDeSucursales alcance,
         DateTime ahora, string quien, CancellationToken ct)
     {
+        var r = await ResolverConClavesAsync(db, inputs, alcance, ahora, quien, ct);
+        return r.IsFailure ? Result.Failure<List<BudgetLine>>(r.Error) : Result.Success(r.Value.Lineas);
+    }
+
+    /// <summary>Las líneas y además la clave de cada fila, también la de las que quedan en cero: guardar sólo cambios las retira.</summary>
+    public sealed record Resueltas(List<BudgetLine> Lineas, HashSet<(int Cuenta, int? Sucursal, int? Centro)> Claves);
+
+    public static async Task<Result<Resueltas>> ResolverConClavesAsync(IApplicationDbContext db, IReadOnlyList<BudgetLineInput> inputs, AlcanceDeSucursales alcance,
+        DateTime ahora, string quien, CancellationToken ct)
+    {
         var cuentaIds = inputs.Select(i => i.AccountPublicId).Distinct().ToList();
         var cuentas = await db.ChartOfAccounts.AsNoTracking()
             .Where(a => cuentaIds.Contains(a.PublicId) && !a.IsDeleted)
@@ -409,27 +422,28 @@ public static class LineasDePresupuesto
         var lineas = new List<BudgetLine>();
         foreach (var input in inputs)
         {
-            if (!cuentas.TryGetValue(input.AccountPublicId, out var cuenta)) return Result.Failure<List<BudgetLine>>(BudgetErrors.AccountNotFound(input.AccountPublicId));
-            if (!cuenta.IsMovement || !cuenta.IsActive) return Result.Failure<List<BudgetLine>>(BudgetErrors.AccountNotMovement(cuenta.Code));
-            if (input.Amounts is null || input.Amounts.Count != ArmadoDePresupuesto.Meses) return Result.Failure<List<BudgetLine>>(BudgetErrors.TwelveAmountsRequired(cuenta.Code));
-            if (input.Amounts.Any(a => a < 0m)) return Result.Failure<List<BudgetLine>>(BudgetErrors.NegativeAmount);
-            if (input.Amounts.Any(a => a > TopeDeMonto)) return Result.Failure<List<BudgetLine>>(BudgetErrors.AmountTooLarge);
-            if (input.Amounts.Any(a => !EsEnPesos(a))) return Result.Failure<List<BudgetLine>>(BudgetErrors.DecimalsNotAllowed);
+            if (!cuentas.TryGetValue(input.AccountPublicId, out var cuenta)) return Result.Failure<Resueltas>(BudgetErrors.AccountNotFound(input.AccountPublicId));
+            // Una fila en cero sólo retira: se admite aunque la cuenta ya se haya inactivado.
+            if ((!cuenta.IsMovement || !cuenta.IsActive) && input.Amounts?.Any(a => a != 0m) != false) return Result.Failure<Resueltas>(BudgetErrors.AccountNotMovement(cuenta.Code));
+            if (input.Amounts is null || input.Amounts.Count != ArmadoDePresupuesto.Meses) return Result.Failure<Resueltas>(BudgetErrors.TwelveAmountsRequired(cuenta.Code));
+            if (input.Amounts.Any(a => a < 0m)) return Result.Failure<Resueltas>(BudgetErrors.NegativeAmount);
+            if (input.Amounts.Any(a => a > TopeDeMonto)) return Result.Failure<Resueltas>(BudgetErrors.AmountTooLarge);
+            if (input.Amounts.Any(a => !EsEnPesos(a))) return Result.Failure<Resueltas>(BudgetErrors.DecimalsNotAllowed);
 
             int? sucursalId = null;
             if (input.BranchPublicId is { } s)
             {
-                if (!sucursales.TryGetValue(s, out var sucursal)) return Result.Failure<List<BudgetLine>>(BudgetErrors.BranchNotFound);
-                if (!alcance.Permite(sucursal.Id)) return Result.Failure<List<BudgetLine>>(BudgetErrors.BranchOutOfScope(sucursal.Name));
+                if (!sucursales.TryGetValue(s, out var sucursal)) return Result.Failure<Resueltas>(BudgetErrors.BranchNotFound);
+                if (!alcance.Permite(sucursal.Id)) return Result.Failure<Resueltas>(BudgetErrors.BranchOutOfScope(sucursal.Name));
                 sucursalId = sucursal.Id;
             }
             int? centroId = null;
             if (input.CostCenterPublicId is { } c)
             {
-                if (!centros.TryGetValue(c, out var id)) return Result.Failure<List<BudgetLine>>(BudgetErrors.CostCenterNotFound);
+                if (!centros.TryGetValue(c, out var id)) return Result.Failure<Resueltas>(BudgetErrors.CostCenterNotFound);
                 centroId = id;
             }
-            if (!claves.Add((cuenta.Id, sucursalId, centroId))) return Result.Failure<List<BudgetLine>>(BudgetErrors.LineDuplicate(cuenta.Code));
+            if (!claves.Add((cuenta.Id, sucursalId, centroId))) return Result.Failure<Resueltas>(BudgetErrors.LineDuplicate(cuenta.Code));
 
             for (var mes = 0; mes < ArmadoDePresupuesto.Meses; mes++)
             {
@@ -437,7 +451,7 @@ public static class LineasDePresupuesto
                 lineas.Add(Nueva(cuenta.Id, sucursalId, centroId, (byte)(mes + 1), input.Amounts[mes], ahora, quien));
             }
         }
-        return Result.Success(lineas);
+        return Result.Success(new Resueltas(lineas, claves));
     }
 }
 
@@ -446,6 +460,15 @@ public static class EscrituraDePresupuesto
 {
     public static Task<FiscalYear?> EjercicioAsync(IApplicationDbContext db, int year, CancellationToken ct) =>
         db.FiscalYears.AsNoTracking().FirstOrDefaultAsync(f => f.Year == year && !f.IsDeleted, ct);
+
+    /// <summary>El error si la vigente ya no es la que se leyó; nulo si lo es o si no se dijo cuál.</summary>
+    public static Error? Cambiado(ArmadoDePresupuesto.Vigente? vigente, string? leida)
+    {
+        var actual = RevisionDePresupuesto.De(vigente?.Presupuesto);
+        return leida is null || leida == actual
+            ? null
+            : BudgetErrors.Changed(actual, vigente?.Presupuesto.UpdatedBy ?? vigente?.Presupuesto.CreatedBy, vigente?.Presupuesto.UpdatedAt ?? vigente?.Presupuesto.CreatedAt);
+    }
 
     public static Budget NuevaVersion(FiscalYear ejercicio, int version, BudgetStatus estado, string? motivo, IEnumerable<BudgetLine> lineas, DateTime ahora, string quien)
     {
@@ -479,6 +502,7 @@ public static class EscrituraDePresupuesto
         {
             foreach (var l in retirar) { l.IsDeleted = true; l.DeletedAt = ahora; l.DeletedBy = quien; }
             foreach (var l in agregar) { l.BudgetId = actual.Id; db.BudgetLines.Add(l); }
+            actual.Revision++;
             actual.UpdatedAt = ahora;
             actual.UpdatedBy = quien;
             return Result.Success(actual);
@@ -487,7 +511,7 @@ public static class EscrituraDePresupuesto
         if (!permitirVersionar) return Result.Failure<Budget>(BudgetErrors.NotDraft);
         if (string.IsNullOrWhiteSpace(reason)) return Result.Failure<Budget>(BudgetErrors.ReasonRequired);
 
-        var copias = conservar.Select(l => LineasDePresupuesto.Nueva(l.AccountId, l.BranchId, l.CostCenterId, l.Month, l.Amount, ahora, quien));
+        var copias = conservar.Select(l => LineasDePresupuesto.Nueva(l.AccountId, l.BranchId, l.CostCenterId, l.Month, l.Amount, ahora, quien, l.Origin));
         var siguiente = NuevaVersion(ejercicio, actual.Version + 1, BudgetStatus.Approved, reason.Trim(), copias.Concat(agregar), ahora, quien);
         actual.Status = BudgetStatus.Superseded;
         actual.UpdatedAt = ahora;

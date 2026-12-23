@@ -125,7 +125,7 @@ public class BudgetExecutionQueryTests
         }
     }
 
-    private static FilaExportable Fila(TablaExportable t, string codigo) => t.Filas.Single(f => (string)f.Valores[0]! == codigo);
+    private static FilaExportable Fila(TablaExportable t, string codigo) => t.Filas.Single(f => (string)f.Valores[0]! == codigo && f.Seccion?.StartsWith("Sin asignar", StringComparison.Ordinal) != true);
     private static object? Celda(TablaExportable t, string codigo, string columna) => Fila(t, codigo).Valores[t.Columnas.ToList().FindIndex(c => c.Nombre == columna)];
     private static object? Oculta(TablaExportable t, string codigo, string clave) => Fila(t, codigo).Valores[t.Columnas.ToList().FindIndex(c => c.Clave == clave)];
 
@@ -331,5 +331,25 @@ public class BudgetExecutionQueryTests
         Celda(r.Value, "5105061", "Ppto. mes").Should().Be(100m, "la línea de la empresa (sin sucursal) se sigue viendo");
         Celda(r.Value, "5105061", "Ejec. mes").Should().Be(30m);
         Celda(r.Value, "510506", "Ppto. mes").Should().Be(150m, "hacia arriba se suma sólo lo que se ve");
+    }
+
+    [Fact]
+    public async Task Al_filtrar_por_sucursal_lo_presupuestado_para_toda_la_empresa_sale_aparte_sin_repartir()
+    {
+        var e = new Escenario();
+        await e.PresupuestoAprobadoAsync();
+        await e.MovimientosAsync();
+
+        var r = await e.Consulta().Handle(new BudgetExecutionQuery(2026, 3, new FiltrosDeInforme { Branch = e.D.Norte.PublicId }), CancellationToken.None);
+
+        r.IsSuccess.Should().BeTrue(r.Error?.Message);
+        var aparte = r.Value.Filas.Where(f => f.Seccion is not null && f.Seccion.StartsWith("Sin asignar", StringComparison.Ordinal)).ToList();
+        aparte.Select(f => (string)f.Valores[0]!).Should().Equal("4135051", "5105061");
+        var gasto = aparte.Single(f => (string)f.Valores[0]! == "5105061").Valores;
+        gasto[2].Should().Be(100m);
+        gasto[6].Should().Be(300m);
+        gasto.Should().HaveCount(r.Value.Columnas.Count);
+        r.Value.Notas.Should().Contain(n => n.Contains("Sin asignar"));
+        Celda(r.Value, "5105062", "Ppto. mes").Should().Be(50m, "la línea de Norte sigue comparándose con lo suyo");
     }
 }

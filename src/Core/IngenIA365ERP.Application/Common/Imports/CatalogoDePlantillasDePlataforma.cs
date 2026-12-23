@@ -58,6 +58,10 @@ public static class CatalogoDePlantillasDePlataforma
         new(Accounting.Documents.PlantillaDeComprobante.Definicion, Accounting.Documents.PlantillaDeComprobante.RutaBase,
             nameof(Accounting.Documents.ImportVoucherCommand), Accounting.Documents.PlantillaDeComprobante.PermisoDeCargar,
             Accounting.Documents.PlantillaDeComprobante.PermisoDeCargar),
+        // Feature 042: el presupuesto de un año desde un archivo.
+        new(Accounting.Budgets.PlantillaDePresupuesto.Definicion, Accounting.Budgets.PlantillaDePresupuesto.RutaBase,
+            nameof(Accounting.Budgets.ImportBudgetCommand), Accounting.Budgets.PlantillaDePresupuesto.PermisoDeCargar,
+            Accounting.Budgets.PlantillaDePresupuesto.PermisoDeCargar),
         // Feature 021 (T045): habilitar e inhabilitar personas en el canal digital por carga masiva.
         new(Channel.Enablements.PlantillaDeHabilitaciones.Definicion, "/api/channel/enablements", nameof(Channel.Enablements.ImportChannelEnablementsCommand),
             "Channel.Enablements.View", "Channel.Enablements.Manage"),

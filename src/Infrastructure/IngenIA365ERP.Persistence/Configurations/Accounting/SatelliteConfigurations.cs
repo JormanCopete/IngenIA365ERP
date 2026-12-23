@@ -83,6 +83,7 @@ public class BudgetLineConfiguration : IEntityTypeConfiguration<BudgetLine>
         builder.HasKey(e => e.Id);
         builder.HasIndex(e => e.PublicId).IsUnique().HasDatabaseName("UK_ACC_BudgetLines_PublicId");
         builder.Property(e => e.Amount).HasPrecision(18, 2);
+        builder.Property(e => e.Origin).HasConversion<string>().HasMaxLength(12);
         builder.HasIndex(e => new { e.BudgetId, e.AccountId, e.BranchId, e.CostCenterId, e.Month }).IsUnique().HasDatabaseName("UK_ACC_BudgetLines_Key").HasFilter("[IsDeleted] = 0");
         builder.HasOne(e => e.Account).WithMany().HasForeignKey(e => e.AccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(e => e.Branch).WithMany().HasForeignKey(e => e.BranchId).OnDelete(DeleteBehavior.Restrict);

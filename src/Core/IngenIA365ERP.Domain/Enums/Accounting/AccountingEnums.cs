@@ -62,6 +62,15 @@ public enum SignConvention { SingleAmountDebitPositive = 1, SingleAmountCreditPo
 
 public enum BudgetStatus { Draft = 1, Approved = 2, Superseded = 3 }
 
+/// <summary>De dónde salió un valor del presupuesto (feature 042): digitado, cargado de un archivo, copiado de otro año o proyectado.</summary>
+public enum BudgetLineOrigin
+{
+    Typed = 1,
+    File = 2,
+    Copy = 3,
+    Projection = 4,
+}
+
 public enum CertificateStatus { Current = 1, Outdated = 2, Voided = 3 }
 
 /// <summary>

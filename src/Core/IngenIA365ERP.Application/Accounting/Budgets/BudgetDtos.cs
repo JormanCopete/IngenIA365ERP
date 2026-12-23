@@ -13,7 +13,7 @@ public sealed record BudgetLineInput(Guid AccountPublicId, Guid? BranchPublicId,
 public sealed record BudgetVersionDto(int Version, string Status, DateTime? ApprovedAt, string? ApprovedBy, string? ChangeReason, DateTime CreatedAt, string? CreatedBy);
 
 public sealed record BudgetLineDto(Guid AccountPublicId, string AccountCode, string AccountName, Guid? BranchPublicId, string? BranchName,
-    Guid? CostCenterPublicId, string? CostCenterName, IReadOnlyList<decimal> Amounts, decimal Total);
+    Guid? CostCenterPublicId, string? CostCenterName, IReadOnlyList<decimal> Amounts, decimal Total, string? Origin = null);
 
 /// <summary>
 /// El presupuesto de un año en la versión pedida (o la vigente). <see cref="Status"/> viaja como
@@ -24,6 +24,15 @@ public sealed record BudgetLineDto(Guid AccountPublicId, string AccountCode, str
 public sealed record BudgetDto(int Year, int Version, string Status /* None|Draft|Approved|Superseded */, DateTime? ApprovedAt, string? ApprovedBy,
     string? ChangeReason, IReadOnlyList<BudgetVersionDto> Versions, IReadOnlyList<BudgetLineDto> Lines)
 {
+    /// <summary>Lo que se leyó; se devuelve al guardar para saber si alguien más escribió (<see cref="RevisionDePresupuesto"/>).</summary>
+    public string Revision { get; init; } = RevisionDePresupuesto.SinPresupuesto;
+
+    /// <summary>
+    /// Cuentas con dos líneas cuyo alcance se cruza (H8): una de toda la empresa y otra de una sucursal o centro. No se impide, pero los dos
+    /// presupuestos se suman contra un solo ejecutado y hay que saberlo.
+    /// </summary>
+    public IReadOnlyList<string> OverlappedAccounts { get; init; } = [];
+
     public const string SinPresupuesto = "None";
 
     public static BudgetDto Ninguno(int year) => new(year, 0, SinPresupuesto, null, null, null, [], []);
@@ -32,6 +41,12 @@ public sealed record BudgetDto(int Year, int Version, string Status /* None|Draf
 /// <summary>Códigos de error del presupuesto (contracts/api.md §10). Mensajes en español y accionables (Principio VIII).</summary>
 public static class BudgetErrors
 {
+    /// <summary>Otra persona guardó después de que se abrió la grilla: 409, y <c>data</c> dice quién y cuándo. No se guardó nada.</summary>
+    public static Error Changed(string revision, string? by, DateTime? at) =>
+        new ErrorConDatos("Concurrency.BudgetChanged",
+            $"{(string.IsNullOrWhiteSpace(by) ? "Otra persona" : by)} guardó este presupuesto después de que usted lo abrió. No se guardó nada: actualice y revise sus cambios.",
+            new { revision, changedBy = by, changedAt = at });
+
     public static readonly Error FiscalYearNotFound = new("Accounting.Budget.FiscalYearNotFound",
         "Ese ejercicio no existe: ábralo en Contabilidad › Períodos antes de presupuestarlo.");
     public static readonly Error AlreadyExists = new("Accounting.Budget.AlreadyExists",

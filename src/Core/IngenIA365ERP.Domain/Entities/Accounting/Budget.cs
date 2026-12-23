@@ -18,5 +18,11 @@ public class Budget : AuditableEntity
     public string? ApprovedBy { get; set; }
     public string? ChangeReason { get; set; }
 
+    /// <summary>
+    /// Cuántas veces se ha escrito esta versión (feature 042, H4). Quien edita manda la que leyó; si ya no es la misma, otra persona guardó
+    /// entretanto y no se le borra nada. El <c>RowVersion</c> sólo cuida dos guardados simultáneos, no el tiempo que la grilla estuvo abierta.
+    /// </summary>
+    public int Revision { get; set; }
+
     public ICollection<BudgetLine> Lines { get; set; } = [];
 }

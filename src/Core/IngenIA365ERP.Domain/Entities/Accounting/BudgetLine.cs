@@ -1,5 +1,6 @@
 using IngenIA365ERP.Domain.Common;
 using IngenIA365ERP.Domain.Entities.Core;
+using IngenIA365ERP.Domain.Enums.Accounting;
 
 namespace IngenIA365ERP.Domain.Entities.Accounting;
 
@@ -16,4 +17,7 @@ public class BudgetLine : AuditableEntity
     public CostCenter? CostCenter { get; set; }
     public byte Month { get; set; }
     public decimal Amount { get; set; }
+
+    /// <summary>De dónde salió el valor (feature 042). Nulo en lo guardado antes de la 042.</summary>
+    public BudgetLineOrigin? Origin { get; set; }
 }

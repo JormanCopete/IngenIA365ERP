@@ -168,6 +168,8 @@ public sealed class BudgetExecutionQueryHandler(IApplicationDbContext db, IUserB
             ], Seccion: $"{clase.Code} {clase.Name}", Resaltada: cuenta.Level == 1));
         }
 
+        filas.AddRange(SinAsignar(await SinAsignarAsync(vigente?.Id, c, ct), request.Month, plan));
+
         var cultura = FormatoDelProducto.Cultura;
         var nombreMes = cultura.DateTimeFormat.GetMonthName(request.Month);
         var notas = new List<string>(await EncabezadoDeInforme.NotasAsync(db, user, clock, filtros, c.PeriodoTexto, c, ct))
@@ -177,6 +179,14 @@ public sealed class BudgetExecutionQueryHandler(IApplicationDbContext db, IUserB
                 : $"Presupuesto versión {vigente.Version} ({Estado(vigente.Status)}{(vigente.ApprovedAt is { } a ? $", aprobado el {a:dd/MM/yyyy} por {vigente.ApprovedBy}" : string.Empty)}); «Ppto. inicial acum.» es la versión 1.",
             "Ejecutado = movimiento neto según la naturaleza de la cuenta; variación = ejecutado − presupuestado; % = ejecutado / presupuestado × 100 (vacío sin presupuesto). Una línea presupuestada sin sucursal ni centro se compara con todo el movimiento de la cuenta; con sucursal o centro, sólo con el que coincide.",
         };
+
+        var cruzadas = AlcancesCruzados.Cuentas(lineasVigente.Select(l => (l.AccountId, l.BranchId, l.CostCenterId)))
+            .Select(id => plan.PorId(id)?.Code).OfType<string>().Order(StringComparer.Ordinal).ToList();
+        if (cruzadas.Count > 0)
+            notas.Add($"Atención: {(cruzadas.Count == 1 ? "la cuenta" : "las cuentas")} {string.Join(", ", cruzadas.Take(10))}{(cruzadas.Count > 10 ? $" y {cruzadas.Count - 10} más" : string.Empty)} "
+                + "tienen presupuesto de toda la empresa y también de una sucursal o centro: los dos se suman contra el mismo ejecutado.");
+        if (filas.Any(f => f.Seccion == SeccionSinAsignar))
+            notas.Add("«Sin asignar» es lo presupuestado sin esa sucursal o centro: se muestra aparte, no se reparte ni se suma a las cuentas de arriba.");
 
         var tabla = new TablaExportable("Ejecución presupuestal",
             $"{cultura.TextInfo.ToTitleCase(nombreMes)} de {request.Year} · acumulado enero–{nombreMes}", Columnas, filas, null, notas);
@@ -205,6 +215,36 @@ public sealed class BudgetExecutionQueryHandler(IApplicationDbContext db, IUserB
         if (c.CentroDeCostoId is { } centro) q = q.Where(l => l.CostCenterId == centro);
         return await q.Select(l => new LineaPresupuestada(l.AccountId, l.BranchId, l.CostCenterId, l.Month, l.Amount)).ToListAsync(ct);
     }
+
+    private const string SeccionSinAsignar = "Sin asignar a la sucursal o centro del filtro";
+
+    /// <summary>
+    /// H9: con filtro de sucursal o centro, las líneas que no dicen esa dimensión (son de toda la empresa) antes desaparecían y el informe parecía
+    /// no tener presupuesto. Salen aparte, sin ejecutado: no se sabe qué parte le toca a la sucursal y no se inventa.
+    /// </summary>
+    private async Task<List<LineaPresupuestada>> SinAsignarAsync(int? budgetId, MovimientosContables.Contexto c, CancellationToken ct)
+    {
+        if (budgetId is null || (c.SucursalId is null && c.CentroDeCostoId is null)) return [];
+        var q = db.BudgetLines.AsNoTracking().Where(l => l.BudgetId == budgetId && !l.IsDeleted);
+        if (c.SucursalId is { } sucursal) q = q.Where(l => l.BranchId == null || l.BranchId == sucursal);
+        if (c.CentroDeCostoId is { } centro) q = q.Where(l => l.CostCenterId == null || l.CostCenterId == centro);
+        if (c.Alcance.Restringido)
+        {
+            var permitidas = c.Alcance.Sucursales.ToList();
+            q = q.Where(l => l.BranchId == null || permitidas.Contains(l.BranchId.Value));
+        }
+        var conSucursal = c.SucursalId is not null;
+        var conCentro = c.CentroDeCostoId is not null;
+        q = q.Where(l => (conSucursal && l.BranchId == null) || (conCentro && l.CostCenterId == null));
+        return await q.Select(l => new LineaPresupuestada(l.AccountId, l.BranchId, l.CostCenterId, l.Month, l.Amount)).ToListAsync(ct);
+    }
+
+    private static IEnumerable<FilaExportable> SinAsignar(List<LineaPresupuestada> lineas, int mes, JerarquiaDelPlan plan) =>
+        lineas.GroupBy(l => l.AccountId)
+            .Select(g => (Cuenta: plan.PorId(g.Key), Mes: g.Where(l => l.Month == mes).Sum(l => l.Amount), Acum: g.Where(l => l.Month <= mes).Sum(l => l.Amount)))
+            .Where(x => x.Cuenta is not null && (x.Mes != 0m || x.Acum != 0m))
+            .OrderBy(x => x.Cuenta!.Code, StringComparer.Ordinal)
+            .Select(x => new FilaExportable([x.Cuenta!.Code, x.Cuenta.Name, x.Mes, null, null, null, x.Acum, null, null, null, null, null, x.Cuenta.PublicId], Seccion: SeccionSinAsignar));
 
     /// <summary>Si el movimiento entra en el ejecutado de su cuenta según los alcances de las líneas presupuestadas (todo, si no hay presupuesto).</summary>
     private static bool EntraEnElEjecutado(Dictionary<int, List<(int? BranchId, int? CostCenterId)>> alcances, Movimiento m)
