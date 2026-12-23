@@ -58,13 +58,13 @@ public static class CatalogoDeParametros
         [ParametrosDeInventario.Modulo, ParametrosTributarios.Modulo, ParametrosDeFacturacionElectronica.Modulo, ParametrosDeCartera.Modulo,
          Receipts.Parameters.ParametrosDeRecaudoYTesoreria.ModuloRecaudo, Receipts.Parameters.ParametrosDeRecaudoYTesoreria.ModuloTesoreria,
          Correo.ParametrosDeCorreo.Modulo, Transport.ParametrosDeTransporte.Modulo,
-         Accounting.ServiceInvoices.ParametrosDeFacturasDeServicios.Modulo];
+         Accounting.ServiceInvoices.ParametrosDeFacturasDeServicios.Modulo, Accounting.Budgeting.ParametrosDePresupuesto.Modulo];
 
     public static IReadOnlyList<DefinicionDeParametro> Todas { get; } =
         [.. ParametrosDeInventario.Definiciones, .. ParametrosTributarios.Definiciones, .. ParametrosDeFacturacionElectronica.Definiciones,
          .. ParametrosDeCartera.Definiciones, .. Receipts.Parameters.ParametrosDeRecaudoYTesoreria.Definiciones,
          .. Correo.ParametrosDeCorreo.Definiciones, .. Transport.ParametrosDeTransporte.Definiciones,
-         .. Accounting.ServiceInvoices.ParametrosDeFacturasDeServicios.Definiciones];
+         .. Accounting.ServiceInvoices.ParametrosDeFacturasDeServicios.Definiciones, .. Accounting.Budgeting.ParametrosDePresupuesto.Definiciones];
 
     /// <summary>
     /// Los módulos cuyas claves tienen su ruta y su permiso propios (feature 013, T43: Cartera; feature 015, T0042: Recaudo y Tesorería): la
@@ -75,6 +75,7 @@ public static class CatalogoDeParametros
         ParametrosDeCartera.Modulo, Receipts.Parameters.ParametrosDeRecaudoYTesoreria.ModuloRecaudo,
         Receipts.Parameters.ParametrosDeRecaudoYTesoreria.ModuloTesoreria,
         // Feature 039 (frente D): las facturas de servicios, con su pantalla en Contabilidad.
+        Accounting.Budgeting.ParametrosDePresupuesto.Modulo,
         Accounting.ServiceInvoices.ParametrosDeFacturasDeServicios.Modulo,
     };
 

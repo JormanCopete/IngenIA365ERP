@@ -94,7 +94,7 @@ else
                                 }
                                 @foreach (var (col, i) in visibles)
                                 {
-                                    <td class="@(col.EsNumerica ? "numero" : "")">@if (marcada && _elegida is null && i == visibles[0].Indice) { <MarcaDeFila /> }@(i < fila.Valores.Count ? TablaReporteDto.Texto(fila.Valores[i], col.Tipo) : "")</td>
+                                    <td class="@ClaseDe(col, fila)">@if (marcada && _elegida is null && i == visibles[0].Indice) { <MarcaDeFila /> }@(i < fila.Valores.Count ? TablaReporteDto.Texto(fila.Valores[i], col.Tipo) : "")</td>
                                 }
                             </tr>
                         }
@@ -254,6 +254,10 @@ else
         }
         return null;
     }
+
+    /// <summary>La celda de un estado (clave «estado») se pinta con el tono que trae la fila en «_tono»: ok, aviso o alerta. El texto siempre lo dice también.</summary>
+    private string ClaseDe(ColumnaReporteDto col, FilaReporteDto fila) =>
+        col.EsNumerica ? "numero" : col.Clave == "estado" && Oculto(Tabla!, fila, "_tono") is "ok" or "aviso" or "alerta" ? $"tono-{Oculto(Tabla!, fila, "_tono")}" : "";
 
     /// <summary>El texto visible de una columna por clave o, si no tiene clave, por nombre; nulo si no está.</summary>
     public static string? Valor(TablaReporteDto tabla, FilaReporteDto fila, string claveONombre)

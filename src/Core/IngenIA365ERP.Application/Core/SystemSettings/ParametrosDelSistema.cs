@@ -100,6 +100,14 @@ public sealed class ActualizarParametroCommandHandler(
         if (error is not null)
             return Result.Failure("Validation.TipoDeValor", error);
 
+        // Feature 036 (T400): las ventanas nuevas son una lista cerrada. Un código mal escrito no encendería nada y daría la ilusión
+        // de haberlo hecho; se rechaza diciendo cuáles valen.
+        if (parametro.SettingKey == Domain.Platform.VentanasNuevas.ClaveDelParametro
+            && Domain.Platform.VentanasNuevas.Desconocidos(request.Valor) is { Count: > 0 } desconocidos)
+            return Result.Failure("Validation.VentanasNuevas",
+                $"No hay ventana con el código {string.Join(", ", desconocidos)}. Los códigos son: "
+                + string.Join(", ", Domain.Platform.VentanasNuevas.Todas.Select(v => v.Codigo)) + ".");
+
         parametro.SettingValue = request.Valor;
         parametro.UpdatedBy = currentUser.UserName ?? "SYSTEM";
         await db.SaveChangesAsync(ct);

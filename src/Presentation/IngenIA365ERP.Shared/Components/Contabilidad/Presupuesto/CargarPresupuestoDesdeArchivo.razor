@@ -1,0 +1,253 @@
+@inject ContabilidadClient Contabilidad
+@inject InventarioClient Importaciones
+@inject INotificationService Notification
+@inject DescargaDeArchivos Descargas
+@* Feature 042: el presupuesto desde un archivo o pegado de Excel. «Revisar» no guarda y dice qué cambia; «Cargar» sólo se puede con la revisión sin
+   errores de lo mismo que se va a cargar. Lo pegado pasa por las mismas reglas: se manda como archivo. La usan las dos versiones de la ventana. *@
+<Boton Texto="Cargar desde archivo" Icono="e-icons e-upload-1" Deshabilitado="@(Estado.Sucio || Estado.Presupuesto is null)" title="@(Estado.Sucio ? "Guarde o deshaga sus cambios primero" : null)" AlPulsar="@AbrirAsync" />
+
+<Dialogo @bind-Visible="_visible" Titulo="@($"Cargar el presupuesto {Estado.Anio}")" Tamano="TamanoDeDialogo.XL" Error="@_error" Cerrable="@(!_trabajando)">
+    <ChildContent>
+        <div class="info-card">
+            <div class="toolbar">
+                <Boton Texto="Plantilla con las cuentas" TextoOcupado="Descargando…" Icono="e-icons e-download" AlPulsar="@(() => PlantillaAsync("accounts"))" />
+                @if (Estado.Lineas.Count > 0) { <Boton Texto="Plantilla con este presupuesto" TextoOcupado="Descargando…" Icono="e-icons e-download" AlPulsar="@(() => PlantillaAsync("budget"))" /> }
+                <Boton Texto="Plantilla vacía" TextoOcupado="Descargando…" Icono="e-icons e-download" AlPulsar="@(() => PlantillaAsync(null))" />
+                <Boton Texto="Guía en PDF" TextoOcupado="Descargando…" Icono="e-icons e-download" AlPulsar="@(async () => await GuardarAsync(await Contabilidad.GuiaDelArchivoDePresupuestoEnPdfAsync()))" />
+            </div>
+            @if (_guia is { } guia)
+            {
+                <details>
+                    <summary>Cómo se llena el archivo</summary>
+                    <ol>@foreach (var paso in guia.Steps) { <li>@paso</li> }</ol>
+                </details>
+            }
+        </div>
+        <div class="rejilla-campos">
+            <CampoLista TItem="OpcionDeLista<bool>" TValor="bool" Etiqueta="Qué hace el archivo" Obligatorio="true" Opciones="@Modos" Valor="@_reemplazar" ValorChanged="@(v => Cambiar(() => _reemplazar = v))"
+                        Nota="@(_reemplazar ? "Lo que no venga en el archivo se quita del presupuesto. La revisión muestra cuáles." : "Lo que no venga en el archivo queda como está.")" />
+            <CampoLista TItem="OpcionDeLista<bool>" TValor="bool" Etiqueta="De dónde vienen los datos" Obligatorio="true" Opciones="@Entradas" Valor="@_pegar" ValorChanged="@(v => Cambiar(() => { _pegar = v; Quitar(); }))" />
+        </div>
+        @if (_pegar)
+        {
+            <CampoNota Etiqueta="Pegue aquí las celdas copiadas de Excel" Renglones="6" Valor="@_pegado" ValorChanged="@(v => Cambiar(() => _pegado = v))"
+                       AlEscribir="@((string? v) => Cambiar(() => _pegado = v))"
+                       Nota="Con los títulos de la plantilla, o sin títulos: cuenta y total, o cuenta y los doce meses. Los valores van sin separador de miles." />
+        }
+        else
+        {
+            @* Al pulsarlo se vacía: el navegador no avisa si se vuelve a elegir el mismo nombre, que es lo normal al corregirlo. *@
+            <label class="campo">El archivo (.xlsx, .csv o .txt)
+                <InputFile @key="_vez" OnChange="@ElegirAsync" accept=".xlsx,.csv,.txt" onclick="this.value = null" disabled="@_trabajando" />
+            </label>
+            @if (_archivo is not null) { <p class="texto-tenue">Elegido: <b>@_archivo</b>. Si lo corrige, vuelva a elegirlo.</p> }
+        }
+
+        @if (_revision is { } r)
+        {
+            <div class="aviso @(r.Valid ? "aviso-ok" : "aviso-error")" role="status">
+                @if (r.Valid) { <text>Sin errores. Ya lo puede cargar.</text> }
+                else { <text>Hay @(r.TotalErrors == 1 ? "un error" : $"{r.TotalErrors} errores"): corríjalo y vuelva a revisar. No se guardó nada.</text> }
+            </div>
+            <p>
+                Nuevas <b>@Cuantas("New")</b> · cambiadas <b>@Cuantas("Changed")</b> · iguales <b>@Cuantas("Unchanged")</b> · se quitan <b>@Cuantas("Retired")</b> ·
+                total antes <b>@Pesos(_antes)</b>, después <b>@Pesos(_despues)</b>
+            </p>
+            @foreach (var e in r.Errors.Where(e => e.Row == 0)) { <div class="aviso aviso-error">@e.Message</div> }
+            @if (_cruzadas.Count > 0)
+            {
+                <div class="aviso aviso-alerta">Quedan con presupuesto de toda la empresa y además de una sucursal o centro, y los dos se suman: @string.Join(", ", _cruzadas.Take(10))@(_cruzadas.Count > 10 ? $" y {_cruzadas.Count - 10} más" : "").</div>
+            }
+            @if (r.RequiresReason)
+            {
+                <CampoNota Etiqueta="Motivo del cambio" Obligatorio="true" Maximo="200" Renglones="2" Valor="@_motivo" ValorChanged="@((string? v) => _motivo = v)" AlEscribir="@((string? v) => _motivo = v)"
+                           Nota="El presupuesto está aprobado: al cargar se crea una versión nueva." />
+            }
+            @if (_lineas.Count > 0)
+            {
+                <div class="toolbar">
+                    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Mostrar" Obligatorio="true" Opciones="@Estados" Valor="@_ver" ValorChanged="@(v => { _ver = v; _pagina = 1; })" />
+                    <Boton Texto="Revisión en Excel" TextoOcupado="Descargando…" Pequeno="true" Icono="e-icons e-export-excel" AlPulsar="@RevisionEnExcelAsync" />
+                </div>
+                <TablaDeDetalle Filas="@Filtradas.Skip((_pagina - 1) * _tamano).Take(_tamano)" SinFilas="Ninguna fila en ese estado." EnAlerta="@(l => l.Status is "Error" or "Retired")"
+                                Desplegada="@(l => l.Row is { } f && _mensajes.ContainsKey(f))">
+                    <ChildContent>
+                        <ColumnaDeDetalle TFila="LineaDePresupuestoRevisadaDto" Titulo="Fila" Ayuda="El número de la fila en el archivo" Valor="@(l => l.Row)" />
+                        <ColumnaDeDetalle TFila="LineaDePresupuestoRevisadaDto" Titulo="Resultado" Valor="@(l => NombreDe(l.Status))" />
+                        <ColumnaDeDetalle TFila="LineaDePresupuestoRevisadaDto" Titulo="Cuenta" Valor="@(l => $"{l.Account} {l.AccountName}")" />
+                        <ColumnaDeDetalle TFila="LineaDePresupuestoRevisadaDto" Titulo="Sucursal" Valor="@(l => l.Branch)" />
+                        <ColumnaDeDetalle TFila="LineaDePresupuestoRevisadaDto" Titulo="Centro" Valor="@(l => l.CostCenter)" />
+                        <ColumnaDeDetalle TFila="LineaDePresupuestoRevisadaDto" Titulo="Antes" Formato="FormatoDeColumna.Dinero" Valor="@(l => l.Before)" />
+                        <ColumnaDeDetalle TFila="LineaDePresupuestoRevisadaDto" Titulo="Después" Formato="FormatoDeColumna.Dinero" Valor="@(l => l.After)" />
+                    </ChildContent>
+                    <BajoLaFila Context="l">
+                        @foreach (var m in _mensajes[l.Row!.Value]) { <div class="kit-campo-error"><b>@m.Column</b>: @m.Message</div> }
+                    </BajoLaFila>
+                </TablaDeDetalle>
+                <PaginadorDeFilas Total="@Filtradas.Count" @bind-Pagina="_pagina" @bind-Tamano="_tamano" />
+            }
+        }
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cerrar" Deshabilitado="@_trabajando" AlPulsar="@(() => _visible = false)" />
+        <Boton Texto="Revisar" TextoOcupado="Revisando…" Variante="@(PuedeCargar ? VarianteDeBoton.Secundario : VarianteDeBoton.Principal)" Icono="e-icons e-check" Deshabilitado="@(!PuedeRevisar)" AlPulsar="@RevisarAsync" />
+        <Boton Texto="Cargar" TextoOcupado="Cargando…" Variante="@(PuedeCargar ? VarianteDeBoton.Principal : VarianteDeBoton.Secundario)" Icono="e-icons e-upload-1" Deshabilitado="@(!PuedeCargar)" AlPulsar="@CargarAsync" />
+    </Pie>
+</Dialogo>
+
+@code {
+    /// <summary>El tope del servidor.</summary>
+    private const long MaximoDeBytes = 16L * 1024 * 1024;
+
+    private static readonly OpcionDeLista<bool>[] Modos = [new(false, "Actualizar sólo lo que trae"), new(true, "Reemplazar todo el presupuesto")];
+    private static readonly OpcionDeLista<bool>[] Entradas = [new(false, "Un archivo"), new(true, "Pegar desde Excel")];
+    private static readonly OpcionDeLista<string>[] Estados =
+        [new("", "Todas"), new("Error", "Con error"), new("New", "Nuevas"), new("Changed", "Cambiadas"), new("Retired", "Las que se quitan"), new("Unchanged", "Iguales")];
+
+    [Parameter, EditorRequired] public EstadoDelPresupuesto Estado { get; set; } = default!;
+
+    private bool _visible, _trabajando, _reemplazar, _pegar;
+    private string? _error, _archivo, _pegado, _motivo;
+    private string _ver = "";
+    private byte[]? _contenido;
+    private int _vez, _pagina = 1, _tamano = MedidasDelKit.TamanoDePagina;
+    private GuiaDePlantillaDto? _guia;
+    private ResultadoDeImportacionDto? _revision;
+    private List<LineaDePresupuestoRevisadaDto> _lineas = [];
+    private List<string> _cruzadas = [];
+    private Dictionary<int, List<ErrorDeImportacionDto>> _mensajes = [];
+    private decimal _antes, _despues;
+    private string? _leida;
+    private ClaveDeOperacion _claveDeRevision = new(), _claveDeCarga = new();
+
+    private (string Nombre, byte[] Contenido)? Datos =>
+        _pegar ? PegadoDesdeExcel.ComoArchivo(_pegado) is { } bytes ? ("pegado-de-excel.txt", bytes) : null
+        : _archivo is { } a && _contenido is { } c ? (a, c) : null;
+
+    private bool PuedeRevisar => !_trabajando && Datos is not null;
+    private bool PuedeCargar => PuedeRevisar && _revision is { Valid: true } r && (!r.RequiresReason || !string.IsNullOrWhiteSpace(_motivo));
+    private List<LineaDePresupuestoRevisadaDto> Filtradas => _ver.Length == 0 ? _lineas : _lineas.Where(l => l.Status == _ver).ToList();
+    private int Cuantas(string estado) => _lineas.Count(l => l.Status == estado);
+    private static string Pesos(decimal v) => MedidasDelKit.TextoDe(v, FormatoDeColumna.Dinero);
+
+    private Dictionary<string, string> Campos => new() { ["year"] = Estado.Anio.ToString(), ["replaceAll"] = _reemplazar ? "true" : "false", ["revision"] = _leida ?? "" };
+
+    private async Task AbrirAsync()
+    {
+        _pegado = _motivo = null;
+        _pegar = _reemplazar = false;
+        Quitar();
+        _visible = true;
+        if (_guia is not null) return;
+        var guia = await Contabilidad.GuiaDelArchivoDePresupuestoAsync();
+        if (guia.IsSuccess) _guia = guia.Value;
+        else _error = guia.ErrorMessage ?? "No se pudo leer la guía de la plantilla.";
+    }
+
+    /// <summary>Lo revisado ya no es lo que se cargaría.</summary>
+    private void Cambiar(System.Action cambio)
+    {
+        cambio();
+        OlvidarLaRevision();
+        _claveDeRevision = new();
+        _claveDeCarga = new();
+    }
+
+    private void OlvidarLaRevision()
+    {
+        _revision = null;
+        _lineas = [];
+        _cruzadas = [];
+        _mensajes = [];
+        _pagina = 1;
+        _ver = "";
+        _leida = _error = null;
+    }
+
+    private void Quitar()
+    {
+        OlvidarLaRevision();
+        _archivo = null;
+        _contenido = null;
+        _vez++;
+    }
+
+    private async Task ElegirAsync(InputFileChangeEventArgs e)
+    {
+        Cambiar(() => { _archivo = null; _contenido = null; });
+        try
+        {
+            if (e.File.Size > MaximoDeBytes) { _error = "El archivo pesa más de 16 MB."; return; }
+            using var ms = new MemoryStream();
+            await e.File.OpenReadStream(MaximoDeBytes).CopyToAsync(ms);
+            _archivo = e.File.Name;
+            _contenido = ms.ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or JSException)
+        {
+            _error = "No se pudo leer el archivo: ciérrelo en Excel y vuelva a elegirlo.";
+        }
+    }
+
+    private Task RevisarAsync() => TrabajarAsync(async datos =>
+    {
+        var r = await Importaciones.RevisarPlantillaAsync(ContabilidadClient.RutaDelArchivoDePresupuesto, datos.Nombre, datos.Contenido, null, _claveDeRevision, campos: Campos);
+        _claveDeRevision = new();
+        if (r.ComoImportacion() is { } revision) Mostrar(revision);
+        else _error = r.ErrorMessage ?? "No se pudo revisar el archivo.";
+    });
+
+    private Task CargarAsync() => TrabajarAsync(async datos =>
+    {
+        var r = await Importaciones.AplicarPlantillaAsync(ContabilidadClient.RutaDelArchivoDePresupuesto, datos.Nombre, datos.Contenido, _motivo, _claveDeCarga, campos: Campos);
+        if (r is { IsSuccess: true, Value.Applied: true })
+        {
+            _claveDeCarga.Exito();
+            _visible = false;
+            await Notification.SuccessAsync("Presupuesto cargado.");
+            await Estado.CargarAsync(null);
+            return;
+        }
+        // Algo cambió desde la revisión: no se guardó nada y se ve qué fue. Se intenta otra vez después de revisar de nuevo.
+        if (r.ComoImportacion() is { } revision) Mostrar(revision);
+        else _error = r.ErrorMessage ?? "No se pudo cargar el archivo.";
+    });
+
+    private async Task TrabajarAsync(Func<(string Nombre, byte[] Contenido), Task> hacer)
+    {
+        if (Datos is not { } datos || _trabajando) return;
+        _trabajando = true;
+        _error = null;
+        try { await hacer(datos); }
+        finally { _trabajando = false; }
+    }
+
+    private void Mostrar(ResultadoDeImportacionDto revision)
+    {
+        OlvidarLaRevision();
+        _revision = revision;
+        _lineas = revision.ExtraComo<List<LineaDePresupuestoRevisadaDto>>("lines") ?? [];
+        _cruzadas = revision.ExtraComo<List<string>>("overlappedAccounts") ?? [];
+        _antes = revision.ExtraComo<decimal>("totalBefore");
+        _despues = revision.ExtraComo<decimal>("totalAfter");
+        _leida = revision.ExtraComo<string>("revision");
+        _mensajes = revision.Errors.Where(e => e.Row > 0).GroupBy(e => e.Row).ToDictionary(g => g.Key, g => g.ToList());
+        if (_mensajes.Count > 0) _ver = "Error";
+    }
+
+    private async Task RevisionEnExcelAsync()
+    {
+        if (Datos is { } d)
+            await GuardarAsync(await Importaciones.RevisionEnExcelAsync(ContabilidadClient.RutaDelArchivoDePresupuesto, d.Nombre, d.Contenido, null, new ClaveDeOperacion(), campos: Campos));
+    }
+
+    private async Task PlantillaAsync(string? contenido) => await GuardarAsync(await Contabilidad.PlantillaDePresupuestoAsync(Estado.Anio, contenido));
+
+    private async Task GuardarAsync(InvitationApiResult<ArchivoDescargado> r)
+    {
+        if (r is { IsSuccess: true, Value: { } archivo }) await Descargas.GuardarAsync(archivo.Nombre, archivo.TipoContenido, archivo.Contenido);
+        else await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo descargar el archivo.");
+    }
+
+    private static string NombreDe(string estado) => estado switch { "New" => "Nueva", "Changed" => "Cambia", "Unchanged" => "Igual", "Retired" => "Se quita", _ => "Con error" };
+}

@@ -147,6 +147,30 @@ public class PreferenciasHandlersTests
         (await handler.Handle(new GetMyPreferencesQuery(), CancellationToken.None)).Value!.EnterAvanza.Should().BeFalse();
     }
 
+    /// <summary>
+    /// Feature 036 (T400): las ventanas nuevas del usuario se guardan en la cooperativa activa y se leen sin las de otra; sin fila, ninguna;
+    /// un código que ya no exista se deja de lado.
+    /// </summary>
+    [Fact]
+    public async Task VentanasNuevas_SeGuardanEnLaCooperativa_YSeLeenSinLoQueNoExiste()
+    {
+        await using var db = TestAdminDbContext.Create();
+        var leer = new GetMyPreferencesQueryHandler(db, Contexto(Cooperativa), NullLogger<GetMyPreferencesQueryHandler>.Instance);
+
+        (await leer.Handle(new GetMyPreferencesQuery(), CancellationToken.None)).Value!.VentanasNuevas.Should().BeEmpty("sin fila, ninguna");
+
+        var guardado = await new SaveMyPreferencesCommandHandler(db, Contexto(Cooperativa)).Handle(
+            new SaveMyPreferencesCommand(new Dictionary<string, string?> { ["ui.ventanas-nuevas"] = "[\"personas\"]" }), CancellationToken.None);
+        guardado.IsSuccess.Should().BeTrue();
+        db.UserSettings.Single().TenantPublicId.Should().Be(Cooperativa);
+
+        db.UserSettings.Add(new UserSetting { CentralUserId = Usuario, TenantPublicId = OtraCooperativa, SettingKey = "ui.ventanas-nuevas", SettingValue = "[\"productos\"]" });
+        db.UserSettings.Single(s => s.TenantPublicId == Cooperativa).SettingValue = "[\"personas\",\"ya-no-existe\"]";
+        await db.SaveChangesAsync();
+
+        (await leer.Handle(new GetMyPreferencesQuery(), CancellationToken.None)).Value!.VentanasNuevas.Should().Equal("personas");
+    }
+
     [Fact]
     public async Task Leer_FavoritosCorruptos_DevuelveListaVaciaYNoRompe()
     {

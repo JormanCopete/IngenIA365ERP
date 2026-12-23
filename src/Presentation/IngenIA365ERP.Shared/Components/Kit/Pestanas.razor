@@ -1,0 +1,26 @@
+@* Feature 036 (etapa 3, T315): las pestañas del estándar sobre SfTab. Cada pestaña es un componente Pestana con su título. Una
+   pestaña se pinta la primera vez que se abre y luego se conserva: lo escrito en ella no se pierde al cambiar de pestaña. Con el
+   teclado, las flechas recorren los títulos y Enter abre la elegida (lo hace Syncfusion). Lo que no cabe pasa a un menú. Se enlaza con
+   @bind-Elegida (el índice, desde 0). *@
+<SfTab SelectedItem="@Elegida" SelectedItemChanged="@CambiarAsync" LoadOn="ContentLoad.Demand" OverflowMode="OverflowMode.Popup"
+       CssClass="kit-pestanas">
+    <TabItems>
+        @ChildContent
+    </TabItems>
+</SfTab>
+
+@code {
+    /// <summary>Las pestañas: componentes <see cref="Pestana"/>.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>La pestaña abierta, desde 0.</summary>
+    [Parameter] public int Elegida { get; set; }
+
+    [Parameter] public EventCallback<int> ElegidaChanged { get; set; }
+
+    private Task CambiarAsync(int elegida)
+    {
+        Elegida = elegida;
+        return ElegidaChanged.InvokeAsync(elegida);
+    }
+}

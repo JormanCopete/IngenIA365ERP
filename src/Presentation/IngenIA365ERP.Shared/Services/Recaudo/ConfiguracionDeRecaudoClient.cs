@@ -230,11 +230,14 @@ public sealed class ConfiguracionDeRecaudoClient(HttpClient http, CentralAuthCli
     public const string ModuloRecaudo = "RCD";
     public const string ModuloTesoreria = "TES";
     public const string ModuloContabilidad = "CNT";
+    /// <summary>El presupuesto (feature 042).</summary>
+    public const string ModuloPresupuesto = "PRE";
 
     private static string RutaDeParametros(string modulo) => modulo switch
     {
         ModuloTesoreria => "/api/treasury/parameters",
         ModuloContabilidad => $"{Contabilidad.FacturasDeServiciosClient.Ruta}/parameters",
+        ModuloPresupuesto => "/api/accounting/budgets/parameters",
         _ => $"{Base}/parameters",
     };
 

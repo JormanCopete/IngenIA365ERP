@@ -130,7 +130,8 @@ public static class ComparadorDeInformes
 
     private static FilaExportable EnCero(TablaExportable t, FilaExportable f) => f with
     {
-        Valores = f.Valores.Select((v, i) => v is decimal && EsDinero(t.Columnas[i].Tipo) ? 0m : v is string s ? s.Replace(Contrario, string.Empty) : v).ToList(),
+        // El semáforo del presupuesto habla de cifras que aquí quedaron en cero.
+        Valores = f.Valores.Select((v, i) => t.Columnas[i].Clave is "estado" or "efecto" or "_tono" ? null : v is decimal && EsDinero(t.Columnas[i].Tipo) ? 0m : v is string s ? s.Replace(Contrario, string.Empty) : v).ToList(),
     };
 
     // ----------------------------------------------------------------------------------------------------- cifras clave --

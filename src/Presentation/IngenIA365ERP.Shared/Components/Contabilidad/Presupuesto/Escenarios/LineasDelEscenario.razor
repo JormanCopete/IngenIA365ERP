@@ -1,0 +1,80 @@
+@* Los valores del escenario. Cada fila dice de dónde salió; abrirla muestra los doce meses y deja escribirlos a mano. *@
+@{ var lineas = Filtradas; }
+<div class="toolbar">
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Mostrar" Obligatorio="true" Opciones="@Estados" @bind-Valor="_ver" />
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Clase" Obligatorio="true" Opciones="@Clases" @bind-Valor="_clase" />
+</div>
+<TablaDeDatos TFila="LineaDeEscenarioDto" Filas="@lineas" SinFilas="@(Estado.Abierto!.Lines.Count == 0 ? "Calcule el escenario para ver sus valores." : "Ninguna cuenta con ese filtro.")" AlAbrir="@((LineaDeEscenarioDto l) => Abrir(l))">
+    <Columna Campo="@nameof(LineaDeEscenarioDto.AccountCode)" Titulo="Cuenta" Ancho="AnchoDeColumna.Corta" />
+    <Columna Campo="@nameof(LineaDeEscenarioDto.AccountName)" Titulo="Nombre" Ancho="AnchoDeColumna.Amplia" />
+    <Columna Campo="@nameof(LineaDeEscenarioDto.Alcance)" Titulo="Sucursal y centro" Ancho="AnchoDeColumna.Larga" Visible="@(Estado.Abierto!.Detail != OpcionesDeProyeccion.TodaLaEmpresa)" />
+    <Columna Campo="@nameof(LineaDeEscenarioDto.BaseAmount)" Titulo="Base del año" Formato="FormatoDeColumna.Dinero" />
+    <Columna Campo="@nameof(LineaDeEscenarioDto.Total)" Titulo="@Estado.Abierto!.Summary.Year.ToString()" Formato="FormatoDeColumna.Dinero" />
+    <Columna Campo="@nameof(LineaDeEscenarioDto.Diferencia)" Titulo="Diferencia" Formato="FormatoDeColumna.Dinero" />
+    <Columna Campo="@nameof(LineaDeEscenarioDto.Estado)" Titulo="Estado" Ancho="AnchoDeColumna.Corta" />
+    <Columna Campo="@nameof(LineaDeEscenarioDto.PublicId)" Titulo="Detalle" Ancho="AnchoDeColumna.Corta" Ordenable="false" Filtrable="false" EsClave="true">
+        <Boton Texto="Ver" Pequeno="true" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Abrir(context))" />
+    </Columna>
+</TablaDeDatos>
+<p><b>@lineas.Count</b> cuentas · total <b>@MedidasDelKit.TextoDe(lineas.Sum(l => l.Total), FormatoDeColumna.Dinero)</b></p>
+
+<Dialogo @bind-Visible="_visible" Titulo="@($"{_linea?.AccountCode} {_linea?.AccountName}")" Tamano="TamanoDeDialogo.L" Cargando="@Estado.Trabajo.Activa">
+    <ChildContent>
+        @if (_linea is { } l)
+        {
+            <p>@l.Explanation</p>
+            @if (l.Pending) { <div class="aviso aviso-alerta">Está por revisar: no pasa al presupuesto hasta que escriba sus valores.</div> }
+            <ValoresDelFormulario @ref="_valores">
+            <div class="rejilla-campos">
+                @for (var i = 0; i < _meses.Length; i++)
+                {
+                    var m = i;
+                    <CampoDinero @key="m" Etiqueta="@MesesDelPresupuesto.Corto(m)" SinCentavos="true" SoloLectura="@(!Editable)" Valor="@_meses[m]" ValorChanged="@((decimal? v) => _meses[m] = v)" />
+                }
+            </div>
+            </ValoresDelFormulario>
+            <p>Total <b>@MedidasDelKit.TextoDe(_meses.Sum(x => x ?? 0m), FormatoDeColumna.Dinero)</b> · calculado @MedidasDelKit.TextoDe(l.CalculatedTotal, FormatoDeColumna.Dinero) · base @MedidasDelKit.TextoDe(l.BaseAmount, FormatoDeColumna.Dinero)</p>
+        }
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cerrar" AlPulsar="@(() => _visible = false)" />
+        @if (Editable)
+        {
+            @if (_linea?.IsManual == true) { <Boton Texto="Volver a lo calculado" AlPulsar="@(() => GuardarAsync(null))" /> }
+            <Boton Texto="Guardar" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => GuardarAsync(_meses))" data-principal />
+        }
+    </Pie>
+</Dialogo>
+
+@code {
+    private static readonly OpcionDeLista<string>[] Estados = [new("", "Todas"), new("Por revisar", "Por revisar"), new("A mano", "Escritas a mano"), new("Calculado", "Calculadas")];
+    private static readonly OpcionDeLista<string>[] Clases = [new("", "Todas"), new("4", "4 · Ingresos"), new("5", "5 · Gastos"), new("6", "6 · Costos de ventas"), new("7", "7 · Costos de producción")];
+
+    [Parameter, EditorRequired] public EstadoDeLosEscenarios Estado { get; set; } = default!;
+    [Parameter] public bool Editable { get; set; }
+    /// <summary>Se ajustó un valor: los totales del escenario están en quien lo contiene.</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
+    private ValoresDelFormulario _valores = default!;
+    private bool _visible;
+    private string _ver = "", _clase = "";
+    private LineaDeEscenarioDto? _linea;
+    private decimal?[] _meses = new decimal?[12];
+
+    private List<LineaDeEscenarioDto> Filtradas => [.. Estado.Abierto!.Lines.Where(l => (_ver.Length == 0 || l.Estado == _ver) && l.AccountCode.StartsWith(_clase, StringComparison.Ordinal))];
+
+    private void Abrir(LineaDeEscenarioDto linea)
+    {
+        _linea = linea;
+        _meses = [.. linea.Amounts.Select(a => (decimal?)a)];
+        _visible = true;
+    }
+
+    private async Task GuardarAsync(decimal?[]? meses)
+    {
+        if (meses is not null && await _valores.FaltaCorregirAsync()) return;
+        if (!await Estado.AjustarAsync(_linea!.PublicId, meses is null ? null : [.. meses.Select(m => m ?? 0m)])) return;
+        _visible = false;
+        await AlCambiar.InvokeAsync();
+    }
+}

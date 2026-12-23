@@ -27,7 +27,7 @@ public class EjecucionPresupuestalBajoPresupuestoTests
     [Fact]
     public void La_pantalla_de_presupuesto_no_vuelve_a_pedir_la_ejecucion_al_centro_de_informes()
     {
-        var pantalla = File.ReadAllText(Path.Combine(Repositorio.Shared(), "Pages", "Contabilidad", "Presupuesto.razor"));
+        var pantalla = File.ReadAllText(Path.Combine(Repositorio.Shared(), "Components", "Contabilidad", "Presupuesto", "EjecucionDelPresupuesto.razor"));
 
         pantalla.Should().Contain("EjecucionPresupuestalAsync(").And.Contain("DescargarEjecucionPresupuestalAsync(");
         pantalla.Should().NotContain("Vistas.EjecucionPresupuestal", "esa vista exige Accounting.Reports.View, que la pantalla no pide")

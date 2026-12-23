@@ -1,0 +1,57 @@
+@using IngenIA365ERP.Shared.Services.Interfaz
+@inject InterruptorDeVentanas Interruptor
+@* Feature 036 (T400, T416): elige la versión de una ventana del piloto. Pregunta al interruptor por su código (VentanasNuevas) y pinta
+   Nueva, la hecha con el kit, si está encendida para la cooperativa o para el usuario; si no, lo de adentro, que es la versión de hoy.
+   Mientras no lo sabe pinta el indicador de espera, para que nadie alcance a escribir en la versión que no es. Pregunta después del
+   primer pintado, como dice el manual: en el prerender no hay sesión. Las dos versiones dibujan sobre la misma clase de estado, que
+   crea la página, así que cambiar de versión no cambia lo que se escribe ni cómo se guarda. Si preguntar falla, por lo que sea, vale
+   apagado y se pinta la versión de hoy (revisión del #505): la espera no se queda para siempre.
+
+       <VersionDeLaVentana Ventana="productos" Nueva="@Nueva">
+           ...la versión de hoy...
+       </VersionDeLaVentana>
+       private RenderFragment Nueva => @<ProductosConElKit Estado="@_estado" />; *@
+@if (_nueva is null)
+{
+    <IndicadorDeCarga Cargando="true" />
+}
+else if (_nueva.Value)
+{
+    @Nueva
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    /// <summary>El código de la ventana en <see cref="VentanasNuevas"/> («productos»).</summary>
+    [Parameter, EditorRequired] public string Ventana { get; set; } = "";
+
+    /// <summary>La versión con el kit.</summary>
+    [Parameter, EditorRequired] public RenderFragment? Nueva { get; set; }
+
+    /// <summary>La versión de hoy.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Ya se sabe cuál es y está pintada: la página que pone el cursor al abrir lo hace aquí (T436).</summary>
+    [Parameter] public EventCallback AlPintar { get; set; }
+
+    private bool? _nueva;
+
+    protected override async Task OnAfterRenderAsync(bool primera)
+    {
+        if (!primera) return;
+        try
+        {
+            _nueva = await Interruptor.EncendidaAsync(Ventana);
+        }
+        catch (Exception ex)
+        {
+            _nueva = false;
+            Console.Error.WriteLine($"[Interfaz] no se supo si «{Ventana}» va con el kit; se abre la versión de hoy: {ex.GetType().Name}: {ex.Message}");
+        }
+        StateHasChanged();
+        await AlPintar.InvokeAsync();
+    }
+}

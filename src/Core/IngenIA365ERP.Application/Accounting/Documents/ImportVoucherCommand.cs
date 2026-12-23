@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using FluentValidation;
 using IngenIA365ERP.Application.Accounting.Posting;
 using IngenIA365ERP.Application.Accounting.Reports;
@@ -38,7 +37,7 @@ public sealed class ImportVoucherCommandValidator : AbstractValidator<ImportVouc
     }
 }
 
-public sealed partial class ImportVoucherCommandHandler(
+public sealed class ImportVoucherCommandHandler(
     IApplicationDbContext db,
     EjecutorDeImportacion ejecutor,
     AccountingPoster poster,
@@ -169,7 +168,7 @@ public sealed partial class ImportVoucherCommandHandler(
             decimal? Importe(string columna) => Celda(columna, c =>
             {
                 var crudo = fila.Crudo(c);
-                if (crudo is not null && MilesAmbiguos().IsMatch(crudo))
+                if (crudo is not null && ImporteDePlano.EsAmbiguo(crudo))
                 {
                     fila.Error(c, ImportErrors.CellFormat, $"«{crudo}» no es claro: escríbalo sin separador de miles y con punto para los decimales (por ejemplo 150000.50).");
                     return null;
@@ -238,8 +237,4 @@ public sealed partial class ImportVoucherCommandHandler(
         "Header" => "archivo",
         _ => e.Field,
     };
-
-    /// <summary>«1.234» puede ser mil doscientos treinta y cuatro o uno con tres decimales: no se adivina.</summary>
-    [GeneratedRegex(@"^-?\d{1,3}([.,]\d{3})+([.,]\d+)?$")]
-    private static partial Regex MilesAmbiguos();
 }

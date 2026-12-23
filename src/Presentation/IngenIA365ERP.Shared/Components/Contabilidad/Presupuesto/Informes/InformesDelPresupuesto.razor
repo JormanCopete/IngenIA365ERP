@@ -1,0 +1,140 @@
+@inject NavigationManager Navigation
+@inject DescargaDeArchivos Descargas
+@implements IDisposable
+@* Feature 042, P3: los ocho informes del presupuesto. Qué informes hay y qué columnas tiene cada uno lo dice el servidor; qué opciones se ofrecen,
+   OpcionesDeInforme. Un clic en la cuenta abre su libro auxiliar del mismo período; en Desviaciones, su explicación. *@
+<div class="presupuesto-seccion">
+<FiltrosDeInforme Modelo="@Estado.Filtros" Aplicar="@ConsultarAsync" Ocupado="@Estado.Carga.Activa" MostrarFechas="false" MostrarTercero="false" MostrarDocumentoCruce="false"
+                  MostrarComprobante="false" MostrarNivel="true" MostrarIncluirCierre="false">
+    <ControlesFijos>
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Informe" Obligatorio="true" Opciones="@Estado.Catalogo.Select(i => new OpcionDeLista<string>(i.Key, i.Name)).ToList()"
+                    Valor="@Estado.Vista" ValorChanged="@Estado.CambiarVistaAsync" />
+        @if (O.UsaPeriodo(Estado.Vista))
+        {
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Desde" Obligatorio="true" Opciones="@MesesDelPresupuesto.Opciones" @bind-Valor="Estado.DesdeMes" />
+        }
+        @if (O.UsaCorte(Estado.Vista))
+        {
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="@(O.UsaPeriodo(Estado.Vista) ? "Hasta" : "Ejecutado hasta")" Obligatorio="true" Opciones="@MesesDelPresupuesto.Opciones" @bind-Valor="Estado.HastaMes" />
+        }
+    </ControlesFijos>
+</FiltrosDeInforme>
+
+<ValoresDelFormulario @ref="_valores">
+    <div class="presentacion-del-informe" role="group" aria-label="Opciones del informe">
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Presupuesto" Obligatorio="true" Opciones="@Versiones("La vigente")" @bind-Valor="Estado.Opciones.Version" />
+        @if (Estado.Vista == O.Comparativo)
+        {
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Contra" Obligatorio="true" Opciones="@Versiones("La versión anterior")" @bind-Valor="Estado.Opciones.Contra" />
+        }
+        @if (O.UsaCifra(Estado.Vista))
+        {
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Cifra" Obligatorio="true" Opciones="@Cifras" @bind-Valor="Estado.Opciones.Cifra" />
+        }
+        @if (Estado.Vista == O.PorDimension)
+        {
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Columnas por" Obligatorio="true" Opciones="@Dimensiones" @bind-Valor="Estado.Opciones.Por" />
+        }
+        @if (Estado.Vista == O.Cierre)
+        {
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Lo que falta, según" Obligatorio="true" Opciones="@Metodos" @bind-Valor="Estado.Opciones.Metodo" />
+        }
+        @if (Estado.Vista == O.AniosAnteriores)
+        {
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Años anteriores" Obligatorio="true" Opciones="@Cuantos" @bind-Valor="Estado.Opciones.Anios" />
+        }
+        @if (O.UsaMostrar(Estado.Vista))
+        {
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Mostrar" Obligatorio="true" Opciones="@Cuales" @bind-Valor="Estado.Opciones.Mostrar" />
+        }
+        @if (Estado.Vista == O.Desviaciones)
+        {
+            <CampoCantidad Etiqueta="Diferencia desde %" Decimales="2" Placeholder="El de la empresa" @bind-Valor="Estado.Opciones.MinimoPorcentaje" />
+            <CampoDinero Etiqueta="y desde pesos" SinCentavos="true" Placeholder="El de la empresa" @bind-Valor="Estado.Opciones.MinimoEnPesos" />
+        }
+        @if (O.UsaApertura(Estado.Vista))
+        {
+            <CampoCasilla Etiqueta="Sumar lo de antes de la apertura" Ayuda="Lo que la empresa ya había ejecutado en el año cuando entró al ERP. Sólo cuenta si el período empieza en enero." @bind-Valor="Estado.Opciones.ConApertura" />
+        }
+    </div>
+</ValoresDelFormulario>
+
+<PresentacionDelInforme Modelo="@Estado.Filtros" MostrarAcumulado="@O.UsaPeriodo(Estado.Vista)" MostrarComparacion="@(Estado.Vista == O.Ejecucion)" AlCambiar="@(() => ConsultarAsync(Estado.Filtros))" />
+
+<div class="page-header">
+    <p class="texto-tenue">@Estado.Informe?.Description</p>
+    <div class="toolbar">
+        <Boton Texto="@(Estado.Guardadas.Count == 0 ? "Vistas" : $"Vistas ({Estado.Guardadas.Count})")" Icono="e-icons e-bookmark" AlPulsar="@(() => _vistas = true)" />
+        @if (Estado.Informe is { Columns.Count: > 0 }) { <Boton Texto="Columnas" Icono="e-icons e-settings" AlPulsar="@(() => _columnas = true)" /> }
+        @if (Estado.Tabla is not null)
+        {
+            <PermissionGate Required="Accounting.Reports.Export">
+                @foreach (var (formato, nombre) in Formatos)
+                {
+                    <Boton Texto="@nombre" TextoOcupado="Descargando…" Icono="e-icons e-download" Deshabilitado="@Estado.Carga.Activa" AlPulsar="@(() => Estado.DescargarAsync(formato, Descargas))" />
+                }
+            </PermissionGate>
+        }
+    </div>
+</div>
+
+<IndicadorDeCarga Cargando="@Estado.Carga.Activa">
+    <TablaDeReporte Tabla="@Estado.Tabla" FilasClicables="true" EsClicable="@(f => Estado.RutaDelLibro(f) is not null)" FilaElegida="@Elegir" Paginar="true"
+                    TextoSinTabla="Elija el informe y pulse «Consultar»." TextoSinFilas="@(Estado.Vista == O.Desviaciones ? "Ninguna cuenta pasa los límites en este período." : "No hay nada que mostrar con estos filtros.")" />
+</IndicadorDeCarga>
+</div>
+
+<ColumnasDelInforme @bind-Visible="_columnas" Estado="@Estado" />
+<VistasDelInforme @bind-Visible="_vistas" Estado="@Estado" />
+<ExplicacionDeLaCuenta @bind-Visible="_explicar" Estado="@Estado" Fila="@_fila" />
+
+@code {
+    private static readonly (string Formato, string Nombre)[] Formatos = [("xlsx", "Excel"), ("pdf", "PDF"), ("docx", "Word")];
+    private static readonly OpcionDeLista<string>[] Cifras = [new("executed", "Ejecutado"), new("budget", "Presupuestado"), new("variance", "Diferencia")];
+    private static readonly OpcionDeLista<string>[] Dimensiones = [new("branch", "Sucursal"), new("cost-center", "Centro de costo")];
+    private static readonly OpcionDeLista<string>[] Metodos = [new("remaining", "Lo presupuestado"), new("trend", "La tendencia")];
+    private static readonly OpcionDeLista<int>[] Cuantos = [.. Enumerable.Range(1, 5).Select(n => new OpcionDeLista<int>(n, n.ToString()))];
+    private static readonly OpcionDeLista<string>[] Cuales =
+        [new("all", "Todas las cuentas"), new("budgeted", "Con presupuesto"), new("deviated", "Con atención o desviadas"), new("no-movement", "Sin ejecutar"), new("unbudgeted", "Sin presupuesto")];
+
+    [Parameter, EditorRequired] public EstadoDeLosInformes Estado { get; set; } = default!;
+    [Parameter, EditorRequired] public EstadoDelPresupuesto Presupuesto { get; set; } = default!;
+    [Parameter, EditorRequired] public EstadoDeLosEscenarios Escenarios { get; set; } = default!;
+
+    private ValoresDelFormulario _valores = default!;
+    private bool _columnas, _vistas, _explicar;
+    private FilaReporteDto? _fila;
+
+    // Consultan también las ventanas de columnas, vistas y explicación: sin escuchar el trabajo, el velo y los botones se quedaban como al empezar.
+    private void Repintar() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Estado.Carga.Cambio -= Repintar;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Estado.Carga.Cambio += Repintar;
+        await Task.WhenAll(Estado.IniciarAsync(), Escenarios.AnioLeido == Presupuesto.Anio ? Task.CompletedTask : Escenarios.CargarAsync());
+        if (Estado.Tabla is null) await Estado.ConsultarAsync();
+    }
+
+    private async Task ConsultarAsync(FiltrosDeInformeModelo f)
+    {
+        if (await _valores.FaltaCorregirAsync("No se consultó")) return;
+        // El panel devuelve los filtros; la unidad y la comparación son las que se ven arriba.
+        Estado.Filtros = PresentacionContable.Con(f, Estado.Filtros);
+        await Estado.ConsultarAsync();
+    }
+
+    private List<OpcionDeLista<string>> Versiones(string porDefecto) =>
+    [
+        new("", porDefecto),
+        .. (Presupuesto.Presupuesto?.Versions ?? []).OrderByDescending(v => v.Version).Select(v => new OpcionDeLista<string>(v.Version.ToString(), $"Versión {v.Version}")),
+        .. (Escenarios.Lista?.Scenarios ?? []).Select(e => new OpcionDeLista<string>(e.PublicId.ToString(), $"Escenario {e.Name}")),
+    ];
+
+    private void Elegir(FilaReporteDto fila)
+    {
+        if (Estado.VistaConsultada == O.Desviaciones && Estado.Cuenta(fila) is not null) (_fila, _explicar) = (fila, true);
+        else if (Estado.RutaDelLibro(fila) is { } ruta) Navigation.NavigateTo(ruta);
+    }
+}

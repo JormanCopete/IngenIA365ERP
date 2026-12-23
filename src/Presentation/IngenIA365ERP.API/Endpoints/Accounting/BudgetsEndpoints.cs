@@ -29,6 +29,9 @@ public class BudgetsEndpoints : ICarterModule
     public sealed record DistribuirPresupuestoRequest(Guid AccountPublicId, Guid? BranchPublicId, Guid? CostCenterPublicId,
         decimal Total, string Mode, IReadOnlyList<decimal>? Values, string? Reason);
 
+    /// <summary>Cuerpo de <c>PATCH /{year}/lines</c> (feature 042): sólo las filas que cambiaron y la revisión leída.</summary>
+    public sealed record GuardarCambiosRequest(string? Revision, IReadOnlyList<BudgetLineInput>? Changes, string? Reason);
+
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/accounting/budgets")
@@ -57,11 +60,19 @@ public class BudgetsEndpoints : ICarterModule
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .RequirePermission("Accounting.Budget.Manage");
 
-        group.MapPost("/{year:int}/approve", async (int year, ISender sender, CancellationToken ct) =>
-                await sender.Send(new ApproveBudgetCommand(year), ct))
-            .WithName("Accounting_Budgets_Approve")
+        // Feature 042: guardar sólo lo que cambió. Si otra persona guardó después de leer, 409 Concurrency.BudgetChanged.
+        group.MapPatch("/{year:int}/lines", async (int year, GuardarCambiosRequest body, ISender sender, CancellationToken ct) =>
+                await sender.Send(new SaveBudgetLinesCommand(year, body.Revision ?? string.Empty, body.Changes ?? [], body.Reason), ct))
+            .WithName("Accounting_Budgets_SaveLines")
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .RequirePermission("Accounting.Budget.Manage");
+
+        // Feature 042 (D-03): aprobar tiene su propio permiso; al desplegar lo reciben los roles que ya tenían Manage.
+        group.MapPost("/{year:int}/approve", async (int year, [FromQuery] string? revision, ISender sender, CancellationToken ct) =>
+                await sender.Send(new ApproveBudgetCommand(year, revision), ct))
+            .WithName("Accounting_Budgets_Approve")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission("Accounting.Budget.Approve");
 
         // adjustPercent en puntos porcentuales (5 = +5 %); sin él, copia tal cual.
         group.MapPost("/{year:int}/copy-from/{previousYear:int}", async (int year, int previousYear, [FromQuery] decimal? adjustPercent, ISender sender, CancellationToken ct) =>

@@ -1,0 +1,64 @@
+@inject ContabilidadClient Contabilidad
+@* Feature 042: de entrada, cómo va el año. Son los mismos informes, con menos renglones: aquí no se calcula nada. *@
+<div class="presupuesto-seccion">
+@if (Presupuesto.Presupuesto is { } p)
+{
+    <div class="toolbar">
+        <div class="info-card">
+            <span class="label">Presupuesto @Presupuesto.Anio</span>
+            <strong>@(p.Existe ? $"v{p.Version} · {(p.SubmittedAt is null ? p.EstadoTexto : "Enviado para aprobación")}" : "Sin presupuesto")</strong>
+            @if (p.SubmittedAt is not null) { <span class="texto-tenue">Lo envió @p.SubmittedBy</span> }
+        </div>
+        <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Hasta" Obligatorio="true" Opciones="@MesesDelPresupuesto.Opciones" Valor="@_mes" ValorChanged="@(m => { _mes = m; return LeerAsync(); })" />
+        @if (p.Version > 1) { <Boton Texto="Qué cambió con la versión anterior" Icono="e-icons e-changes-track" AlPulsar="@(() => AbrirInforme.InvokeAsync(O.Comparativo))" /> }
+    </div>
+}
+@if (_error is not null) { <p class="aviso aviso-alerta">@_error</p> }
+<IndicadorDeCarga Cargando="@_carga.Activa">
+    <h4>Cómo va el año</h4>
+    <TablaDeReporte Tabla="@_ejecucion" MostrarTitulo="false" MostrarNotas="false" TextoSinTabla="" TextoSinFilas="Sin presupuesto ni movimientos en este período." />
+    <h4>Cómo terminaría</h4>
+    <TablaDeReporte Tabla="@_cierre" MostrarTitulo="false" MostrarNotas="false" TextoSinTabla="" TextoSinFilas="Sin presupuesto ni movimientos en este período." />
+    <div class="page-header">
+        <h4>Lo que pide atención</h4>
+        <Boton Texto="@(_desviadas > Cuantas ? $"Ver las {_desviadas}" : "Ver el informe")" Pequeno="true" AlPulsar="@(() => AbrirInforme.InvokeAsync(O.Desviaciones))" />
+    </div>
+    <TablaDeReporte Tabla="@_desviaciones" MostrarTitulo="false" MostrarNotas="false" TextoSinTabla="" TextoSinFilas="Ninguna cuenta pasa los límites." />
+</IndicadorDeCarga>
+</div>
+
+@code {
+    private const int Cuantas = 10;
+
+    [Parameter, EditorRequired] public EstadoDelPresupuesto Presupuesto { get; set; } = default!;
+    /// <summary>Abre un informe completo en la pestaña Informes.</summary>
+    [Parameter] public EventCallback<string> AbrirInforme { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private TablaReporteDto? _ejecucion, _cierre, _desviaciones;
+    private int _mes, _anioLeido, _desviadas;
+    private string? _error, _revisionLeida;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (Presupuesto.Presupuesto is null) return Task.CompletedTask;
+        // Del año en curso, el último mes terminado; de otro, el año completo.
+        if (_anioLeido != Presupuesto.Anio) _mes = Presupuesto.Anio == DateTime.Today.Year ? Math.Max(1, DateTime.Today.Month - 1) : 12;
+        return _anioLeido == Presupuesto.Anio && _revisionLeida == Presupuesto.Presupuesto?.Revision ? Task.CompletedTask : LeerAsync();
+    }
+
+    private async Task LeerAsync()
+    {
+        (_anioLeido, _revisionLeida, _error) = (Presupuesto.Anio, Presupuesto.Presupuesto?.Revision, null);
+        using var carga = _carga.Iniciar();
+        var periodo = $"from={_anioLeido}-01-01&to={new DateOnly(_anioLeido, _mes, DateTime.DaysInMonth(_anioLeido, _mes)):yyyy-MM-dd}";
+        var ejecucion = Contabilidad.InformeDePresupuestoAsync(O.Ejecucion, $"{periodo}&level=1");
+        var cierre = Contabilidad.InformeDePresupuestoAsync(O.Cierre, $"{periodo}&level=1&columns=presupuesto-anual,cierre,diferencia,estado,efecto");
+        var desviaciones = Contabilidad.InformeDePresupuestoAsync(O.Desviaciones, $"{periodo}&show=deviated");
+        await Task.WhenAll(ejecucion, cierre, desviaciones);
+        (_ejecucion, _cierre) = (ejecucion.Result.Value, cierre.Result.Value);
+        _desviadas = desviaciones.Result.Value?.Filas.Count ?? 0;
+        _desviaciones = desviaciones.Result.Value is { } t ? t with { Filas = [.. t.Filas.Take(Cuantas)] } : null;
+        _error = new[] { ejecucion.Result, cierre.Result, desviaciones.Result }.FirstOrDefault(r => !r.IsSuccess) is { } fallo ? fallo.ErrorMessage ?? "No se pudo leer el resumen." : null;
+    }
+}

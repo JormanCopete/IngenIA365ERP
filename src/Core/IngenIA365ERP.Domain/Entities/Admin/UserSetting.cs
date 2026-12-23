@@ -185,6 +185,12 @@ public static class UserSettingKeys
     public const string ComprobanteTamanoDeBotones = "contabilidad.comprobante.tamano-de-botones";
 
     /// <summary>
+    /// Feature 036 (T400): las ventanas del piloto que este usuario ve con la versión nueva de la interfaz en esta cooperativa, JSON con los
+    /// códigos de <see cref="Platform.VentanasNuevas"/>; sin fila = ninguna (se suman a las que encienda la cooperativa).
+    /// </summary>
+    public const string VentanasNuevas = "ui.ventanas-nuevas";
+
+    /// <summary>
     /// Feature 037 (2026-12-19): las vistas guardadas del «Auxiliar por usuario y módulo», JSON <c>[{nombre, consulta}]</c> con hasta
     /// <see cref="Accounting.AuxiliarPorUsuario.MaximoDeVistas"/> vistas; la consulta sólo con las claves de
     /// <see cref="Accounting.AuxiliarPorUsuario.ClavesDeVista"/> (sin fechas). Sin fila = ninguna.
@@ -201,7 +207,7 @@ public static class UserSettingKeys
         {
             PaginaInicio, Favoritos, Accesos, Tablero, ColumnasEstadoDeCuenta, ColumnasLibroAuxiliar, LibroAuxiliarSoloMovimiento, LibroAuxiliarMovimientosPorCuenta, LibroAuxiliarTamanoDeLetra,
             TamanoTextoEstadoDeCuenta, DecimalesEstadoDeCuenta, ColumnasHojaEstadoDeCuenta, HojaEstadoDeCuenta, ImpresionReciboCaja, BalanceDePruebaPresentacion, ColumnasComprobantes,
-            VistasAuxiliarPorUsuario,
+            VentanasNuevas, VistasAuxiliarPorUsuario,
             InformesContablesUnidad, InformesContablesAcumulado, InformesContablesComparar, EstadosFinancierosComparar,
             ComprobanteColumnas, ComprobanteDetalle, ComprobanteAnchoDeCampos, ComprobanteTamanoDeLetra, ComprobanteTamanoDeBotones,
         };

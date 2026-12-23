@@ -1,0 +1,30 @@
+@* Feature 036 (etapa 3, T313): una columna de ArbolDeDatos, igual que Columna en la tabla de datos: Campo con nameof, Formato decide
+   cómo se ve y hacia dónde se alinea, sin ancho escrito, y un contenido propio con Context para lo que no es un texto. *@
+@typeparam TFila
+
+<TreeGridColumn Field="@Campo" HeaderText="@Titulo" Format="@MedidasDelKit.FormatoDe(Formato)"
+                TextAlign="@(MedidasDelKit.EsNumerica(Formato) ? TextAlign.Right : TextAlign.Left)" AllowSorting="@Ordenable"
+                AllowFiltering="@Filtrable" Visible="@Visible" IsPrimaryKey="@EsClave" Template="@Plantilla" />
+
+@code {
+    /// <summary>El nombre de la propiedad de la fila: <c>nameof(Fila.Nombre)</c>.</summary>
+    [Parameter, EditorRequired] public string Campo { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+
+    [Parameter] public FormatoDeColumna Formato { get; set; }
+
+    [Parameter] public bool Ordenable { get; set; } = true;
+
+    [Parameter] public bool Filtrable { get; set; } = true;
+
+    [Parameter] public bool Visible { get; set; } = true;
+
+    /// <summary>La columna que identifica la fila.</summary>
+    [Parameter] public bool EsClave { get; set; }
+
+    /// <summary>Un contenido propio en vez del valor.</summary>
+    [Parameter] public RenderFragment<TFila>? ChildContent { get; set; }
+
+    private RenderFragment<object>? Plantilla => ChildContent is null ? null : fila => ChildContent((TFila)fila);
+}

@@ -131,6 +131,12 @@ public static class DependencyInjection
         // Feature 009: el contrato de contabilizacion (unico camino al libro) y la elegibilidad
         // de cuentas que parametrizan los demas modulos (FR-016).
         services.AddScoped<Accounting.Posting.AccountingPoster>();
+        // Feature 042: proyección del presupuesto.
+        services.AddScoped<Accounting.Budgets.Reports.ConfiguracionDePresupuesto>();
+        services.AddScoped<Accounting.Budgets.FollowUp.GuardaDelPresupuesto>();
+        services.AddScoped<Common.Integration.Payroll.IParametrosLegalesPorAnio, Payroll.LegalParameters.ParametrosLegalesPorAnio>();
+        services.AddScoped<Accounting.Budgets.Projection.SupuestosPublicados>();
+        services.AddScoped<Accounting.Budgets.Projection.ArmadoDeEscenario>();
         // Feature 012 (T21, T070-T071): el unico lector de parametros con vigencia (memoriza por peticion) y los
         // dos ganchos del alta, vacios hasta que Inventario los implemente (US1 T226, US3 T286).
         services.AddScoped<Common.Parameters.ILectorDeParametros, Common.Parameters.LectorDeParametros>();
