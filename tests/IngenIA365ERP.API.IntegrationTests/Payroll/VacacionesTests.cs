@@ -70,15 +70,18 @@ public class VacacionesTests(CentralIdentityApiFixture fx)
         lunesAViernes.GetProperty("skipped").EnumerateArray().Count(s => s.GetProperty("reason").GetString() == "Saturday").Should().Be(2, "31-10 y 07-11");
 
         // --- compensación por encima del máximo: 422 con el máximo permitido (FR-016) ---
-        var excedida = await NominaE2E.EnviarAsync(http, admin, HttpMethod.Post, "/api/payroll/settlements/vacations", new { employeePublicId = empleadoId, kind = "Compensation", compensationDays = 12 });
+        // El máximo crece con lo causado hasta hoy: se pide un día más de lo que hoy cabe, no una cifra fija.
+        var saldoDeHoy = await NominaE2E.GetAsync(http, admin, $"/api/payroll/vacations/employees/{empleadoId}/balance?asOf={DateTime.Today:yyyy-MM-dd}");
+        var pedidos = (int)Math.Floor(saldoDeHoy.GetProperty("maxCompensableDays").GetDecimal()) + 1;
+        var excedida = await NominaE2E.EnviarAsync(http, admin, HttpMethod.Post, "/api/payroll/settlements/vacations", new { employeePublicId = empleadoId, kind = "Compensation", compensationDays = pedidos });
         excedida.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, $"«{await excedida.Content.ReadAsStringAsync()}»");
         var sobre = await NominaE2E.LeerAsync(excedida);
         sobre.GetProperty("code").GetString().Should().Be("Payroll.Vacation.CompensationOverMax");
         var datos = sobre.GetProperty("data");
-        datos.GetProperty("requestedDays").GetDecimal().Should().Be(12m);
+        datos.GetProperty("requestedDays").GetDecimal().Should().Be(pedidos);
         datos.GetProperty("policyCode").GetString().Should().Be("VACACIONES_COMPENSABLE_PCT");
         datos.GetProperty("maxDays").GetDecimal().Should().Be(datos.GetProperty("accruedDays").GetDecimal() / 2m, "50 % de lo causado al corte (hoy), VACACIONES_COMPENSABLE_PCT");
-        datos.GetProperty("maxDays").GetDecimal().Should().BeLessThan(12m);
+        datos.GetProperty("maxDays").GetDecimal().Should().BeLessThan(pedidos);
 
         // --- registrar el disfrute: movimiento + corrida Vacation en borrador, en una acción ---
         // 27-01 a 09-02-2027: 14 calendario, 12 hábiles de lunes a sábado (saltan los domingos 31-01 y 07-02), cubre enero y febrero.
