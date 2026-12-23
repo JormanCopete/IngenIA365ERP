@@ -35,7 +35,7 @@ public class NominaElectronicaTests(CentralIdentityApiFixture fx)
         (await NominaE2E.EnviarAsync(http, ctx.TokenSoloLectura, HttpMethod.Put, $"{Ruta}/settings", ajustes)).StatusCode.Should().Be(HttpStatusCode.NotFound, "sin permiso");
 
         // --- un empleado con la ficha completa, en su plan, con octubre de 2027 aprobado y pagado ---
-        var (empleado, corrida) = await OctubrePagadoAsync(http, admin);
+        var (empleado, corrida, _) = await MesPagadoAsync(http, admin, new DateTime(2027, 10, 1), "NELE2E");
 
         var mes = await NominaE2E.GetAsync(http, admin, $"{Ruta}/2027/10");
         mes.GetProperty("enabled").GetBoolean().Should().BeFalse();
@@ -87,7 +87,8 @@ public class NominaElectronicaTests(CentralIdentityApiFixture fx)
         (await NominaE2E.CodigoDeErrorAsync(r)).Should().Be(codigo);
     }
 
-    private static async Task<(Guid Empleado, Guid Corrida)> OctubrePagadoAsync(HttpClient http, string token)
+    /// <summary>Un empleado con la ficha completa salvo el municipio, en un plan propio, con el mes aprobado y pagado. Lo usa también el recorrido de navegador.</summary>
+    public static async Task<(Guid Empleado, Guid Corrida, string Documento)> MesPagadoAsync(HttpClient http, string token, DateTime mes, string codigoDePlan)
     {
         async Task<JsonElement> Crear(string ruta, object cuerpo)
         {
@@ -96,9 +97,9 @@ public class NominaElectronicaTests(CentralIdentityApiFixture fx)
             return await NominaE2E.LeerAsync(r);
         }
 
-        var ejercicio = await NominaE2E.EnviarAsync(http, token, HttpMethod.Post, "/api/accounting/periods/years", new { year = 2027 });
+        var ejercicio = await NominaE2E.EnviarAsync(http, token, HttpMethod.Post, "/api/accounting/periods/years", new { year = mes.Year });
         ejercicio.StatusCode.Should().BeOneOf([HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.Conflict, HttpStatusCode.UnprocessableEntity]);
-        var plan = (await Crear("/api/payroll/plans", new { code = "NELE2E", name = "Plan nómina electrónica e2e", periodicity = "Monthly" })).GetProperty("publicId").GetGuid();
+        var plan = (await Crear("/api/payroll/plans", new { code = codigoDePlan, name = $"Plan nómina electrónica {codigoDePlan}", periodicity = "Monthly" })).GetProperty("publicId").GetGuid();
         var documento = (800_000_000 + Random.Shared.Next(1, 99_999_999)).ToString();
         var persona = (await Crear("/api/core/people", new
         {
@@ -111,12 +112,12 @@ public class NominaElectronicaTests(CentralIdentityApiFixture fx)
             dian = new { contractTypeDian = 2 },
         })).GetGuid();
         var periodo = (await Crear("/api/payroll/pay-periods",
-            new { planPublicId = plan, startDate = new DateTime(2027, 10, 1), endDate = new DateTime(2027, 10, 31), description = "Octubre 2027 (e2e)", statusMessage = string.Empty })).GetGuid();
+            new { planPublicId = plan, startDate = mes, endDate = mes.AddMonths(1).AddDays(-1), description = $"Mes {mes:MM/yyyy} (e2e)", statusMessage = string.Empty })).GetGuid();
         var corrida = (await NominaE2E.CalcularAsync(http, token, periodo)).GetProperty("runPublicId").GetGuid();
         await NominaE2E.AprobarAsync(http, token, corrida);
         var pago = await NominaE2E.EnviarAsync(http, token, HttpMethod.Post, $"/api/payroll/runs/{corrida}/payments",
-            new { employeePublicIds = (Guid[]?)null, paidAt = "2027-10-29T15:00:00", method = "Cash", reference = (string?)null });
+            new { employeePublicIds = (Guid[]?)null, paidAt = $"{mes:yyyy-MM}-28T15:00:00", method = "Cash", reference = (string?)null });
         pago.StatusCode.Should().Be(HttpStatusCode.OK, await pago.Content.ReadAsStringAsync());
-        return (empleado, corrida);
+        return (empleado, corrida, documento);
     }
 }
