@@ -632,12 +632,16 @@ public static class ManualCatalogo
                 P("Contabilidad → Presupuesto", "Elegí el año. Se ve la versión vigente y su estado (borrador, aprobado).", "/contabilidad/presupuesto", "Abrir Presupuesto"),
                 P("Cargar las cuentas", "«Agregar cuenta de movimiento» (sólo cuentas de último nivel; opcionalmente sucursal y centro) y escribí las doce cuotas. «Distribuir» reparte un total por igual, por porcentajes o con valores a mano. «Copiar del año anterior» trae el vigente del año pasado ajustado en un porcentaje."),
                 P("Guardar y aprobar", "El borrador se corrige en su sitio. «Aprobar» lo fija; desde entonces cada cambio pide un motivo y crea la versión siguiente, y la anterior queda como reemplazada. «Versiones» muestra el historial y permite ver cualquiera."),
-                P("Seguir la ejecución", "Pestaña «Ejecución»: mes, nivel y filtros. Presupuestado, ejecutado, variación y porcentaje del mes y acumulado por cuenta, comparado con la versión vigente y con la inicial. Un clic en la cuenta abre su libro auxiliar del mes.", "/contabilidad/presupuesto?pestana=ejecucion", "Abrir Ejecución"),
+                P("Desde un archivo", "«Cargar desde archivo» revisa el Excel fila por fila sin guardar nada. Puede actualizar las cuentas que trae o reemplazar todo."),
+                P("Proyectar", "Pestaña «Escenarios»: parte de lo ejecutado en los años anteriores (o de un histórico cargado desde archivo) y lo aumenta con el IPC, el salario mínimo o un porcentaje, según la cuenta. Cada valor dice cómo se calculó. «Pasar al presupuesto» lo lleva al borrador."),
+                P("Seguir la ejecución", "Pestaña «Informes»: ejecución, mes a mes, desviaciones, proyección de cierre, años anteriores, por sucursal o centro, comparativo y el aprobado para el consejo. Escoja las columnas y guárdelas como una vista. Un clic en la cuenta abre su libro auxiliar del mismo período.", "/contabilidad/presupuesto?pestana=informes", "Abrir Informes"),
+                P("Explicar una desviación", "En el informe «Desviaciones», un clic en la cuenta deja escribir por qué se salió. La explicación sale en el informe y en el archivo."),
+                P("Trabajar por áreas (opcional)", "En «Configurar» se encienden los responsables: cada uno cambia sólo sus cuentas, el presupuesto se envía y quien aprueba lo aprueba o lo devuelve con un motivo.", "/contabilidad/presupuesto/configuracion", "Abrir Configuración"),
             ],
-            ["presupuesto", "ejecucion", "variacion", "anual", "version", "aprobar", "distribuir", "copiar"], ["Cooperativa activa.", "Contabilidad iniciada y el ejercicio abierto en Períodos.", "Permiso Budget.View (consultar) o Budget.Manage (guardar, aprobar)."],
+            ["presupuesto", "ejecucion", "variacion", "anual", "version", "aprobar", "distribuir", "copiar", "proyectar", "escenario", "ipc", "salario minimo", "desviaciones", "responsables"], ["Cooperativa activa.", "Contabilidad iniciada y el ejercicio abierto en Períodos.", "Permisos del presupuesto: ver, elaborar, cargar archivos, aprobar y configurar; cada uno se da por aparte."],
             // El slug del auxiliar es el de su ruta («contabilidad-libro-auxiliar»); «libro-auxiliar» a secas
             // no existía y Tema.razor descartaba el enlace en silencio hasta el 2026-09-20.
-            ["plan-de-cuentas", "contabilidad-periodos", "contabilidad-libro-auxiliar"], ["/contabilidad/presupuesto"], TipoDeTema.Proceso));
+            ["plan-de-cuentas", "contabilidad-periodos", "contabilidad-libro-auxiliar"], ["/contabilidad/presupuesto", "/contabilidad/presupuesto/configuracion"], TipoDeTema.Proceso));
 
         // Feature 009 E2 (US5): las consultas e informes contables, en su módulo. El Centro de Reportes sólo enlaza.
         t.Add(Consulta("/contabilidad/libro-auxiliar", "Libro auxiliar", Modulos.Contabilidad,

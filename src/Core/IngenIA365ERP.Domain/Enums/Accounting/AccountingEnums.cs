@@ -62,6 +62,21 @@ public enum SignConvention { SingleAmountDebitPositive = 1, SingleAmountCreditPo
 
 public enum BudgetStatus { Draft = 1, Approved = 2, Superseded = 3 }
 
+/// <summary>De dónde salió un valor del presupuesto (feature 042): digitado, cargado de un archivo, copiado de otro año o proyectado.</summary>
+public enum BudgetLineOrigin
+{
+    Typed = 1,
+    File = 2,
+    Copy = 3,
+    Projection = 4,
+}
+
+/// <summary>Qué hace subir una cuenta de un año a otro (feature 042).</summary>
+public enum BudgetFactor { None = 0, Ipc = 1, MinimumWage = 2, TransportAllowance = 3, Uvt = 4 }
+
+/// <summary>Con qué detalle se proyecta: toda la empresa, por sucursal, o por sucursal y centro.</summary>
+public enum BudgetDetail { Company = 1, Branch = 2, BranchAndCenter = 3 }
+
 public enum CertificateStatus { Current = 1, Outdated = 2, Voided = 3 }
 
 /// <summary>

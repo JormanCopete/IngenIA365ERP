@@ -147,7 +147,8 @@ public class RepartoDePermisosTests
         // RegulatoryIndicators.View/Manage).
         // Feature 039 (frente D): +5 de las facturas de servicios (ServiceInvoices.View/Create/Confirm/Void/Configure).
         // Feature 038: +1, Vouchers.Import.
-        AccountingPermissionCatalogSeeder.Catalog.Should().HaveCount(46);
+        // Feature 042: +3, Budget.Import, Budget.Approve y Budget.Configure.
+        AccountingPermissionCatalogSeeder.Catalog.Should().HaveCount(49);
         AccountingPermissionCatalogSeeder.Catalog.Should().OnlyContain(p => p.Resource.StartsWith("Accounting."));
     }
 

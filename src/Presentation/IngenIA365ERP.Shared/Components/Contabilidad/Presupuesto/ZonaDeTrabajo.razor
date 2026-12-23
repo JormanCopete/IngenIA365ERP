@@ -1,0 +1,25 @@
+@implements IDisposable
+@* Feature 042: el indicador de carga de lo que hace una clase de estado compartida. Escucha el trabajo y se repinta sola, con su contenido, al
+   empezar y al terminar. Con el Cargando de la pestaña no bastaba: SfTab no repinta el contenido si el trabajo termina enseguida, y el velo se quedaba puesto. *@
+<IndicadorDeCarga Cargando="@Trabajos.Any(t => t.Activa)">@ChildContent</IndicadorDeCarga>
+
+@code {
+    /// <summary>Los trabajos que cubren la zona. Son los mismos mientras viva.</summary>
+    [Parameter, EditorRequired] public EstadoDeCarga[] Trabajos { get; set; } = [];
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private EstadoDeCarga[] _escuchados = [];
+
+    protected override void OnInitialized()
+    {
+        _escuchados = Trabajos;
+        foreach (var t in _escuchados) t.Cambio += Repintar;
+    }
+
+    private void Repintar() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        foreach (var t in _escuchados) t.Cambio -= Repintar;
+    }
+}

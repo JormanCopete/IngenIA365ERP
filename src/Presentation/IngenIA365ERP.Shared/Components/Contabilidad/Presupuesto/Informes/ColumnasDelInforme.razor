@@ -1,0 +1,61 @@
+@* Feature 042: qué columnas se ven y en qué orden. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="Columnas del informe" Tamano="TamanoDeDialogo.S">
+    <ChildContent>
+        <TablaDeDetalle TFila="Opcion" Filas="@_opciones">
+            <ColumnaDeDetalle TFila="Opcion" Titulo="Columna"><CampoCasilla Etiqueta="@context.Nombre" @bind-Valor="context.Va" /></ColumnaDeDetalle>
+            <ColumnaDeDetalle TFila="Opcion" Titulo="Orden">
+                <Boton Texto="Subir" Pequeno="true" Variante="VarianteDeBoton.Plano" Deshabilitado="@(_opciones.IndexOf(context) == 0)" AlPulsar="@(() => Mover(context, -1))" />
+                <Boton Texto="Bajar" Pequeno="true" Variante="VarianteDeBoton.Plano" Deshabilitado="@(_opciones.IndexOf(context) == _opciones.Count - 1)" AlPulsar="@(() => Mover(context, 1))" />
+            </ColumnaDeDetalle>
+        </TablaDeDetalle>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Las de siempre" AlPulsar="@(() => AplicarAsync([]))" />
+        <Boton Texto="Aplicar" Variante="VarianteDeBoton.Principal" Deshabilitado="@(_opciones.All(o => !o.Va))" AlPulsar="@(() => AplicarAsync([.. _opciones.Where(o => o.Va).Select(o => o.Clave)]))" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    private sealed class Opcion
+    {
+        public required string Clave { get; init; }
+        public required string Nombre { get; init; }
+        public bool Va { get; set; }
+    }
+
+    [Parameter, EditorRequired] public EstadoDeLosInformes Estado { get; set; } = default!;
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    private List<Opcion> _opciones = [];
+    private bool _abierto;
+
+    protected override void OnParametersSet()
+    {
+        if (Visible && !_abierto) Abrir();
+        _abierto = Visible;
+    }
+
+    /// <summary>Primero las elegidas, en su orden; después las demás.</summary>
+    private void Abrir()
+    {
+        var todas = Estado.Informe?.Columns ?? [];
+        var elegidas = Estado.Opciones.Columnas;
+        _opciones = [.. todas.OrderBy(c => elegidas.Contains(c.Key) ? elegidas.IndexOf(c.Key) : int.MaxValue)
+            .Select(c => new Opcion { Clave = c.Key, Nombre = c.Name, Va = elegidas.Count == 0 ? c.ByDefault : elegidas.Contains(c.Key) })];
+    }
+
+    private void Mover(Opcion o, int pasos)
+    {
+        var i = _opciones.IndexOf(o);
+        _opciones.RemoveAt(i);
+        _opciones.Insert(i + pasos, o);
+    }
+
+    private async Task AplicarAsync(List<string> columnas)
+    {
+        Estado.Opciones.Columnas = columnas;
+        await VisibleChanged.InvokeAsync(false);
+        await Estado.ConsultarAsync();
+    }
+}

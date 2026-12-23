@@ -202,7 +202,27 @@ archivos con el diseño del informe diario de ventas. Reglas:
 - **La unidad divide sin redondear**: se redondea al pintar (`MontoSinCentavos` en miles) y Excel guarda el valor exacto.
 - **`TablaExportable.Gerencial`** es el diseño de tabla larga: la sección como título de grupo y los subtotales en el tono de la marca. En Excel la
   tabla va sola en su hoja, con filtro y encabezado fijo, y el resumen en la hoja «Resumen».
-- El libro auxiliar, el estado de cuenta de un tercero y el presupuesto sólo toman el diseño en los archivos; el libro abre siempre en pesos.
+- El libro auxiliar y el estado de cuenta de un tercero sólo toman el diseño en los archivos (el presupuesto, desde la 042, tiene su propia familia de informes); el libro abre siempre en pesos.
 - Las preferencias `contabilidad.informes.*` y `contabilidad.estados-financieros.comparar` recuerdan lo elegido; «Otro período» no se recuerda.
 
 El mismo día: con «Mostrar movimientos de cada cuenta» recordado, entrar al libro auxiliar sin cuenta daba un error. Ahora no consulta y dice qué elegir.
+
+## Presupuesto flexible (feature 042, 2026-12-22)
+
+El dueño pidió que el presupuesto sirviera a distintos usuarios: cargarlo desde archivo o cuenta a cuenta, proyectarlo con el IPC, el salario mínimo o un
+porcentaje a partir de uno o varios años, e informes flexibles. El plan está en `specs/042-presupuesto-flexible/plan.md`. Reglas que dejó:
+
+- **Se guarda sólo lo que cambió y con la revisión leída** (`PATCH /lines`): si otra persona guardó, 409, y la pantalla reúne los dos trabajos.
+  Toda escritura pasa por `GuardaDelPresupuesto`, que dice si se puede y si el cambio queda aprobado o en borrador.
+- **La proyección es un motor puro** (`MotorDeProyeccion`, Domain): sin base, sin reloj y con casos dorados. Un escenario nunca es el presupuesto:
+  se pasa a él. Recalcular conserva los ajustes hechos a mano.
+- **Lo ejecutado sale de un solo sitio**, `FuenteDeEjecucion`: la ejecución de siempre y los ocho informes (`BudgetReportQuery`) dan lo mismo. Una cuenta de
+  naturaleza contraria a la de su superior (una devolución en ventas) **resta** al subir, como en el balance de prueba; antes sumaba. Los informes nuevos
+  no traen cuentas de balance sin presupuesto: la caja se mueve todos los días y no es ejecución de nada.
+- **Con filtro de sucursal o centro, lo presupuestado para toda la empresa sale aparte**, sin repartirlo. Lo ejecutado antes de la apertura sólo
+  entra si se pide (en la proyección de cierre, siempre) y sólo si el período empieza en enero: no se puede partir por meses.
+- **«Favorable» depende de la cuenta** (`SemaforoDePresupuesto`): más ingreso lo es; más gasto, no. Los límites son parámetros de la empresa (`PRE`).
+- **Aprobar es un permiso aparte.** Con `ExigeOtroAprobador` o `UsaResponsables` encendidos, un cambio sobre lo aprobado nace en borrador y la versión
+  aprobada **sigue rigiendo** en los informes hasta que se apruebe la nueva. Con los dos apagados, todo funciona como antes.
+- **Responsables**: quien está en `ACC_BudgetOwners` cambia sólo lo suyo; quien no está, todo. Enviado, nadie lo edita hasta aprobarlo o devolverlo.
+- La ventana nueva va detrás del interruptor `presupuesto`. El envío y la devolución sólo están en ella: no encender responsables sin ella.

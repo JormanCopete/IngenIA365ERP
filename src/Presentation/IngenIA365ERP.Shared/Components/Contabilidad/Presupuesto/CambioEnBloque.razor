@@ -1,0 +1,59 @@
+@* Feature 042: un cambio a todas las filas que están a la vista (las del filtro). Queda en la grilla, sin guardar, y se deshace en un paso. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="Cambiar en bloque" Tamano="TamanoDeDialogo.M" Error="@_error">
+    <ChildContent>
+        <p class="texto-apoyo">Se aplica a las <b>@Filas.Count</b> filas @(Estado.HayFiltros ? "que muestra el filtro" : "del presupuesto (no hay filtro puesto)"). No guarda: puede revisar y deshacer.</p>
+        <ValoresDelFormulario @ref="_valores">
+        <div class="rejilla-campos">
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Qué hacer" Obligatorio="true" Opciones="@Modos" @bind-Valor="_modo" />
+            @if (_modo == "porcentaje")
+            {
+                <CampoCantidad Etiqueta="Aumento %" Obligatorio="true" Decimales="2" PermiteNegativos="true" Nota="Con signo menos, baja." @bind-Valor="_valor" />
+                <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Desde el mes" Obligatorio="true" Opciones="@MesesDelPresupuesto.Opciones" @bind-Valor="_desde" />
+            }
+            else if (_modo == "total")
+            {
+                <CampoDinero Etiqueta="Total del año para cada fila" Obligatorio="true" SinCentavos="true" Nota="Se reparte como ya venía; por igual si estaba en cero." @bind-Valor="_valor" />
+            }
+        </div>
+        </ValoresDelFormulario>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => VisibleChanged.InvokeAsync(false))" />
+        <Boton Texto="Aplicar" Variante="VarianteDeBoton.Principal" Deshabilitado="@(Filas.Count == 0)" AlPulsar="@AplicarAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    private static readonly OpcionDeLista<string>[] Modos =
+        [new("porcentaje", "Subir o bajar en un porcentaje"), new("igual", "Repartir el total por igual en los doce meses"), new("total", "Poner un total del año")];
+
+    [Parameter, EditorRequired] public EstadoDelPresupuesto Estado { get; set; } = default!;
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Inject] private INotificationService Notification { get; set; } = default!;
+
+    private ValoresDelFormulario _valores = default!;
+    private string _modo = "porcentaje";
+    private decimal? _valor;
+    private int _desde = 1;
+    private string? _error;
+
+    private List<LineaDelPresupuesto> Filas => Estado.Filtradas;
+
+    private async Task AplicarAsync()
+    {
+        _error = null;
+        if (await _valores.FaltaCorregirAsync("No se cambió")) return;
+        if (_modo != "igual" && _valor is null) { _error = "Escriba el valor."; return; }
+        if (_modo == "porcentaje" && _valor <= -100m) { _error = "Un porcentaje de −100 o menos deja el presupuesto en cero: quite las filas en su lugar."; return; }
+        var cambiadas = Estado.Hacer(Filas, _modo switch
+        {
+            "porcentaje" => l => { for (var m = _desde - 1; m < LineaDelPresupuesto.Meses; m++) l.Amounts[m] = LineaDelPresupuesto.APesos(l.Amounts[m] * (1m + _valor!.Value / 100m)); },
+            "total" => l => l.Repartir(0, LineaDelPresupuesto.Meses - 1, _valor!.Value),
+            _ => l => { var total = l.Total; Array.Clear(l.Amounts); l.Repartir(0, LineaDelPresupuesto.Meses - 1, total); },
+        });
+        _valor = null;
+        await VisibleChanged.InvokeAsync(false);
+        await Notification.SuccessAsync(cambiadas == 0 ? "Ninguna fila cambió." : $"Cambiaron {cambiadas} filas. Falta guardar.");
+    }
+}

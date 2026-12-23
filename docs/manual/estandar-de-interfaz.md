@@ -646,7 +646,7 @@ ejemplo `personas, productos`; vacío deja todas con la versión de hoy. Un cód
 valen. Los códigos son:
 
 `personas` · `productos` · `estado-de-cuenta` · `sesiones-de-caja` · `compras` · `comprobante-contable` · `solicitud-de-credito` ·
-`nueva-factura` · `punto-de-venta` · `caja-de-recaudo`
+`nueva-factura` · `punto-de-venta` · `caja-de-recaudo` · `presupuesto`
 
 **Por usuario**: Mi perfil → Preferencias → «Ventanas nuevas». Cada persona marca las que quiere ver con la versión nueva en la
 cooperativa activa, sin cambiarlas para nadie más. Las que enciende la cooperativa salen marcadas y no se pueden desmarcar. La

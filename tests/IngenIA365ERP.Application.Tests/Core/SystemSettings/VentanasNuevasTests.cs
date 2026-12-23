@@ -46,11 +46,11 @@ public class VentanasNuevasTests
     }
 
     [Fact]
-    public void Los_codigos_son_los_de_las_diez_ventanas_del_piloto()
+    public void Los_codigos_son_los_de_las_diez_ventanas_del_piloto_y_la_del_presupuesto()
     {
         VentanasNuevas.Todas.Select(v => v.Codigo).Should().Equal(
             "personas", "productos", "estado-de-cuenta", "sesiones-de-caja", "compras", "comprobante-contable", "solicitud-de-credito",
-            "nueva-factura", "punto-de-venta", "caja-de-recaudo");
+            "nueva-factura", "punto-de-venta", "caja-de-recaudo", "presupuesto");
     }
 
     [Fact]

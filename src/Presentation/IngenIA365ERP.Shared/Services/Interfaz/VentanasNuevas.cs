@@ -21,6 +21,7 @@ public static class VentanasNuevas
         new("nueva-factura", "Nueva factura"),
         new("punto-de-venta", "Punto de venta"),
         new("caja-de-recaudo", "Caja de Recaudo"),
+        new("presupuesto", "Presupuesto"),
     ];
 
     /// <summary>
@@ -28,7 +29,7 @@ public static class VentanasNuevas
     /// Productos en la T416, Estado de cuenta en la T421, Sesiones de caja en la T426, Compras en la T431, Comprobante en la T436, Solicitud de crédito en la T441, Nueva factura en la T446, Punto de venta en la T451, Caja de Recaudo en la T456); hasta entonces, encenderla no
     /// cambia nada y Preferencias no la ofrece.
     /// </summary>
-    public static readonly IReadOnlySet<string> ConVersionNueva = new HashSet<string>(StringComparer.Ordinal) { "personas", "productos", "estado-de-cuenta", "sesiones-de-caja", "compras", "comprobante-contable", "solicitud-de-credito", "nueva-factura", "punto-de-venta", "caja-de-recaudo" };
+    public static readonly IReadOnlySet<string> ConVersionNueva = new HashSet<string>(StringComparer.Ordinal) { "personas", "productos", "estado-de-cuenta", "sesiones-de-caja", "compras", "comprobante-contable", "solicitud-de-credito", "nueva-factura", "punto-de-venta", "caja-de-recaudo", "presupuesto" };
 
     public static bool EsCodigo(string? codigo) => codigo is not null && Todas.Any(v => v.Codigo == codigo);
 }

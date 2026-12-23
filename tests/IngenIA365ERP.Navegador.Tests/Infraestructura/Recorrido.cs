@@ -52,6 +52,8 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
     public async Task DisposeAsync()
     {
         if (Pagina is null) return;
+        // Si algo falló antes de SinErrores, lo que dijo el navegador es la mejor pista.
+        foreach (var falla in _fallas) Salida.WriteLine($"Falla: {falla}");
         // Cómo quedó la pantalla al terminar, pase o falle: para leer un fallo sin volver a correrlo (la sube también el flujo de CI).
         try
         {

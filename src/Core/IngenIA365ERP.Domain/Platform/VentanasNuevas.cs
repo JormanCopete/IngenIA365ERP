@@ -31,6 +31,7 @@ public static class VentanasNuevas
         new("nueva-factura", "Nueva factura"),
         new("punto-de-venta", "Punto de venta"),
         new("caja-de-recaudo", "Caja de Recaudo"),
+        new("presupuesto", "Presupuesto"),
     ];
 
     public static readonly IReadOnlySet<string> Codigos = new HashSet<string>(Todas.Select(v => v.Codigo), StringComparer.Ordinal);

@@ -1,0 +1,49 @@
+@inject ContabilidadClient Contabilidad
+@* Feature 042, P4: quien aprueba ve antes qué va a aprobar. Con una versión anterior, qué cambia por clase de cuenta; es el mismo informe
+   comparativo, con menos renglones: aquí no se calcula nada. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="@($"Aprobar el presupuesto {Estado.Anio}")" Tamano="@(TieneAnterior ? TamanoDeDialogo.L : TamanoDeDialogo.S)" Cargando="@(_carga.Activa || Estado.Guardado.Activa)" Error="@_error">
+    <ChildContent>
+        <p>Total del año: <b>@MedidasDelKit.TextoDe(Estado.Total, FormatoDeColumna.Dinero)</b> en @Estado.Lineas.Count @(Estado.Lineas.Count == 1 ? "fila" : "filas"). Después de aprobarlo, todo cambio pide un motivo y crea otra versión.</p>
+        @if (TieneAnterior)
+        {
+            <h4>Qué cambia con la versión anterior</h4>
+            <TablaDeReporte Tabla="@_cambios" MostrarTitulo="false" MostrarNotas="false" TextoSinTabla="" TextoSinFilas="Nada cambia de valor." />
+        }
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => VisibleChanged.InvokeAsync(false))" />
+        <Boton Texto="Aprobar" Variante="VarianteDeBoton.Principal" AlPulsar="@AprobarAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDelPresupuesto Estado { get; set; } = default!;
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private TablaReporteDto? _cambios;
+    private string? _error;
+    private bool _leido;
+
+    private bool TieneAnterior => Estado.Presupuesto?.Version > 1;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Visible) { _leido = false; return; }
+        if (_leido) return;
+        _leido = true;
+        (_cambios, _error) = (null, null);
+        if (!TieneAnterior) return;
+        using var carga = _carga.Iniciar();
+        var r = await Contabilidad.InformeDePresupuestoAsync(O.Comparativo, $"from={Estado.Anio}-01-01&to={Estado.Anio}-12-31&level=1&version={Estado.Presupuesto!.Version}");
+        _cambios = r.Value;
+        _error = r.IsSuccess ? null : r.ErrorMessage ?? "No se pudo leer qué cambia.";
+    }
+
+    private async Task AprobarAsync()
+    {
+        await Estado.AprobarAsync();
+        await VisibleChanged.InvokeAsync(false);
+    }
+}

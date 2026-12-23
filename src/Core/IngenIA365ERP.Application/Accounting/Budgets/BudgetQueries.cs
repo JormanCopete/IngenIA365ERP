@@ -1,4 +1,5 @@
 using FluentValidation;
+using IngenIA365ERP.Application.Accounting.Reports;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
@@ -49,7 +50,7 @@ public static class ArmadoDePresupuesto
         var versiones = await db.Budgets.AsNoTracking()
             .Where(b => b.FiscalYearId == ejercicioId && !b.IsDeleted)
             .OrderBy(b => b.Version)
-            .Select(b => new { b.Id, b.Version, b.Status, b.ApprovedAt, b.ApprovedBy, b.ChangeReason, b.CreatedAt, b.CreatedBy })
+            .Select(b => new { b.Id, b.Version, b.Status, b.ApprovedAt, b.ApprovedBy, b.ChangeReason, b.CreatedAt, b.CreatedBy, b.Revision, b.SubmittedAt, b.SubmittedBy, b.ReturnReason })
             .ToListAsync(ct);
         if (versiones.Count == 0) return Result.Success(BudgetDto.Ninguno(year));
 
@@ -61,7 +62,13 @@ public static class ArmadoDePresupuesto
         var lineas = await LineasAsync(db, elegida.Id, alcance, ct);
         var dto = new BudgetDto(year, elegida.Version, elegida.Status.ToString(), elegida.ApprovedAt, elegida.ApprovedBy, elegida.ChangeReason,
             versiones.Select(x => new BudgetVersionDto(x.Version, x.Status.ToString(), x.ApprovedAt, x.ApprovedBy, x.ChangeReason, x.CreatedAt, x.CreatedBy)).ToList(),
-            lineas);
+            lineas)
+        {
+            Revision = RevisionDePresupuesto.De(elegida.Version, elegida.Revision),
+            SubmittedAt = elegida.SubmittedAt, SubmittedBy = elegida.SubmittedBy, ReturnReason = elegida.ReturnReason,
+            OverlappedAccounts = CruzadasDe(lineas),
+            Groups = await GruposAsync(db, lineas, ct),
+        };
         return Result.Success(dto);
     }
 
@@ -80,10 +87,11 @@ public static class ArmadoDePresupuesto
             .Select(l => new
             {
                 l.AccountId, AccountPublicId = l.Account!.PublicId, AccountCode = l.Account!.Code, AccountName = l.Account!.Name,
+                ParentCode = l.Account!.Parent != null ? l.Account.Parent.Code : null,
                 l.BranchId, BranchPublicId = l.Branch != null ? (Guid?)l.Branch.PublicId : null, BranchName = l.Branch != null ? l.Branch.Name : null,
                 l.CostCenterId, CostCenterPublicId = l.CostCenter != null ? (Guid?)l.CostCenter.PublicId : null,
                 CostCenterName = l.CostCenter != null ? (l.CostCenter.LegacyCode == null ? l.CostCenter.Name : l.CostCenter.LegacyCode + " " + l.CostCenter.Name) : null,
-                l.Month, l.Amount,
+                l.Month, l.Amount, l.Origin,
             })
             .ToListAsync(ct);
 
@@ -95,10 +103,29 @@ public static class ArmadoDePresupuesto
                 var montos = new decimal[Meses];
                 foreach (var f in g.Where(f => f.Month is >= 1 and <= Meses)) montos[f.Month - 1] += f.Amount;
                 return new BudgetLineDto(primera.AccountPublicId, primera.AccountCode, primera.AccountName, primera.BranchPublicId, primera.BranchName,
-                    primera.CostCenterPublicId, primera.CostCenterName, montos, montos.Sum());
+                    primera.CostCenterPublicId, primera.CostCenterName, montos, montos.Sum(), g.Select(f => f.Origin).Distinct().Count() == 1 ? primera.Origin?.ToString() : null, primera.ParentCode);
             })
             .OrderBy(l => l.AccountCode, StringComparer.Ordinal).ThenBy(l => l.BranchName).ThenBy(l => l.CostCenterName)
             .ToList();
+    }
+
+    private static async Task<IReadOnlyList<BudgetGroupDto>> GruposAsync(IApplicationDbContext db, IReadOnlyList<BudgetLineDto> lineas, CancellationToken ct)
+    {
+        if (lineas.Count == 0) return [];
+        var plan = await JerarquiaDelPlan.CargarAsync(db, ct);
+        return lineas.Select(l => l.AccountCode).Distinct().Select(plan.PorCodigo).OfType<JerarquiaDelPlan.Cuenta>().SelectMany(plan.Ancestros).DistinctBy(c => c.Id)
+            .OrderBy(c => c.Code, StringComparer.Ordinal)
+            .Select(c => new BudgetGroupDto(c.Code, c.Name, c.Level, c.ParentId is { } p ? plan.PorId(p)?.Code : null)).ToList();
+    }
+
+    private static List<string> CruzadasDe(IReadOnlyList<BudgetLineDto> lineas)
+    {
+        // Con números de orden en vez de Id: el DTO no los lleva y aquí sólo importa si son iguales.
+        var numeros = new Dictionary<Guid, int>();
+        int Numero(Guid id) => numeros.TryGetValue(id, out var n) ? n : numeros[id] = numeros.Count;
+        var cruzadas = AlcancesCruzados.Cuentas(lineas.Select(l => (Numero(l.AccountPublicId),
+            l.BranchPublicId is { } s ? (int?)Numero(s) : null, l.CostCenterPublicId is { } c ? (int?)Numero(c) : null))).ToHashSet();
+        return lineas.Where(l => cruzadas.Contains(Numero(l.AccountPublicId))).Select(l => l.AccountCode).Distinct().ToList();
     }
 
     /// <summary>La vigente con sus líneas vivas, las dos con seguimiento (los comandos las modifican).</summary>
