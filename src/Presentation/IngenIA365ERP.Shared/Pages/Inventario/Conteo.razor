@@ -3,6 +3,7 @@
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Inventario
 @using IngenIA365ERP.Shared.Services.Security
+@using IngenIA365ERP.Shared.Services.Ventas
 @inject InventarioClient Inventario
 @inject PermisosDelUsuario Permisos
 @inject INotificationService Notification
@@ -13,7 +14,8 @@
 @* Feature 012, T404 (FR-040, FR-041, US11-1 a US11-4; contracts/api.md §12): el conteo con su alcance, su foto y sus contadores.
    «Abrir» congela la foto (sin número). El panel de captura trabaja con el lector en modo teclado: cada lectura (el código y Enter)
    se acumula y se envía por tandas —cada lectura suma; una cantidad negativa corrige; las rechazadas quedan a la vista con su
-   motivo—; la ronda 2 sólo acepta las líneas marcadas para reconteo. «Cerrar» compara, exige el reconteo y numera. Después, la
+   motivo—; la ronda 2 sólo acepta las líneas marcadas para reconteo. Vale el código
+   de barras o el del producto, «3*código» lleva la cantidad y, sin ninguno, «Buscar por nombre» (2026-12-22). «Cerrar» compara, exige el reconteo y numera. Después, la
    vista previa del ajuste (fecha según Conteo.FechaDelAjuste, valor al promedio de esa fecha) y «Generar ajuste», que nace en
    aprobación de alguien que no abrió ni contó. Descartar (abierto o borrador) y anular (cerrado) piden motivo. En un conteo ciego
    quien sólo captura no ve el teórico: lo decide el servidor (ShowsTheoretical). I6 (T940): la foto y la captura van por lote cuando el
@@ -83,12 +85,13 @@
                         <label class="campo">Cantidad por lectura <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" PermiteNegativos="true" Placeholder="1"
                             @bind-Valor="_cantidad" MotivoChanged="@(m => _cantidadSinEntender = m)" /></label>
                         <label class="campo">Lote (si el producto lo controla) <input class="e-input" @bind="_lote" maxlength="40" placeholder="sin lote" /></label>
-                        <label class="campo campo-ancho">Código (lector: lea y Enter) <input class="e-input" @bind="_codigo" @bind:event="oninput" data-enter="propio" @onkeydown="@TeclaAsync" placeholder="Código de barras" /></label>
+                        <label class="campo campo-ancho">Código de barras o del producto (y Enter) <input class="e-input" @bind="_codigo" @bind:event="oninput" data-enter="propio" @onkeydown="@TeclaAsync" placeholder="Lea o escriba el código; 3*código lleva la cantidad" /></label>
                     </div>
-                    <p class="texto-apoyo">@_pendientes.Count lectura(s) sin enviar. Se envían solas cada @TamanoDeTanda lecturas; una cantidad negativa corrige una lectura equivocada.</p>
+                    <p class="texto-apoyo">@_pendientes.Count lectura(s) sin enviar@(_pendientes.Count > 0 ? $" (última: {_pendientes[^1].Etiqueta})" : ""). Se envían solas cada @TamanoDeTanda lecturas; una cantidad negativa corrige una lectura equivocada. Si un producto no está en la bodega, márquelo con cantidad 0 en la ronda 2.</p>
                     <div class="toolbar">
                         <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || _pendientes.Count == 0)" OnClick="@EnviarAsync">Enviar lecturas</SfButton>
                         <SfButton CssClass="e-flat" Disabled="@(_pendientes.Count == 0)" OnClick="@(() => _pendientes.Clear())">Vaciar</SfButton>
+                        <PermissionGate Required="Inventory.Catalog.View"><Boton Texto="Buscar por nombre" AlPulsar="@(() => _buscando = true)" /></PermissionGate>
                     </div>
                     @if (_rechazadas.Count > 0)
                     {
@@ -103,7 +106,7 @@
             @if (_reconteo.Count > 0)
             {
                 <div class="aviso aviso-alerta">
-                    <b>Falta el reconteo (ronda 2) de:</b>
+                    <b>Falta el reconteo (ronda 2). Cuente otra vez estos productos y escriba 0 en los que no están:</b>
                     <ul>@foreach (var r in _reconteo) { <li>@r</li> }</ul>
                 </div>
             }
@@ -168,6 +171,10 @@
     </IndicadorDeCarga>
 </div>
 
+<Dialogo @bind-Visible="_buscando" Titulo="Agregar un producto al conteo">
+    <SelectorDeProducto Modo="ModoDeBusquedaDeProductos.EnElCampo" AutoEnfocar="true" Elegido="@ElegidoAsync" />
+</Dialogo>
+
 <SfDialog @bind-Visible="_mostrarMotivo" Header="@(_accion == Accion.Anular ? "Anular el conteo" : "Descartar el conteo")" Width="520px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
@@ -195,13 +202,13 @@
 
     private readonly EstadoDeCarga _carga = new(), _guardado = new(), _cargaAjuste = new();
     private readonly ClaveDeOperacion _claveAbrir = new(), _claveCapturar = new(), _claveCerrar = new(), _claveAjuste = new(), _claveMotivo = new();
-    private readonly List<LecturaDeConteoRequest> _pendientes = [];
+    private readonly List<(LecturaDeConteoRequest Lectura, string Etiqueta)> _pendientes = [];
     private readonly List<(string Lectura, string Motivo)> _rechazadas = [];
     private List<string> _reconteo = [];
     private List<UbicacionDto> _ubicaciones = [];
     private ConteoDto? _conteo;
     private AjustePrevistoDto? _ajuste;
-    private bool _puedeAbrir, _puedeCapturar, _puedeCerrar, _mostrarMotivo, _permisosLeidos;
+    private bool _puedeAbrir, _puedeCapturar, _puedeCerrar, _mostrarMotivo, _buscando, _permisosLeidos;
     private int _ronda = 1;
     private Guid? _ubicacion;
     private decimal? _cantidad;
@@ -270,9 +277,27 @@
     {
         if (e.Key != "Enter" || string.IsNullOrWhiteSpace(_codigo)) return;
         if (_cantidadSinEntender is { } motivo) { await Notification.WarningAsync(motivo); return; }
-        _pendientes.Add(new LecturaDeConteoRequest(_codigo.Trim(), null, null, _cantidad, _ubicacion,
-            string.IsNullOrWhiteSpace(_lote) ? null : _lote.Trim().ToUpperInvariant(), DateTime.UtcNow));
+        var lectura = LecturaDelPos.Interpretar(_codigo);
+        if (lectura.Error is { } error) { await Notification.WarningAsync(error); return; }
+        if (lectura.Codigo is not { } codigo) { await Notification.WarningAsync("Falta el código después del asterisco."); return; }
         _codigo = "";
+        await AgregarAsync(new LecturaDeConteoRequest(codigo, null, null, lectura.Cantidad ?? _cantidad, _ubicacion, Lote, DateTime.UtcNow), codigo);
+    }
+
+    private string? Lote => string.IsNullOrWhiteSpace(_lote) ? null : _lote.Trim().ToUpperInvariant();
+
+    /// <summary>Un producto elegido por nombre: entra con la cantidad por lectura, igual que un código leído.</summary>
+    private async Task ElegidoAsync(ProductoElegido elegido)
+    {
+        _buscando = false;
+        if (_cantidadSinEntender is { } motivo) { await Notification.WarningAsync(motivo); return; }
+        await AgregarAsync(new LecturaDeConteoRequest(null, elegido.Producto.PublicId, elegido.Empaque?.UnitPublicId, elegido.Cantidad ?? _cantidad,
+            _ubicacion, Lote, DateTime.UtcNow), $"{elegido.Producto.Code} · {elegido.Producto.Name}");
+    }
+
+    private async Task AgregarAsync(LecturaDeConteoRequest lectura, string etiqueta)
+    {
+        _pendientes.Add((lectura, etiqueta));
         if (_pendientes.Count >= TamanoDeTanda) await EnviarAsync();
     }
 
@@ -281,7 +306,7 @@
         if (_pendientes.Count == 0) return;
         using var guardado = _guardado.Iniciar();
         var tanda = _pendientes.ToList();
-        var r = await Inventario.CapturarConteoAsync(Id, new CapturaDeConteoRequest(_ronda, tanda), _claveCapturar);
+        var r = await Inventario.CapturarConteoAsync(Id, new CapturaDeConteoRequest(_ronda, [.. tanda.Select(t => t.Lectura)]), _claveCapturar);
         if (!r.IsSuccess || r.Value is null)
         {
             await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron registrar las lecturas; siguen pendientes.");
@@ -289,7 +314,7 @@
         }
         _pendientes.Clear();
         foreach (var rechazada in r.Value.Rejected)
-            _rechazadas.Insert(0, (tanda.ElementAtOrDefault(rechazada.Index)?.Barcode ?? $"lectura {rechazada.Index + 1}", rechazada.Message));
+            _rechazadas.Insert(0, (tanda.ElementAtOrDefault(rechazada.Index).Etiqueta ?? $"lectura {rechazada.Index + 1}", rechazada.Message));
         await Notification.InfoAsync($"{r.Value.Accepted} lectura(s) registradas{(r.Value.Rejected.Count > 0 ? $", {r.Value.Rejected.Count} rechazada(s)" : "")}.");
         await CargarAsync();
     }
@@ -303,6 +328,7 @@
             _reconteo = r.ErrorCode == "Inventory.Count.RecountRequired" && r.Data is { } datos && datos.TryGetProperty("lines", out var lineas)
                 ? [.. lineas.EnumerateArray().Select(l => $"{l.GetProperty("productCode").GetString()} en {l.GetProperty("locationCode").GetString()}")]
                 : [];
+            if (_reconteo.Count > 0) _ronda = 2;
             await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo cerrar el conteo.");
             await CargarAsync();
             return;

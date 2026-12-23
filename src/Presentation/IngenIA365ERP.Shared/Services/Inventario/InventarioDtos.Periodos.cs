@@ -35,8 +35,14 @@ public sealed record MensajesPendientesDto(int Pending, int InBatch, int Rejecte
 
 public sealed record AvisosDelCierreDto(int Drafts, int PendingApproval, IReadOnlyList<TrasladoSinResolverDto> UnresolvedTransfers, MensajesPendientesDto Messages)
 {
-    public bool Hay => Drafts > 0 || PendingApproval > 0 || UnresolvedTransfers.Count > 0 || Messages.Pending + Messages.InBatch + Messages.Rejected > 0;
+    /// <summary>2026-12-22: conteos cerrados con diferencias que todavía no tienen su ajuste.</summary>
+    public IReadOnlyList<ConteoSinAjusteDto> UnadjustedCounts { get; init; } = [];
+
+    public bool Hay => Drafts > 0 || PendingApproval > 0 || UnresolvedTransfers.Count > 0 || UnadjustedCounts.Count > 0 || Messages.Pending + Messages.InBatch + Messages.Rejected > 0;
 }
+
+/// <summary>Un conteo cerrado con diferencias sin ajuste vigente; <c>Lines</c>, cuántas líneas difieren.</summary>
+public sealed record ConteoSinAjusteDto(Guid CountPublicId, string? DisplayNumber, string Warehouse, DateOnly SnapshotDate, int Lines);
 
 public sealed record RemisionSinFacturarDto(Guid DocumentPublicId, string? DisplayNumber, string Customer, decimal Value, string ValueSource);
 

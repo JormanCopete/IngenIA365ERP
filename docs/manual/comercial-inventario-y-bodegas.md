@@ -180,6 +180,12 @@ existe para ese usuario: no aparece en listas, ni en el kardex, ni en los docume
 5. «Generar ajuste (queda en aprobación)»: lo aprueba alguien que no abrió ni contó. La fecha del ajuste es la de la foto
    o la de la aprobación, según el parámetro «Conteo.FechaDelAjuste».
 
+**Al contar** (2026-12-22):
+
+- En «Código» vale el código de barras o el código del producto. «3*código» registra tres. Sin ninguno de los dos, «Buscar por nombre».
+- **Un producto que no está en la bodega** se confirma con cantidad 0 en la ronda 2. No hace falta digitar el 0 también en la ronda 1.
+- Al cerrar con diferencias, el sistema pide la ronda 2 y dice de cuáles productos.
+
 ### Períodos de inventario
 
 **Inventario → Períodos**: los meses desde el corte del primer saldo inicial.
@@ -189,6 +195,14 @@ existe para ese usuario: no aparece en listas, ni en el kardex, ni en los docume
 2. «Cerrar el mes»: con avisos, hay que reconocerlos. Queda fijado el valorizado por grupo contable y bodega.
 3. «Reabrir…»: sólo el último mes cerrado, con motivo y el permiso especial.
 4. El **valorizado a cualquier fecha** se consulta en la misma pantalla («Incluir tránsito», «Consultar», «Excel»).
+
+**Qué revisar antes de cerrar** (2026-12-22):
+
+- **Conteo cerrado sin su ajuste**: ábralo desde el aviso y genere el ajuste, o el mes cerrará con la diferencia sin corregir.
+- **Remisiones sin facturar**: factúrelas, o marque que las acepta y escriba el motivo. Aceptarlas pide el permiso
+  `Inventory.Periods.AcceptUnbilledShipments`.
+- **Traslados** sin recibir o con diferencias sin resolver, borradores, documentos en aprobación y mensajes a Contabilidad: se pueden
+  dejar, reconociendo los avisos.
 
 ### Puesta en marcha: saldo inicial, cifras de referencia y activación
 

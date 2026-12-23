@@ -47,7 +47,7 @@ public static class ErroresDeConteos
         decimal Theoretical, decimal Counted, decimal Difference);
 
     public static Error RecountRequired(IReadOnlyList<LineaPorRecontar> lines) => new ErrorConDatos("Inventory.Count.RecountRequired",
-        $"{lines.Count} línea(s) con diferencia por encima de la tolerancia: capture la ronda 2 de esas líneas y cierre otra vez.",
+        $"{lines.Count} línea(s) con diferencia por encima de la tolerancia: capture la ronda 2 de esas líneas (con 0 si el producto no está) y cierre otra vez.",
         new { lines });
 
     public static Error AdjustmentInProgress(IReadOnlyList<Guid> documents) => new ErrorConDatos("Inventory.Count.AdjustmentInProgress",

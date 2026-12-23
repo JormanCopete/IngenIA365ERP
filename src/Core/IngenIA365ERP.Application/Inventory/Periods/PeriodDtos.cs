@@ -47,8 +47,14 @@ public sealed record CloseBlockersDto(
 /// <summary>Lo que avisa sin bloquear: con <c>acknowledgeWarnings</c> se cierra y queda en <c>CloseWarningsJson</c>.</summary>
 public sealed record CloseWarningsDto(int Drafts, int PendingApproval, IReadOnlyList<UnresolvedTransferDto> UnresolvedTransfers, PendingMessagesDto Messages)
 {
-    public bool Any => Drafts > 0 || PendingApproval > 0 || UnresolvedTransfers.Count > 0 || Messages.Total > 0;
+    /// <summary>2026-12-22: los conteos cerrados con foto en el mes que tienen diferencias y todavía no tienen su ajuste.</summary>
+    public IReadOnlyList<UnadjustedCountDto> UnadjustedCounts { get; init; } = [];
+
+    public bool Any => Drafts > 0 || PendingApproval > 0 || UnresolvedTransfers.Count > 0 || UnadjustedCounts.Count > 0 || Messages.Total > 0;
 }
+
+/// <summary>Un conteo cerrado con diferencias sin ajuste vigente (2026-12-22).</summary>
+public sealed record UnadjustedCountDto(Guid CountPublicId, string? DisplayNumber, string Warehouse, DateOnly SnapshotDate, int Lines);
 
 /// <summary>Un despacho de traslado con fecha en o antes del mes que no tiene recepción.</summary>
 public sealed record UnresolvedTransferDto(Guid DispatchPublicId, string? DisplayNumber, decimal PendingBase);

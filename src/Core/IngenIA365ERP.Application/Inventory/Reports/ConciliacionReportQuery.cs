@@ -1,10 +1,12 @@
 using IngenIA365ERP.Application.Common.Integration.Accounting;
+using IngenIA365ERP.Application.Common.Integration.Contracts.Inventory;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Application.Inventory.Catalog;
 using IngenIA365ERP.Application.Inventory.GoLive;
+using IngenIA365ERP.Application.Inventory.Integration;
 using IngenIA365ERP.Domain.Enums.Integration;
 using IngenIA365ERP.Domain.Enums.Inventory;
 using MediatR;
@@ -66,6 +68,7 @@ public sealed class ConciliacionReportQueryHandler(
         new("Pendientes", TipoDeColumna.Moneda),
         new("En lote", TipoDeColumna.Moneda),
         new("Rechazados", TipoDeColumna.Moneda),
+        new("Costo al cierre del mes", TipoDeColumna.Moneda),
         new("Sin explicar", TipoDeColumna.Moneda),
         new("Mensaje", TipoDeColumna.Texto, "_mensaje"),
     ];
@@ -111,7 +114,11 @@ public sealed class ConciliacionReportQueryHandler(
 
         // Lo que explica la diferencia: el kardex hasta el corte de los documentos cuyos mensajes de negocio a Contabilidad siguen
         // pendientes, en lote o rechazados, o no pasan.
-        var explicado = await ExplicadoAsync(corte, ct);
+        var costosAlCierre = await CostosAlCierreAsync(corte, ct);
+        var explicado = await ExplicadoAsync(corte, costosAlCierre, ct);
+        var diferidos = costosAlCierre.SelectMany(c => c.Lineas).ToList();
+        if (diferidos.Count > 0)
+            notas.Add("«Costo al cierre del mes» es el costo de las ventas que pasa a Contabilidad al cerrar el mes en Períodos: hasta entonces el saldo contable todavía lo incluye. No es un error.");
 
         var filas = new List<FilaExportable>();
         var numero = 0;
@@ -133,11 +140,13 @@ public sealed class ConciliacionReportQueryHandler(
             var enLote = Suma(DeliveryStatus.InBatch);
             var rechazado = Suma(DeliveryStatus.Rejected);
             var noPasa = Suma(DeliveryStatus.NotApplicable);
+            var alCierre = diferidos
+                .Where(x => codigos.Contains(x.Grupo) && bodegas.Any(w => Mismo(w.Code, x.Bodega)) && LaUsa(x.Bodega)).Sum(x => x.Valor);
             filas.Add(new FilaExportable(
             [
                 $"Conjunto {numero}", string.Join(", ", c.AccountingGroupCodes), string.Join(", ", c.Accounts.Select(a => $"{a.AccountCode} {a.AccountName}")),
-                enBodegas + fueraDelModulo, enTransito, total, c.Balance, diferencia, pendiente, enLote, rechazado,
-                diferencia - pendiente - enLote - rechazado - noPasa, null,
+                enBodegas + fueraDelModulo, enTransito, total, c.Balance, diferencia, pendiente, enLote, rechazado, alCierre,
+                diferencia - pendiente - enLote - rechazado - noPasa - alCierre, null,
             ], SeccionConjuntos, Resaltada: diferencia != 0m));
         }
 
@@ -149,7 +158,7 @@ public sealed class ConciliacionReportQueryHandler(
             [
                 w?.Code, v.Key.Grupo, null,
                 w is { EsTransito: false } ? v.Value.Valor : null, w is { EsTransito: true } ? v.Value.Valor : null, v.Value.Valor,
-                null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null,
             ], SeccionBodegas));
         }
 
@@ -158,7 +167,7 @@ public sealed class ConciliacionReportQueryHandler(
         {
             filas.Add(new FilaExportable(
             [
-                g.Key.TipoDeDocumento, g.Key.Grupo, null, null, null, g.Sum(x => x.Valor), null, null, null, null, null, null,
+                g.Key.TipoDeDocumento, g.Key.Grupo, null, null, null, g.Sum(x => x.Valor), null, null, null, null, null, null, null,
                 g.Select(x => x.Mensaje).FirstOrDefault(),
             ], SeccionNoPasan));
         }
@@ -173,17 +182,46 @@ public sealed class ConciliacionReportQueryHandler(
             [
                 porId[g.Key.WarehouseId].Code, g.Key.AccountingGroupId is int gid2 ? grupos.GetValueOrDefault(gid2) : null,
                 $"Cifras al {g.Max(x => x.AsOfDate):yyyy-MM-dd}", g.Sum(x => x.Value), null, g.Sum(x => x.Value),
-                null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null,
             ], SeccionReferencia));
         }
 
         return Result.Success(new TablaExportable("Conciliación con Contabilidad", $"Al {corte:yyyy-MM-dd}", Columnas, filas, null, notas));
     }
 
+    /// <summary>El costo de inventario que un documento dejó para el cierre del mes, con el signo del kardex (una venta, negativo).</summary>
+    private sealed record CostoQueEspera(Guid Documento, IReadOnlyList<(string Grupo, string Bodega, decimal Valor)> Lineas);
+
+    /// <summary>
+    /// 2026-12-22 (<c>Contabilidad.CostoDeVenta = AlCierreDelPeriodo</c>): lo de <c>INV_DeferredCosts</c> hasta el corte que a esa fecha no está en
+    /// los libros: sin enviar, enviado por un cierre fechado después del corte, o enviado en un mensaje que Contabilidad aún no procesa. Sin
+    /// esta parte, todo el costo del mes salía «Sin explicar» hasta cerrarlo.
+    /// </summary>
+    private async Task<IReadOnlyList<CostoQueEspera>> CostosAlCierreAsync(DateOnly corte, CancellationToken ct)
+    {
+        var filas = await db.DeferredCosts.AsNoTracking()
+            .Where(d => d.OperationDate <= corte)
+            .Where(d => d.PeriodCostPostingId == null || d.PeriodCostPosting!.OperationDate > corte
+                || !db.IntegrationMessageDeliveries.Any(e => e.Destination == IntegrationDestinations.Accounting && e.Status == DeliveryStatus.Processed
+                    && e.Message!.PublicId == d.PeriodCostPosting!.MessagePublicId))
+            .Select(d => new { d.SourceDocument!.PublicId, d.ContentType, d.ContentVersion, d.ContentJson })
+            .ToListAsync(ct);
+        return filas.Select(f => new CostoQueEspera(f.PublicId, EnInventario(CostoAlCierre.Leer(f.ContentType, f.ContentVersion, f.ContentJson)))).ToList();
+    }
+
+    /// <summary>Lo que un contenido de costo mueve en la cuenta de inventario: la venta la baja, la devolución del cliente la sube y el ajuste, lo que dejó en existencia.</summary>
+    private static IReadOnlyList<(string Grupo, string Bodega, decimal Valor)> EnInventario(object? contenido) => contenido switch
+    {
+        CostoDeVentaReconocidoV1 c => c.Lines.Select(l => (l.AccountingGroupCode, l.WarehouseCode, -l.Cost)).ToList(),
+        DevolucionRegistradaV1 d => d.Lines.Select(l => (l.AccountingGroupCode, l.WarehouseCode, l.Cost)).ToList(),
+        AjusteDeCostoReconocidoV1 a => a.Lines.Select(l => (l.AccountingGroupCode, l.WarehouseCode, l.InventoryAmount)).ToList(),
+        _ => [],
+    };
+
     /// <summary>Un importe del kardex de un documento cuyo mensaje a Contabilidad está en ese estado. (nuevo)</summary>
     private sealed record Explicado(DeliveryStatus Estado, string TipoDeDocumento, string Grupo, int WarehouseId, decimal Valor, string Mensaje);
 
-    private async Task<IReadOnlyList<Explicado>> ExplicadoAsync(DateOnly corte, CancellationToken ct)
+    private async Task<IReadOnlyList<Explicado>> ExplicadoAsync(DateOnly corte, IReadOnlyList<CostoQueEspera> alCierre, CancellationToken ct)
     {
         var estados = new[] { DeliveryStatus.Pending, DeliveryStatus.InBatch, DeliveryStatus.Rejected, DeliveryStatus.NotApplicable };
         var entregas = await db.IntegrationMessageDeliveries.AsNoTracking()
@@ -205,10 +243,19 @@ public sealed class ConciliacionReportQueryHandler(
                            select new { g.Key.PublicId, g.Key.Code, g.Key.ProductId, g.Key.WarehouseId, Valor = g.Sum(x => x.TotalCost) })
             .ToListAsync(ct);
         var codigos = await GrupoContableALaFecha.CodigosAsync(db, filas.Select(f => f.ProductId).Distinct().ToList(), corte, ct);
-        return filas
+        var explicado = filas
             .Where(f => codigos.GetValueOrDefault(f.ProductId) is not null)
             .Select(f => new Explicado(estadoDe[f.PublicId].Estado, f.Code, codigos[f.ProductId]!, f.WarehouseId, f.Valor, estadoDe[f.PublicId].Mensaje.ToString()))
             .ToList();
+
+        // Lo que ese mismo documento dejó para el cierre no viaja en su mensaje: va en su columna y no se cuenta dos veces.
+        var bodegaDe = await db.Warehouses.AsNoTracking().IgnoreQueryFilters().Select(w => new { w.Id, w.Code }).ToListAsync(ct);
+        var tipoDe = filas.GroupBy(f => f.PublicId).ToDictionary(g => g.Key, g => g.First().Code);
+        foreach (var c in alCierre.Where(c => tipoDe.ContainsKey(c.Documento)))
+            foreach (var l in c.Lineas)
+                if (bodegaDe.FirstOrDefault(w => Mismo(w.Code, l.Bodega)) is { } w)
+                    explicado.Add(new Explicado(estadoDe[c.Documento].Estado, tipoDe[c.Documento], l.Grupo, w.Id, -l.Valor, estadoDe[c.Documento].Mensaje.ToString()));
+        return explicado;
 
         static int Orden(DeliveryStatus s) => s switch
         {
