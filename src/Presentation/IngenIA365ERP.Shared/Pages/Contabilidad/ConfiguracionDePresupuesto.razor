@@ -1,0 +1,12 @@
+@page "/contabilidad/presupuesto/configuracion"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Contabilidad.Presupuesto
+@using IngenIA365ERP.Shared.Services.Recaudo
+
+<PageTitle>Configuración del presupuesto - IngenIA365ERP</PageTitle>
+
+@* Feature 042: los límites, el flujo de aprobación (parámetros PRE, con vigencia y motivo) y los responsables por área. *@
+<PermissionGate Required="Accounting.Budget.Configure" MostrarAviso="true">
+    <ParametrosDelModulo Modulo="@ConfiguracionDeRecaudoClient.ModuloPresupuesto" Titulo="Configuración del presupuesto" PermisoAdministrar="Accounting.Budget.Configure" />
+    <div class="pagina"><ResponsablesDelPresupuesto /></div>
+</PermissionGate>

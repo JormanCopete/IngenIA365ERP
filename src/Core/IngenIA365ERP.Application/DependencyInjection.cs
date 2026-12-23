@@ -134,6 +134,7 @@ public static class DependencyInjection
         // Feature 042: proyección del presupuesto.
         services.AddScoped<Accounting.Budgets.Reports.ConfiguracionDePresupuesto>();
         services.AddScoped<Accounting.Budgets.FollowUp.GuardaDelPresupuesto>();
+        services.AddScoped<Common.Integration.Payroll.IParametrosLegalesPorAnio, Payroll.LegalParameters.ParametrosLegalesPorAnio>();
         services.AddScoped<Accounting.Budgets.Projection.SupuestosPublicados>();
         services.AddScoped<Accounting.Budgets.Projection.ArmadoDeEscenario>();
         // Feature 012 (T21, T070-T071): el unico lector de parametros con vigencia (memoriza por peticion) y los

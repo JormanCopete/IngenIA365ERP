@@ -14,6 +14,22 @@
         @if (p.Versions.Count > 0) { <Boton Texto="@($"Versiones ({p.Versions.Count})")" Icono="e-icons e-history" AlPulsar="@(() => _versiones = true)" /> }
     </div>
 
+    @if (Estado.VersionVista is null && p.SubmittedAt is { } enviado)
+    {
+        <div class="aviso">Enviado para aprobación por @p.SubmittedBy el @enviado.ToLocalTime().ToString("dd/MM/yyyy HH:mm"). No se puede cambiar hasta que lo aprueben o lo devuelvan.</div>
+    }
+    else if (Estado.VersionVista is null && !string.IsNullOrWhiteSpace(p.ReturnReason) && p.EsBorrador)
+    {
+        <div class="aviso aviso-alerta">Lo devolvieron para corregir: @p.ReturnReason</div>
+    }
+    @if (Estado.EsResponsable)
+    {
+        <div class="toolbar">
+            <span class="texto-tenue">Usted responde por: @string.Join(", ", Estado.Reglas.MyAccounts). Las demás las puede ver, no cambiar.</span>
+            <CampoCasilla Etiqueta="Ver sólo las mías" @bind-Valor="Estado.SoloMias" />
+        </div>
+    }
+
     @if (p.OverlappedAccounts.Count > 0)
     {
         <div class="aviso aviso-alerta">
@@ -44,18 +60,38 @@
         <BarraDeAcciones Titulo="Acciones del presupuesto" Deshabilitada="@Estado.Guardado.Activa">
             <Accion Texto="@(Estado.Sucio ? $"Guardar {Estado.Cambios} cambios" : "Guardar")" TextoOcupado="Guardando…" Icono="e-icons e-save"
                     Variante="@(Estado.Sucio ? VarianteDeBoton.Principal : VarianteDeBoton.Secundario)" Deshabilitado="@(!Estado.Sucio)" AlPulsar="@GuardarAsync" data-principal />
-            @if (p.EsBorrador && _puedeAprobar)
+            @if (p.EsBorrador && Estado.Reglas.UsesOwners)
+            {
+                <Accion Texto="Enviar para aprobación" TextoOcupado="Enviando…" Icono="e-icons e-send" Variante="@(Estado.Sucio ? VarianteDeBoton.Secundario : VarianteDeBoton.Principal)"
+                        Deshabilitado="@(Estado.Sucio || Estado.Lineas.Count == 0)" AlPulsar="@Estado.EnviarAsync" />
+            }
+            else if (p.EsBorrador && _puedeAprobar)
             {
                 <Accion Texto="Aprobar" TextoOcupado="Aprobando…" Icono="e-icons e-check" Variante="@(Estado.Sucio ? VarianteDeBoton.Secundario : VarianteDeBoton.Principal)"
                         Deshabilitado="@Estado.Sucio" AlPulsar="@(() => _aprobar = true)" />
             }
         </BarraDeAcciones>
     }
+    else if (Estado.VersionVista is null && p.SubmittedAt is not null && _puedeAprobar)
+    {
+        <BarraDeAcciones Titulo="Acciones del presupuesto" Deshabilitada="@Estado.Guardado.Activa">
+            <Accion Texto="Devolver" Icono="e-icons e-undo" AlPulsar="@(() => { _motivo = null; _devolver = true; })" />
+            <Accion Texto="Aprobar" TextoOcupado="Aprobando…" Icono="e-icons e-check" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => _aprobar = true)" />
+        </BarraDeAcciones>
+    }
 }
+
+<Dialogo @bind-Visible="_devolver" Titulo="Devolver para corregir" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
+    <ChildContent><CampoNota Etiqueta="Qué hay que corregir" Obligatorio="true" Maximo="200" @bind-Valor="_motivo" AlEscribir="@((string? t) => _motivo = t)" /></ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => _devolver = false)" />
+        <Boton Texto="Devolver" Variante="VarianteDeBoton.Principal" Deshabilitado="@string.IsNullOrWhiteSpace(_motivo)" AlPulsar="@(async () => _devolver = !await Estado.DevolverAsync(_motivo!.Trim()))" data-principal />
+    </Pie>
+</Dialogo>
 
 <Dialogo @bind-Visible="_pedirMotivo" Titulo="Motivo del cambio" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
     <ChildContent>
-        <p class="texto-apoyo">El presupuesto @Estado.Anio está aprobado. Al guardar se crea la versión @((Estado.Presupuesto?.Version ?? 0) + 1) y la actual queda en el historial.</p>
+        <p class="texto-apoyo">El presupuesto @Estado.Anio está aprobado. Al guardar se crea la versión @((Estado.Presupuesto?.Version ?? 0) + 1)@(Estado.Reglas.UsesOwners || Estado.Reglas.RequiresOtherApprover ? " en borrador: la actual sigue rigiendo hasta que la aprueben." : " y la actual queda en el historial.")</p>
         <CampoNota Etiqueta="Motivo" Obligatorio="true" Maximo="200" @bind-Valor="_motivo" AlEscribir="@((string? t) => _motivo = t)" />
     </ChildContent>
     <Pie>
@@ -112,7 +148,7 @@
     [Parameter, EditorRequired] public EstadoDelPresupuesto Estado { get; set; } = default!;
     
     private ValoresDelFormulario? _valores, _valoresDeCopia;
-    private bool _pedirMotivo, _aprobar, _copiar, _bloque, _versiones, _puedeAprobar;
+    private bool _pedirMotivo, _aprobar, _copiar, _bloque, _versiones, _puedeAprobar, _devolver;
     private string? _motivo;
     private int _origen;
     private decimal? _ajuste;

@@ -1,0 +1,66 @@
+@inject ContabilidadClient Contabilidad
+@inject INotificationService Notification
+@inject HttpClient Http
+@* Feature 042, P4: quién responde por qué cuentas, sucursal o centro. Sólo cuenta con «Usar responsables por área» encendido, y entonces sólo limita a
+   quien esté en la lista: los demás trabajan sobre todo el presupuesto. *@
+<h4>Responsables por área</h4>
+<p class="texto-apoyo">Quien esté en esta lista sólo cambia sus cuentas; quien no esté trabaja sobre todas. Rige cuando está encendido «Usar responsables por área», y entonces el presupuesto se envía antes de aprobarlo.</p>
+<TablaDeDatos TFila="ResponsableDto" Filas="@_responsables" Cargando="@_carga.Activa" Error="@_error" ElegirColumnas="false" SinFilas="Todavía no hay responsables.">
+    <Columna Campo="@nameof(ResponsableDto.UserEmail)" Titulo="Usuario" Ancho="AnchoDeColumna.Larga" />
+    <Columna Campo="@nameof(ResponsableDto.AccountPrefix)" Titulo="Cuentas" Ancho="AnchoDeColumna.Amplia">@(context.AccountPrefix.Length == 0 ? "Todas" : $"{context.AccountPrefix} {context.AccountName}")</Columna>
+    <Columna Campo="@nameof(ResponsableDto.BranchName)" Titulo="Sucursal" Ancho="AnchoDeColumna.Media">@(context.BranchName ?? "Todas")</Columna>
+    <Columna Campo="@nameof(ResponsableDto.CostCenterName)" Titulo="Centro de costo" Ancho="AnchoDeColumna.Media">@(context.CostCenterName ?? "Todos")</Columna>
+    <Columna Campo="@nameof(ResponsableDto.PublicId)" Titulo="Quitar" Ancho="AnchoDeColumna.Corta" Ordenable="false" Filtrable="false">
+        <Boton Texto="Quitar" Pequeno="true" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => QuitarAsync(context))" />
+    </Columna>
+</TablaDeDatos>
+<div class="rejilla-campos">
+    <CampoTexto Etiqueta="Correo del usuario" Obligatorio="true" Maximo="256" @bind-Valor="_correo" AlEscribir="@((string? t) => _correo = t)" />
+    <CampoTexto Etiqueta="Cuentas que empiezan por" Maximo="20" Nota="Una clase (5), un grupo (51) o una cuenta. Vacío: todas." @bind-Valor="_cuentas" />
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Sucursal" Opciones="@Opciones(_sucursales, "Todas")" @bind-Valor="_sucursal" />
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Centro de costo" Opciones="@Opciones(_centros, "Todos")" @bind-Valor="_centro" />
+</div>
+<BarraDeAcciones Titulo="Responsables" Deshabilitada="@_carga.Activa">
+    <Accion Texto="Agregar responsable" Icono="e-icons e-plus" Variante="VarianteDeBoton.Principal" Deshabilitado="@string.IsNullOrWhiteSpace(_correo)" AlPulsar="@AgregarAsync" data-principal />
+</BarraDeAcciones>
+
+@code {
+    private readonly EstadoDeCarga _carga = new();
+    private IReadOnlyList<ResponsableDto> _responsables = [];
+    private List<ItemDeCatalogo> _sucursales = [], _centros = [];
+    private string? _correo, _cuentas, _error;
+    private string _sucursal = "", _centro = "";
+
+    private static List<OpcionDeLista<string>> Opciones(List<ItemDeCatalogo> items, string todas) => [new("", todas), .. items.Select(i => new OpcionDeLista<string>(i.PublicId.ToString(), i.Name))];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var sucursales = Http.TryGetListAsync<ItemDeCatalogo>("/api/core/branches?PageNumber=1&PageSize=500&SortBy=name");
+        var centros = Http.TryGetListAsync<ItemDeCatalogo>("/api/core/cost-centers?PageNumber=1&PageSize=500");
+        await Task.WhenAll(LeerAsync(), sucursales, centros);
+        (_sucursales, _centros) = (sucursales.Result, centros.Result);
+    }
+
+    private async Task LeerAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Contabilidad.ResponsablesAsync();
+        _responsables = r.IsSuccess ? r.Value! : [];
+        _error = r.IsSuccess ? null : r.ErrorMessage ?? "No se pudo leer la lista.";
+    }
+
+    private async Task AgregarAsync()
+    {
+        var r = await Contabilidad.AgregarResponsableAsync(_correo!.Trim(), _cuentas?.Trim(), Guid.TryParse(_sucursal, out var s) ? s : null, Guid.TryParse(_centro, out var c) ? c : null);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo agregar."); return; }
+        (_correo, _cuentas, _sucursal, _centro) = (null, null, "", "");
+        await LeerAsync();
+    }
+
+    private async Task QuitarAsync(ResponsableDto x)
+    {
+        var r = await Contabilidad.QuitarResponsableAsync(x.PublicId);
+        if (!r.IsSuccess) await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo quitar.");
+        await LeerAsync();
+    }
+}

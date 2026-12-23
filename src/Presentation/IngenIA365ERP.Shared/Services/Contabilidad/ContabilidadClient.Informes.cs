@@ -39,6 +39,8 @@ public sealed partial class ContabilidadClient
         public const string CambiosEnElPatrimonio = "equity-changes";
         public const string FlujoDeEfectivo = "cash-flow";
         public const string EjecucionPresupuestal = "budget-execution";
+        /// <summary>Feature 042: los ocho informes del presupuesto, <c>budget/{informe}</c>.</summary>
+        public const string Presupuesto = "budget";
         public const string Activos = "assets";
         public const string Retenciones = "withholdings";
         public const string Iva = "vat";

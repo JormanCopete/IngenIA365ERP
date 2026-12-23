@@ -296,9 +296,10 @@
 
     [SupplyParameterFromQuery(Name = "year")] public int? Year { get; set; }
     [SupplyParameterFromQuery(Name = "month")] public int? Month { get; set; }
+    [SupplyParameterFromQuery(Name = "vista")] public string? Vista { get; set; }
     [SupplyParameterFromQuery(Name = "pestana")] public string? Pestana { get; set; }
 
-    private RenderFragment Nueva => @<VentanaDelPresupuesto Estado="@_estado" MesInicial="@(Month ?? 0)" EnInformes="@(Pestana is "ejecucion")" />;
+    private RenderFragment Nueva => @<VentanaDelPresupuesto Estado="@_estado" MesInicial="@(Month ?? 0)" EnInformes="@(Pestana is "ejecucion" or "informes")" InformeInicial="@Vista" />;
 
     protected override void OnInitialized() => _estado = new EstadoDelPresupuesto(Contabilidad, Notification, Http);
 
@@ -307,7 +308,7 @@
         if (_iniciado) return Task.CompletedTask;
         _iniciado = true;
         if (Year is { } y) _estado.Anio = y;
-        if (Pestana is "ejecucion") _pestana = "ejecucion";
+        if (Pestana is "ejecucion" or "informes") _pestana = "ejecucion";
         return _estado.IniciarAsync();
     }
 

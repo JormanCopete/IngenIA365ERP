@@ -47,7 +47,7 @@ public class ProyeccionTests
         {
             Emisor = new AccountingAuditEmitter(Substitute.For<IAuditAppendOnlyWriter>(), D.User, D.Clock, NullLogger<AccountingAuditEmitter>.Instance, CooperativaDePrueba.Actual);
             Valores.LeerSerieAsync(default!, default!, default, default, default, default).ReturnsForAnyArgs(new SerieDeValorNacional("IPC", "ANUAL", new Dictionary<DateOnly, ValorNacionalVigente?>()));
-            Publicados = new SupuestosPublicados(D.Db, Valores);
+            Publicados = new SupuestosPublicados(new IngenIA365ERP.Application.Payroll.LegalParameters.ParametrosLegalesPorAnio(D.Db), new IngenIA365ERP.Application.Common.Taxation.LectorDeUvt(D.Db), Valores);
             Armado = new ArmadoDeEscenario(D.Db, D.Alcance, Publicados);
             Papeleria = D.Cuenta("5110101");
             Aseo = D.Cuenta("5110102");
@@ -88,7 +88,7 @@ public class ProyeccionTests
             return todas.GetValueOrDefault(new ClaveDeProyeccion(cuenta.Id, null, null));
         }
 
-        public async Task<ScenarioDto> CrearAsync(string nombre = "Esperado", Guid? copia = null) => Bien(await new CreateBudgetScenarioCommandHandler(D.Db, Armado, Publicados, D.Clock, D.User, Emisor)
+        public async Task<ScenarioDto> CrearAsync(string nombre = "Esperado", Guid? copia = null) => Bien(await new CreateBudgetScenarioCommandHandler(D.Db, Armado, Publicados, D.Clock, D.User, Emisor, PresupuestoDePrueba.Configuracion(D))
             .Handle(new CreateBudgetScenarioCommand(2027, nombre, copia), default));
 
         public Task<Result<ScenarioDto>> ConfigurarAsync(ScenarioDto e, IReadOnlyList<AssumptionInput> supuestos, params RuleInput[] reglas) =>
@@ -371,5 +371,14 @@ public class ProyeccionTests
 
         (await Revisar("5110101")).Applied.Should().BeTrue();
         e.D.Db.BudgetLines.OrderBy(l => l.Month).Select(l => new { l.Month, l.Amount }).ToList().Should().BeEquivalentTo([new { Month = (byte)1, Amount = 250m }, new { Month = (byte)12, Amount = 750m }]);
+    }
+
+    [Fact]
+    public async Task Un_escenario_nuevo_toma_el_redondeo_de_la_empresa()
+    {
+        var e = new Escenario();
+        (await e.CrearAsync()).RoundTo.Should().Be(1);
+        PresupuestoDePrueba.Poner(e.D, IngenIA365ERP.Domain.Accounting.Budgeting.ParametrosDePresupuesto.Redondeo, "1000");
+        (await e.CrearAsync("En miles")).RoundTo.Should().Be(1000);
     }
 }

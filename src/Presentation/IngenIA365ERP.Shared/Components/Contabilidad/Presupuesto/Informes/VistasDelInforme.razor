@@ -1,0 +1,49 @@
+@inject PermisosDelUsuario Permisos
+@* Feature 042: los filtros y las columnas de un informe, con nombre, propias o compartidas con la empresa. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="Vistas guardadas" Tamano="TamanoDeDialogo.M" Cargando="@_carga.Activa">
+    <ChildContent>
+        <TablaDeDetalle TFila="VistaDelPresupuestoDto" Filas="@Estado.Guardadas" SinFilas="Todavía no hay vistas de este informe.">
+            <ColumnaDeDetalle TFila="VistaDelPresupuestoDto" Titulo="Vista">@context.Name</ColumnaDeDetalle>
+            <ColumnaDeDetalle TFila="VistaDelPresupuestoDto" Titulo="De">@(context.Mine ? context.IsShared ? "Mía, compartida" : "Mía" : context.OwnerEmail)</ColumnaDeDetalle>
+            <ColumnaDeDetalle TFila="VistaDelPresupuestoDto" Titulo="">
+                <Boton Texto="Abrir" Pequeno="true" AlPulsar="@(() => AbrirAsync(context))" />
+                @if (context.Mine) { <Boton Texto="Quitar" Pequeno="true" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.QuitarVistaAsync(context))" /> }
+            </ColumnaDeDetalle>
+        </TablaDeDetalle>
+        <h4>Guardar lo que está en pantalla</h4>
+        <div class="rejilla-campos">
+            <CampoTexto Etiqueta="Nombre" Maximo="80" Nota="Guarda los filtros, las opciones y las columnas; no los meses. Con el nombre de una suya, la reemplaza."
+                        @bind-Valor="_nombre" AlEscribir="@((string? t) => _nombre = t)" />
+            @if (_puedeCompartir) { <CampoCasilla Etiqueta="Compartir con toda la empresa" @bind-Valor="_compartir" /> }
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cerrar" AlPulsar="@(() => VisibleChanged.InvokeAsync(false))" />
+        <Boton Texto="Guardar vista" Variante="VarianteDeBoton.Principal" Deshabilitado="@string.IsNullOrWhiteSpace(_nombre)" AlPulsar="@GuardarAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLosInformes Estado { get; set; } = default!;
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private string? _nombre;
+    private bool _compartir, _puedeCompartir;
+
+    protected override async Task OnInitializedAsync() => _puedeCompartir = await Permisos.TieneAsync("Accounting.Budget.Configure");
+
+    private async Task AbrirAsync(VistaDelPresupuestoDto v)
+    {
+        await VisibleChanged.InvokeAsync(false);
+        await Estado.AplicarVistaAsync(v);
+    }
+
+    private async Task GuardarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        if (!await Estado.GuardarVistaAsync(_nombre!.Trim(), _compartir)) return;
+        (_nombre, _compartir) = (null, false);
+    }
+}

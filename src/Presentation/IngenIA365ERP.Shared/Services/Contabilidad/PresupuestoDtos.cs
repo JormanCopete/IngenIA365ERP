@@ -28,6 +28,10 @@ public sealed record PresupuestoDto(
     /// <summary>Cuentas con presupuesto de toda la empresa y además de una sucursal o centro: los dos se suman.</summary>
     public IReadOnlyList<string> OverlappedAccounts { get; init; } = [];
     public IReadOnlyList<GrupoPresupuestoDto> Groups { get; init; } = [];
+    /// <summary>Enviado para aprobación: no se edita hasta que lo aprueben o lo devuelvan.</summary>
+    public DateTime? SubmittedAt { get; init; }
+    public string? SubmittedBy { get; init; }
+    public string? ReturnReason { get; init; }
     public bool Existe => Status != "None";
     public bool EsBorrador => Status == "Draft";
     public bool EstaAprobado => Status == "Approved";

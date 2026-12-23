@@ -27,6 +27,8 @@ Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí só
   nuevo, y cualquier cambio después de revisar borra la revisión.
 - **Cómo se lee un informe** (pesos, miles o millones; acumulado; comparado) va en `PresentacionDelInforme`, igual en Estados financieros e Informes;
   lo resuelve el servidor (`PresentedReportQuery`) y qué ofrece cada informe lo dice `FiltrosPorVista`. Al libro auxiliar se va en pesos.
+- **El presupuesto** (042) tiene la ventana nueva en `Components/Contabilidad/Presupuesto/`, tras el interruptor `presupuesto`, sobre `EstadoDelPresupuesto`,
+  `EstadoDeLosEscenarios` y `EstadoDeLosInformes`. Qué informes y columnas hay lo dice el servidor; qué opciones ofrece cada uno, `OpcionesDeInforme`.
 - **Las cargas por plantilla** (auxiliares, apertura, formularios, exógena) son todo o nada: la pantalla muestra cada error con su
   fila y su columna.
 - **Las subcarpetas `Cartera/`, `Inventario/`, `Recaudo/` y `Tesoreria/`** son las matrices y la completitud de cada módulo: ese

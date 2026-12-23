@@ -83,6 +83,15 @@
         (ContabilidadClient.Vistas.Iva, "IVA generado y descontable", "IVA por cuenta y tercero: créditos (generado) y débitos (descontable) con sus bases."),
         (ContabilidadClient.Vistas.Ica, "Industria y comercio", "ICA propio y retenido por cuenta y tercero."),
         (ContabilidadClient.Vistas.Gmf, "GMF (4×1000)", "Gravamen a los movimientos financieros por cuenta y tercero."),
+        // Feature 042: los del presupuesto, con la versión vigente y sus opciones de siempre; las demás opciones están en la ventana Presupuesto.
+        (ContabilidadClient.Vistas.Presupuesto + "/execution", "Presupuesto: ejecución", "Lo presupuestado contra lo ejecutado del rango o acumulado del año, con la diferencia y su efecto."),
+        (ContabilidadClient.Vistas.Presupuesto + "/monthly", "Presupuesto: ejecución mes a mes", "Lo ejecutado de cada mes en su columna."),
+        (ContabilidadClient.Vistas.Presupuesto + "/deviations", "Presupuesto: desviaciones", "Las cuentas que pasan los límites, de la mayor diferencia a la menor, con su explicación."),
+        (ContabilidadClient.Vistas.Presupuesto + "/forecast", "Presupuesto: proyección de cierre", "Lo ejecutado hasta la fecha más lo presupuestado para lo que falta del año."),
+        (ContabilidadClient.Vistas.Presupuesto + "/previous-years", "Presupuesto contra años anteriores", "El presupuesto del año al lado de lo ejecutado en los tres anteriores."),
+        (ContabilidadClient.Vistas.Presupuesto + "/by-dimension", "Presupuesto: ejecutado por sucursal", "Una columna por sucursal, con el total."),
+        (ContabilidadClient.Vistas.Presupuesto + "/comparison", "Presupuesto: comparativo de versiones", "Qué cambió en la versión vigente contra la anterior."),
+        (ContabilidadClient.Vistas.Presupuesto + "/approved", "Presupuesto aprobado", "El documento para el consejo: el presupuesto del año, sus supuestos y las firmas."),
     ];
 
     /// <summary>Las vistas fijas más un resumen por cada formulario tributario activo de la empresa (si quien consulta puede verlos).</summary>
@@ -183,7 +192,7 @@
         await Descargas.GuardarAsync(r.Value!.Nombre, r.Value.TipoContenido, r.Value.Contenido);
     }
 
-    private static bool AbreAuxiliar(string vista) => vista is "trial-balance" or "general-ledger" or "pending-documents" or "trial-balance-detailed" or "account-balances";
+    private static bool AbreAuxiliar(string vista) => vista is "trial-balance" or "general-ledger" or "pending-documents" or "trial-balance-detailed" or "account-balances" || FiltrosPorVista.EsDePresupuesto(vista);
 
     /// <summary>Las vistas que exigen una cuenta (la rama del plan o «Cuenta desde»): sin ella no se consultan.</summary>
     private static bool ExigeCuenta(string vista) => vista is ContabilidadClient.Vistas.SaldoDiarioPromedio or ContabilidadClient.Vistas.SaldosPorCuenta;

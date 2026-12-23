@@ -33,7 +33,7 @@ public sealed class CreateBudgetScenarioCommandValidator : AbstractValidator<Cre
 }
 
 public sealed class CreateBudgetScenarioCommandHandler(IApplicationDbContext db, ArmadoDeEscenario armado, SupuestosPublicados publicados, IDateTimeService clock, ICurrentUserService user,
-    AccountingAuditEmitter audit) : IRequestHandler<CreateBudgetScenarioCommand, Result<ScenarioDto>>
+    AccountingAuditEmitter audit, Reports.ConfiguracionDePresupuesto configuracion) : IRequestHandler<CreateBudgetScenarioCommand, Result<ScenarioDto>>
 {
     /// <summary>Años de historia que se miran si no se dice otra cosa. Un año sin datos no cuenta.</summary>
     private const int AniosDeHistoria = 3;
@@ -65,12 +65,14 @@ public sealed class CreateBudgetScenarioCommandHandler(IApplicationDbContext db,
         else
         {
             var finDelAnioBase = new DateOnly(request.Year - 1, 12, 31);
+            var reglas = await configuracion.LeerAsync(ct);
+            if (reglas.IsFailure) return Result.Failure<ScenarioDto>(reglas.Error);
             var hoy = clock.HoyLocal;
             var ultimoMesTerminado = new DateOnly(hoy.Year, hoy.Month, 1).AddDays(-1);
             nuevo = new BudgetScenario
             {
                 Year = request.Year, Name = nombre, HistoryFromYear = request.Year - AniosDeHistoria,
-                HistoryUntil = ultimoMesTerminado < finDelAnioBase ? ultimoMesTerminado : finDelAnioBase, CreatedAt = ahora, CreatedBy = quien,
+                HistoryUntil = ultimoMesTerminado < finDelAnioBase ? ultimoMesTerminado : finDelAnioBase, RoundTo = reglas.Value.Redondeo, CreatedAt = ahora, CreatedBy = quien,
             };
             // Un escenario de un año todavía lejano no puede empezar su historia después de terminarla.
             if (nuevo.HistoryFromYear > nuevo.HistoryUntil.Year) nuevo.HistoryFromYear = nuevo.HistoryUntil.Year;

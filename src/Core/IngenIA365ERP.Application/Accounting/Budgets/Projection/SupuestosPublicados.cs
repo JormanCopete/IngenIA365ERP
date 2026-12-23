@@ -1,9 +1,9 @@
-using IngenIA365ERP.Application.Common.Interfaces;
+using IngenIA365ERP.Application.Common.Integration.Payroll;
+using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.NationalValues;
+using IngenIA365ERP.Application.Common.Taxation;
 using IngenIA365ERP.Domain.Common.NationalValues;
 using IngenIA365ERP.Domain.Enums.Accounting;
-using IngenIA365ERP.Domain.Payroll.Calculation;
-using Microsoft.EntityFrameworkCore;
 
 namespace IngenIA365ERP.Application.Accounting.Budgets.Projection;
 
@@ -11,34 +11,28 @@ namespace IngenIA365ERP.Application.Accounting.Budgets.Projection;
 public sealed record SupuestoPublicado(BudgetFactor Kind, decimal? BaseValue, decimal? Value, string? Source);
 
 /// <summary>
-/// Los supuestos de la proyección que la empresa ya tiene (feature 042, plan §5.3): salario mínimo, auxilio de transporte y UVT, de los parámetros legales;
-/// IPC, de los valores nacionales. Nada se inventa: lo que falta queda vacío y se escribe como estimado.
+/// Los supuestos de la proyección que la empresa ya tiene (feature 042, plan §5.3): salario mínimo y auxilio de transporte, de los parámetros
+/// legales de Nómina; la UVT, de su lector; el IPC, de los valores nacionales. Nada se inventa: lo que falta queda vacío y se escribe como estimado.
 /// </summary>
-public sealed class SupuestosPublicados(IApplicationDbContext db, IValoresNacionales valores)
+public sealed class SupuestosPublicados(IParametrosLegalesPorAnio legales, IValorUvt uvt, IValoresNacionales valores)
 {
     /// <summary>La serie con la variación anual del IPC, la misma que usa la revalorización de aportes.</summary>
     public const string SerieAnualDelIpc = "ANUAL";
 
-    private static readonly (BudgetFactor Factor, string Codigo)[] Legales =
-        [(BudgetFactor.MinimumWage, LegalParameterCodes.Smmlv), (BudgetFactor.TransportAllowance, LegalParameterCodes.TransportAllowance), (BudgetFactor.Uvt, LegalParameterCodes.Uvt)];
-
     public async Task<IReadOnlyList<SupuestoPublicado>> LeerAsync(int anio, CancellationToken ct)
     {
-        var codigos = Legales.Select(l => l.Codigo).ToList();
-        var (inicio, fin) = (new DateTime(anio - 1, 1, 1), new DateTime(anio, 12, 31));
-        var vigencias = await db.PayrollLegalParameters.AsNoTracking()
-            .Where(p => !p.IsDeleted && codigos.Contains(p.Code) && p.Value != null && p.ValidFrom >= inicio && p.ValidFrom <= fin)
-            .Select(p => new { p.Code, p.Value, p.ValidFrom, p.Source }).ToListAsync(ct);
+        var delAnio = await legales.LeerAsync(anio, ct);
+        static SupuestoPublicado De(BudgetFactor factor, ValorLegalDelAnio v) => new(factor, v.Anterior, v.Nuevo, v.Fuente);
+        return [await IpcAsync(anio, ct), De(BudgetFactor.MinimumWage, delAnio.SalarioMinimo), De(BudgetFactor.TransportAllowance, delAnio.AuxilioDeTransporte), await UvtAsync(anio, ct)];
+    }
 
-        var supuestos = new List<SupuestoPublicado> { await IpcAsync(anio, ct) };
-        foreach (var (factor, codigo) in Legales)
-        {
-            // La última del año base y la que empieza en el año nuevo; una del año base que sigue vigente no es el dato nuevo.
-            var anterior = vigencias.Where(v => v.Code == codigo && v.ValidFrom.Year == anio - 1).MaxBy(v => v.ValidFrom);
-            var nuevo = vigencias.Where(v => v.Code == codigo && v.ValidFrom.Year == anio).MinBy(v => v.ValidFrom);
-            supuestos.Add(new(factor, anterior?.Value, nuevo?.Value, nuevo?.Source));
-        }
-        return supuestos;
+    /// <summary>La UVT rige desde enero. Si en enero todavía rige la del año anterior, la nueva no se ha registrado.</summary>
+    private async Task<SupuestoPublicado> UvtAsync(int anio, CancellationToken ct)
+    {
+        var (anterior, nueva) = (await uvt.LeerAsync(new DateOnly(anio - 1, 12, 31), ct), await uvt.LeerAsync(new DateOnly(anio, 1, 31), ct));
+        UvtVigente? Del(Result<UvtVigente> r, int a) => r.IsSuccess && r.Value.VigenteDesde.Year == a ? r.Value : null;
+        var actual = Del(nueva, anio);
+        return new(BudgetFactor.Uvt, Del(anterior, anio - 1)?.Valor, actual?.Valor, actual?.Fuente);
     }
 
     /// <summary>La variación del año base completo, que se publica en enero. Un dato de un mes anterior no se da por el del año.</summary>

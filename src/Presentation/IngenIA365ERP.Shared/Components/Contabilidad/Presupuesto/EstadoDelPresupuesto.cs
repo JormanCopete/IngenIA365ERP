@@ -31,6 +31,9 @@ public sealed class EstadoDelPresupuesto(ContabilidadClient contabilidad, INotif
     public List<int> Anios { get; private set; } = [];
     public PresupuestoDto? Presupuesto { get; private set; }
 
+    /// <summary>Si la empresa usa responsables o exige otro aprobador, y de qué cuentas responde esta persona.</summary>
+    public ConfiguracionDelPresupuestoDto Reglas { get; private set; } = new(false, false, [], 0m, 0m, 0m);
+
     /// <summary>Nula: la vigente. Con número, una versión anterior de sólo lectura.</summary>
     public int? VersionVista { get; private set; }
 
@@ -46,9 +49,12 @@ public sealed class EstadoDelPresupuesto(ContabilidadClient contabilidad, INotif
     public Guid? Centro { get; set; }
     public bool SoloSinValor { get; set; }
     public bool SoloCambiadas { get; set; }
+    /// <summary>De entrada, un responsable ve sólo sus cuentas.</summary>
+    public bool SoloMias { get; set; }
     public VistaDelPresupuesto Vista { get; set; }
 
-    public bool Editable => VersionVista is null && Presupuesto is not null;
+    public bool Editable => VersionVista is null && Presupuesto is { SubmittedAt: null };
+    public bool EsResponsable => Reglas.MyAccounts.Count > 0;
     public int Cambios => Lineas.Count(l => l.Cambiada) + _quitadas.Count;
     public bool Sucio => Cambios > 0;
     public int Choques => Lineas.Count(l => l.Choca);
@@ -56,20 +62,22 @@ public sealed class EstadoDelPresupuesto(ContabilidadClient contabilidad, INotif
     public bool PuedeDeshacer => _hechos.Count > 0;
     public decimal Total => Lineas.Sum(l => l.Total);
 
-    public bool HayFiltros => Busqueda.Trim().Length > 0 || Clase.Length > 0 || Sucursal is not null || Centro is not null || SoloSinValor || SoloCambiadas;
+    public bool HayFiltros => Busqueda.Trim().Length > 0 || Clase.Length > 0 || Sucursal is not null || Centro is not null || SoloSinValor || SoloCambiadas || SoloMias;
 
     public List<LineaDelPresupuesto> Filtradas => Lineas.Where(l =>
             (Busqueda.Trim() is not { Length: > 0 } t || l.AccountCode.StartsWith(t, StringComparison.OrdinalIgnoreCase) || l.AccountName.Contains(t, StringComparison.CurrentCultureIgnoreCase))
             && (Clase.Length == 0 || l.AccountCode.StartsWith(Clase, StringComparison.Ordinal))
             && (Sucursal is null || l.BranchPublicId == Sucursal) && (Centro is null || l.CostCenterPublicId == Centro)
-            && (!SoloSinValor || l.Total == 0m) && (!SoloCambiadas || l.Cambiada || l.Choca))
+            && (!SoloSinValor || l.Total == 0m) && (!SoloCambiadas || l.Cambiada || l.Choca) && (!SoloMias || EsMia(l)))
         .ToList();
+
+    private bool EsMia(LineaDelPresupuesto l) => Reglas.MyAccounts.Any(m => m == "todas" || l.AccountCode.StartsWith(m, StringComparison.Ordinal));
 
     public void LimpiarFiltros()
     {
         Busqueda = Clase = "";
         Sucursal = Centro = null;
-        SoloSinValor = SoloCambiadas = false;
+        SoloSinValor = SoloCambiadas = SoloMias = false;
     }
 
     // -------------------------------------------------------------------------------------- lectura --
@@ -80,7 +88,10 @@ public sealed class EstadoDelPresupuesto(ContabilidadClient contabilidad, INotif
         var ejercicios = contabilidad.ListarEjerciciosAsync();
         var sucursales = http.TryGetListAsync<ItemDeCatalogo>("/api/core/branches?PageNumber=1&PageSize=500&SortBy=name");
         var centros = http.TryGetListAsync<ItemDeCatalogo>("/api/core/cost-centers?PageNumber=1&PageSize=500");
-        await Task.WhenAll(ejercicios, sucursales, centros);
+        var reglas = contabilidad.ConfiguracionDelPresupuestoAsync();
+        await Task.WhenAll(ejercicios, sucursales, centros, reglas);
+        if (reglas.Result is { IsSuccess: true, Value: { } leidas }) Reglas = leidas;
+        SoloMias = EsResponsable;
         Sucursales = sucursales.Result;
         Centros = centros.Result;
         // Los ejercicios abiertos en Períodos más el actual y el siguiente: presupuestar el año que viene es lo normal.
@@ -211,7 +222,7 @@ public sealed class EstadoDelPresupuesto(ContabilidadClient contabilidad, INotif
             Mostrar(r.Value!);
             // El servidor no guarda filas en cero; las recién agregadas sin valor siguen a la vista para llenarlas.
             Lineas.AddRange(deCeros.Where(c => !EstaGuardada(c) && Lineas.All(l => l.Clave != c.Clave)));
-            await notification.SuccessAsync(r.Value!.Version == version || version == 0 ? "Presupuesto guardado." : $"Versión {r.Value.Version} creada.");
+            await notification.SuccessAsync(r.Value!.Version == version || version == 0 ? "Presupuesto guardado." : r.Value.EsBorrador ? $"Versión {r.Value.Version} creada en borrador: rige cuando la aprueben." : $"Versión {r.Value.Version} creada.");
             return true;
         }
         if (r.ErrorCode == CodigoDeCambio) await ReunirAsync(r.ErrorMessage);
@@ -264,6 +275,26 @@ public sealed class EstadoDelPresupuesto(ContabilidadClient contabilidad, INotif
         }
         await notification.ErrorAsync(r.ErrorMessage ?? "No se pudo aprobar.");
         if (r.ErrorCode == CodigoDeCambio) await CargarAsync(null);
+    }
+
+    /// <summary>Enviar o devolver: lo que cambia es quién sigue, no los valores.</summary>
+    public Task<bool> EnviarAsync() => TramitarAsync(() => contabilidad.EnviarPresupuestoAsync(Anio, Presupuesto!.Revision), "Presupuesto enviado para aprobación.");
+    public Task<bool> DevolverAsync(string motivo) => TramitarAsync(() => contabilidad.DevolverPresupuestoAsync(Anio, motivo), "Presupuesto devuelto para corregir.");
+
+    private async Task<bool> TramitarAsync(Func<Task<InvitationApiResult<PresupuestoDto>>> pedir, string listo)
+    {
+        if (Presupuesto is null) return false;
+        using var guardado = Guardado.Iniciar();
+        var r = await pedir();
+        if (r.IsSuccess)
+        {
+            Mostrar(r.Value!);
+            await notification.SuccessAsync(listo);
+            return true;
+        }
+        await notification.ErrorAsync(r.ErrorMessage ?? "No se pudo hacer.");
+        if (r.ErrorCode == CodigoDeCambio) await CargarAsync(null);
+        return false;
     }
 
     public async Task<bool> CopiarAsync(int origen, decimal porcentaje)
