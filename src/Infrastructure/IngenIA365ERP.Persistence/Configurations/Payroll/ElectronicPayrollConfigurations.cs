@@ -28,6 +28,10 @@ public class ElectronicPayrollSettingsConfiguration : IEntityTypeConfiguration<E
         builder.Property(e => e.PinSecretName).HasMaxLength(120);
         builder.Property(e => e.CertificateThumbprint).HasMaxLength(64);
         builder.Property(e => e.EnabledBy).HasMaxLength(100);
+        builder.Property(e => e.ServiceEndpointKey).HasMaxLength(60);
+        builder.Property(e => e.PayrollPrefix).HasMaxLength(4);
+        builder.Property(e => e.AdjustmentPrefix).HasMaxLength(4);
+        builder.Property(e => e.WorkDisabilityTypeCode).HasMaxLength(1);
 
         builder.HasQueryFilter(e => !e.IsDeleted);
     }
@@ -65,14 +69,28 @@ public class ElectronicPayrollDocumentConfiguration : IEntityTypeConfiguration<E
         builder.Property(e => e.PaymentDatesJson).HasMaxLength(400).IsRequired();
         builder.Property(e => e.SourceFingerprint).HasMaxLength(64).IsRequired();
         builder.Property(e => e.ZipKey).HasMaxLength(40);
-        builder.Property(e => e.DianStatusCode).HasMaxLength(2);
+        builder.Property(e => e.DianStatusCode).HasMaxLength(40);
+        builder.Property(e => e.IdempotencyKey).HasMaxLength(64);
+        builder.Property(e => e.ServiceEndpointKey).HasMaxLength(60);
+        builder.Property(e => e.TransmitRequestedBy).HasMaxLength(100);
+        builder.Property(e => e.LeaseOwner).HasMaxLength(100);
+        builder.Property(e => e.RoundingDifference).HasPrecision(18, 2);
         builder.Property(e => e.DianStatusDescription).HasMaxLength(300);
         builder.Property(e => e.QrUrl).HasMaxLength(200);
         builder.Property(e => e.TotalAccrued).HasPrecision(18, 2);
         builder.Property(e => e.TotalDeductions).HasPrecision(18, 2);
         builder.Property(e => e.TotalNet).HasPrecision(18, 2);
 
-        builder.HasIndex(e => new { e.Environment, e.Prefix, e.Consecutive }).IsUnique().HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_Env_Prefix_Consecutive");
+        builder.HasIndex(e => new { e.Environment, e.Prefix, e.Consecutive }).IsUnique()
+            .HasFilter("[Consecutive] <> 0").HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_Env_Prefix_Consecutive");
+        // Un documento vivo por empleado y mes, y una nota viva por documento: dos generaciones a la vez no dejan dos para transmitir.
+        builder.HasIndex(e => new { e.EmployeeId, e.Year, e.Month, e.Environment }).IsUnique()
+            .HasFilter("[DocumentType] = 102 AND [Status] <> 4 AND [Status] <> 5 AND [IsDeleted] = 0").HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_Live");
+        builder.HasIndex(e => e.AdjustsDocumentId).IsUnique()
+            .HasFilter("[AdjustsDocumentId] IS NOT NULL AND [Status] <> 4 AND [IsDeleted] = 0").HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_LiveAdjustment");
+        builder.HasIndex(e => e.IdempotencyKey).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL").HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_IdempotencyKey");
+        builder.HasIndex(e => e.ServiceDocumentId).IsUnique().HasFilter("[ServiceDocumentId] IS NOT NULL").HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_ServiceDocumentId");
+        builder.HasIndex(e => e.NextAttemptAt).HasFilter("[NextAttemptAt] IS NOT NULL").HasDatabaseName("IX_PAY_ElectronicPayrollDocuments_NextAttempt");
         builder.HasIndex(e => new { e.EmployeeId, e.Year, e.Month, e.DocumentType }).HasDatabaseName("IX_PAY_ElectronicPayrollDocuments_Employee_Period_Type");
         builder.HasIndex(e => e.Status).HasDatabaseName("IX_PAY_ElectronicPayrollDocuments_Status");
         builder.HasIndex(e => e.Cune).IsUnique().HasFilter("[Cune] IS NOT NULL").HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_Cune");
@@ -96,7 +114,7 @@ public class ElectronicPayrollTransmissionConfiguration : IEntityTypeConfigurati
         builder.HasIndex(e => e.PublicId).IsUnique().HasDatabaseName("UK_PAY_ElectronicPayrollTransmissions_PublicId");
 
         builder.Property(e => e.RequestedBy).HasMaxLength(100).IsRequired();
-        builder.Property(e => e.DianStatusCode).HasMaxLength(2);
+        builder.Property(e => e.DianStatusCode).HasMaxLength(40);
         builder.Property(e => e.StatusDescription).HasMaxLength(300);
         builder.Property(e => e.StatusMessage).HasMaxLength(1000);
 

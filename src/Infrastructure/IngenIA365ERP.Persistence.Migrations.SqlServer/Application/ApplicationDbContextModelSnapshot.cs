@@ -55047,6 +55047,10 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AdjustmentPrefix")
+                        .HasMaxLength(4)
+                        .HasColumnType("nvarchar(4)");
+
                     b.Property<DateOnly?>("CertificateExpiresAt")
                         .HasColumnType("date");
 
@@ -55057,6 +55061,9 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.Property<string>("CertificateThumbprint")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid?>("ConectaTenantId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -55119,6 +55126,10 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.Property<int>("Mode")
                         .HasColumnType("int");
 
+                    b.Property<string>("PayrollPrefix")
+                        .HasMaxLength(4)
+                        .HasColumnType("nvarchar(4)");
+
                     b.Property<string>("PinSecretName")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
@@ -55131,6 +55142,10 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<string>("ServiceEndpointKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
 
                     b.Property<string>("SoftwareId")
                         .HasMaxLength(36)
@@ -55154,6 +55169,10 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
 
                     b.Property<string>("UpdatedBy")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WorkDisabilityTypeCode")
+                        .HasMaxLength(1)
+                        .HasColumnType("nvarchar(1)");
 
                     b.HasKey("Id");
 
@@ -59666,6 +59685,9 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.Property<long>("Consecutive")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("ContentJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -59676,6 +59698,9 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .HasMaxLength(96)
                         .HasColumnType("nvarchar(96)");
 
+                    b.Property<DateTime?>("DeadAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
@@ -59683,8 +59708,8 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("DianStatusCode")
-                        .HasMaxLength(2)
-                        .HasColumnType("nvarchar(2)");
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.Property<string>("DianStatusDescription")
                         .HasMaxLength(300)
@@ -59708,14 +59733,28 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.Property<Guid?>("GraphicPdfAttachmentPublicId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
                     b.Property<int?>("LastTransmissionId")
                         .HasColumnType("int");
 
+                    b.Property<string>("LeaseOwner")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("LeaseUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<byte>("Month")
                         .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("NextAttemptAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<int?>("NoteType")
                         .HasColumnType("int");
@@ -59725,7 +59764,7 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
-                    b.Property<int>("NumberingRangeId")
+                    b.Property<int?>("NumberingRangeId")
                         .HasColumnType("int");
 
                     b.Property<string>("PaymentDatesJson")
@@ -59748,11 +59787,25 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.Property<int?>("ReplacedByDocumentId")
                         .HasColumnType("int");
 
+                    b.Property<string>("RequestJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("RoundingDifference")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<Guid?>("ServiceDocumentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ServiceEndpointKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
 
                     b.Property<Guid?>("SignedXmlAttachmentPublicId")
                         .HasColumnType("uniqueidentifier");
@@ -59784,6 +59837,13 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.Property<string>("TranslatedErrorsJson")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("TransmitRequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TransmitRequestedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<Guid?>("UnsignedXmlAttachmentPublicId")
                         .HasColumnType("uniqueidentifier");
 
@@ -59791,6 +59851,12 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .HasColumnType("datetime2");
 
                     b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.Property<string>("WarningsJson")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("WorkedDays")
@@ -59808,12 +59874,24 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AdjustsDocumentId");
+                    b.HasIndex("AdjustsDocumentId")
+                        .IsUnique()
+                        .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_LiveAdjustment")
+                        .HasFilter("[AdjustsDocumentId] IS NOT NULL AND [Status] <> 4 AND [IsDeleted] = 0");
 
                     b.HasIndex("Cune")
                         .IsUnique()
                         .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_Cune")
                         .HasFilter("[Cune] IS NOT NULL");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_IdempotencyKey")
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasDatabaseName("IX_PAY_ElectronicPayrollDocuments_NextAttempt")
+                        .HasFilter("[NextAttemptAt] IS NOT NULL");
 
                     b.HasIndex("NumberingRangeId");
 
@@ -59821,15 +59899,26 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .IsUnique()
                         .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_PublicId");
 
+                    b.HasIndex("ServiceDocumentId")
+                        .IsUnique()
+                        .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_ServiceDocumentId")
+                        .HasFilter("[ServiceDocumentId] IS NOT NULL");
+
                     b.HasIndex("Status")
                         .HasDatabaseName("IX_PAY_ElectronicPayrollDocuments_Status");
 
                     b.HasIndex("Environment", "Prefix", "Consecutive")
                         .IsUnique()
-                        .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_Env_Prefix_Consecutive");
+                        .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_Env_Prefix_Consecutive")
+                        .HasFilter("[Consecutive] <> 0");
 
                     b.HasIndex("EmployeeId", "Year", "Month", "DocumentType")
                         .HasDatabaseName("IX_PAY_ElectronicPayrollDocuments_Employee_Period_Type");
+
+                    b.HasIndex("EmployeeId", "Year", "Month", "Environment")
+                        .IsUnique()
+                        .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_Live")
+                        .HasFilter("[DocumentType] = 102 AND [Status] <> 4 AND [Status] <> 5 AND [IsDeleted] = 0");
 
                     b.ToTable("PAY_ElectronicPayrollDocuments", "dbo");
                 });
@@ -59862,8 +59951,8 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("DianStatusCode")
-                        .HasMaxLength(2)
-                        .HasColumnType("nvarchar(2)");
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.Property<int>("DocumentId")
                         .HasColumnType("int");
@@ -88436,8 +88525,7 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.HasOne("IngenIA365ERP.Domain.Entities.Payroll.ElectronicPayroll.ElectronicPayrollNumberingRange", "NumberingRange")
                         .WithMany()
                         .HasForeignKey("NumberingRangeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("AdjustsDocument");
 

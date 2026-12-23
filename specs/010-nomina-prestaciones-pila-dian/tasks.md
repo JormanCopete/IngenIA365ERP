@@ -348,6 +348,17 @@ el mes): generar → XML válido contra los XSD v1.0.6 → transmitir al ambient
 modo software propio por el servicio → CUNE; reversar una quincena → nota de reemplazo aceptada;
 con la habilitación incompleta, «Transmitir» se niega nombrando lo que falta (SC-005).
 
+> **Cambio aprobado por el dueño (2026-12-22): la emite IngenIA Conecta** (ver la nota de «Nómina electrónica» en `spec.md`). No se hacen
+> **T108–T109** (el XML y los XSD son de Conecta) ni **T119–T129** (el servicio central propio). T110–T118 y T130–T135 se leen con ese
+> cambio: el puerto habla con `/v1/payrolls` y `/v1/payroll-adjustments`, no hay rangos de numeración ni certificado en el ERP, y el PDF
+> es el de Conecta (T114 no se hace). Las tareas originales se conservan como historia. Lo reemplazan:
+>
+> - [x] **N4** Documento mensual por empleado: `Domain/Payroll/ElectronicPayroll/ElectronicPayrollTranslator.cs` (puro) y
+>   `Application/Payroll/ElectronicPayroll/{ElectronicPayrollMonthLoader,GenerateElectronicPayrollCommand,ElectronicPayrollQueries}.cs`;
+>   migración par `NominaElectronicaPorConecta`.
+> - [ ] **N5** Cliente de Conecta, cola con arrendamiento y reintentos, y archivos guardados.
+> - [ ] **N6** Endpoints, pantalla `/nomina/nomina-electronica`, notas de ajuste y habilitación mínima.
+
 ### Lado ERP
 
 - [ ] T108 [P] [US6] Crear el constructor puro del XML en `Domain/Payroll/ElectronicPayroll/`: `NominaXmlModel.cs` (records según el anexo 3.1: `Periodo`, `NumeroSecuenciaXML`, `LugarGeneracionXML`, `ProveedorXML`, `InformacionGeneral` con el literal de `Version` (NIE022), `Empleador`, `Trabajador` (TipoTrabajador PILA, TipoContrato 1–5, alto riesgo, lugar de trabajo), `Pago` con método de la tabla 5.3.3.2, `FechasPagos` 1–N, `Devengados` (Basico obligatorio; Transporte, HorasExtras, Vacaciones, Primas, Cesantias/@PagoIntereses, Indemnizacion, Bonificaciones…), `Deducciones` (Salud y FondoPension obligatorias; FondoSP, Libranzas, Cooperativa, RetencionFuente, OtrasDeducciones), totales), `NominaIndividualXmlBuilder.cs` (102) y `NominaIndividualDeAjusteXmlBuilder.cs` (103 con `TipoNota` 1/2 y referencia al original; en Eliminar totales «0.00»), `ConceptoADianElement.cs` (concepto → ruta `DianElement`; concepto con valor y sin ruta = error bloqueante), reglas: valores con punto y dos decimales, sin negativos, `TiempoLaborado`, `FechaRetiro` sólo en el mes del retiro, CUNE y `SoftwareSC` **vacíos** (los llena el servicio); sin criptografía

@@ -54597,6 +54597,10 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AdjustmentPrefix")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
                     b.Property<DateOnly?>("CertificateExpiresAt")
                         .HasColumnType("date");
 
@@ -54607,6 +54611,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.Property<string>("CertificateThumbprint")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("ConectaTenantId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -54669,12 +54676,20 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.Property<int>("Mode")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PayrollPrefix")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
                     b.Property<string>("PinSecretName")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
                     b.Property<Guid>("PublicId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("ServiceEndpointKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
 
                     b.Property<string>("SoftwareId")
                         .HasMaxLength(36)
@@ -54698,6 +54713,10 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
 
                     b.Property<string>("UpdatedBy")
                         .HasColumnType("text");
+
+                    b.Property<string>("WorkDisabilityTypeCode")
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)");
 
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
@@ -59176,6 +59195,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.Property<long>("Consecutive")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("ContentJson")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -59186,6 +59208,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasMaxLength(96)
                         .HasColumnType("character varying(96)");
 
+                    b.Property<DateTime?>("DeadAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -59193,8 +59218,8 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasColumnType("text");
 
                     b.Property<string>("DianStatusCode")
-                        .HasMaxLength(2)
-                        .HasColumnType("character varying(2)");
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<string>("DianStatusDescription")
                         .HasMaxLength(300)
@@ -59218,14 +59243,28 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.Property<Guid?>("GraphicPdfAttachmentPublicId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
                     b.Property<int?>("LastTransmissionId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("LeaseOwner")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<byte>("Month")
                         .HasColumnType("smallint");
+
+                    b.Property<DateTime?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("NoteType")
                         .HasColumnType("integer");
@@ -59235,7 +59274,7 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
-                    b.Property<int>("NumberingRangeId")
+                    b.Property<int?>("NumberingRangeId")
                         .HasColumnType("integer");
 
                     b.Property<string>("PaymentDatesJson")
@@ -59257,6 +59296,20 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
 
                     b.Property<int?>("ReplacedByDocumentId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("RequestJson")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("RoundingDifference")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("ServiceDocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ServiceEndpointKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
 
                     b.Property<Guid?>("SignedXmlAttachmentPublicId")
                         .HasColumnType("uuid");
@@ -59288,6 +59341,13 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.Property<string>("TranslatedErrorsJson")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("TransmitRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TransmitRequestedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<Guid?>("UnsignedXmlAttachmentPublicId")
                         .HasColumnType("uuid");
 
@@ -59295,6 +59355,12 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("WarningsJson")
                         .HasColumnType("text");
 
                     b.Property<int>("WorkedDays")
@@ -59318,12 +59384,24 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AdjustsDocumentId");
+                    b.HasIndex("AdjustsDocumentId")
+                        .IsUnique()
+                        .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_LiveAdjustment")
+                        .HasFilter("\"AdjustsDocumentId\" IS NOT NULL AND \"Status\" <> 4 AND \"IsDeleted\" = FALSE");
 
                     b.HasIndex("Cune")
                         .IsUnique()
                         .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_Cune")
                         .HasFilter("\"Cune\" IS NOT NULL");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_IdempotencyKey")
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasDatabaseName("IX_PAY_ElectronicPayrollDocuments_NextAttempt")
+                        .HasFilter("\"NextAttemptAt\" IS NOT NULL");
 
                     b.HasIndex("NumberingRangeId");
 
@@ -59331,15 +59409,26 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .IsUnique()
                         .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_PublicId");
 
+                    b.HasIndex("ServiceDocumentId")
+                        .IsUnique()
+                        .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_ServiceDocumentId")
+                        .HasFilter("\"ServiceDocumentId\" IS NOT NULL");
+
                     b.HasIndex("Status")
                         .HasDatabaseName("IX_PAY_ElectronicPayrollDocuments_Status");
 
                     b.HasIndex("Environment", "Prefix", "Consecutive")
                         .IsUnique()
-                        .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_Env_Prefix_Consecutive");
+                        .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_Env_Prefix_Consecutive")
+                        .HasFilter("\"Consecutive\" <> 0");
 
                     b.HasIndex("EmployeeId", "Year", "Month", "DocumentType")
                         .HasDatabaseName("IX_PAY_ElectronicPayrollDocuments_Employee_Period_Type");
+
+                    b.HasIndex("EmployeeId", "Year", "Month", "Environment")
+                        .IsUnique()
+                        .HasDatabaseName("UK_PAY_ElectronicPayrollDocuments_Live")
+                        .HasFilter("\"DocumentType\" = 102 AND \"Status\" <> 4 AND \"Status\" <> 5 AND \"IsDeleted\" = FALSE");
 
                     b.ToTable("PAY_ElectronicPayrollDocuments", "dbo");
                 });
@@ -59371,8 +59460,8 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasColumnType("text");
 
                     b.Property<string>("DianStatusCode")
-                        .HasMaxLength(2)
-                        .HasColumnType("character varying(2)");
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<int>("DocumentId")
                         .HasColumnType("integer");
@@ -87760,8 +87849,7 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.HasOne("IngenIA365ERP.Domain.Entities.Payroll.ElectronicPayroll.ElectronicPayrollNumberingRange", "NumberingRange")
                         .WithMany()
                         .HasForeignKey("NumberingRangeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("AdjustsDocument");
 

@@ -61,6 +61,25 @@ public class ElectronicPayrollSettings : AuditableEntity
 
     public DateOnly? CertificateExpiresAt { get; set; }
 
+    /// <summary>El tenant de la cooperativa en IngenIA Conecta, el servicio que numera, firma y transmite. No es secreto.</summary>
+    public Guid? ConectaTenantId { get; set; }
+
+    /// <summary>Clave del extremo de Conecta en la lista blanca de la plataforma; nunca una URL.</summary>
+    [MaxLength(60)]
+    public string? ServiceEndpointKey { get; set; }
+
+    /// <summary>Prefijo del documento individual (102) registrado en Conecta: hasta 4 caracteres alfanuméricos.</summary>
+    [MaxLength(4)]
+    public string? PayrollPrefix { get; set; }
+
+    /// <summary>Prefijo de la nota de ajuste (103) registrado en Conecta.</summary>
+    [MaxLength(4)]
+    public string? AdjustmentPrefix { get; set; }
+
+    /// <summary>Tipo de la tabla 5.5.6 para la incapacidad de origen laboral: 2 profesional o 3 laboral. La nómina no los distingue.</summary>
+    [MaxLength(1)]
+    public string? WorkDisabilityTypeCode { get; set; }
+
     public bool IsEnabled { get; set; }
 
     public DateTime? EnabledAt { get; set; }
