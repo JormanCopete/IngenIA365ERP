@@ -42,6 +42,11 @@ public static class AuditoriaDePlataforma
     public const string OpcionDePlataformaDeCuenta365Retirada = "Platform.ChannelOption.Removed";
     public const string TextoLegalDeCuenta365 = "Platform.ChannelLegalText.Published";
 
+    // Feature 041: lo que el proveedor decide del asistente.
+    public const string AsistenteAceptado = "Platform.Assistant.Accepted";
+    public const string AsistenteConfigurado = "Platform.Assistant.TenantConfigured";
+    public const string AsistenteTarifa = "Platform.Assistant.RateAdded";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static async Task RegistrarAsync(

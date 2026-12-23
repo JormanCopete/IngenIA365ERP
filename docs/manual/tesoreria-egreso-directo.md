@@ -125,3 +125,5 @@ bancaria**.
 - El reverso de la factura de proveedor (avisa a Comercial) y el del cheque siguen sus caminos de siempre; ver la sección anterior.
 - Especificación: [specs/034-tesoreria-flujo-claro/](../../specs/034-tesoreria-flujo-claro/spec.md); la de la 030 en
   [specs/030-tesoreria-egreso-directo/](../../specs/030-tesoreria-egreso-directo/spec.md).
+
+<!-- asistente: usuario-final | Tesorería | egreso, orden de pago, bandeja, pagar -->

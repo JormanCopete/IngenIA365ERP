@@ -1,7 +1,7 @@
 # 041 — Asistente integrado: guía paso a paso y explicación de informes y estados de cuenta
 
-**Rama**: `041-asistente-integrado` (por crear) · **Creada**: 2026-12-21 · **Estado**: especificada; decisiones del dueño
-tomadas el 2026-12-21 y el 2026-12-22 (`plan.md` §10). **No se construye nada hasta su orden.**
+**Rama**: `041-asistente-integrado` · **Creada**: 2026-12-21 · **Estado**: decisiones del dueño tomadas el
+2026-12-21 y el 2026-12-22 (`plan.md` §10). **Entrega A1 construida el 2026-12-22**, sin unir ni desplegar (`tasks.md`); A2 y A3 esperan su orden.
 **Base**: el manual dentro de la aplicación y su botón «¿Cómo se hace?», el mapa del menú generado, el catálogo de
 parámetros por empresa, el centro de informes (`TablaExportable`), el estado de cuenta de la persona, permisos y módulos
 habilitables por cooperativa, auditoría.

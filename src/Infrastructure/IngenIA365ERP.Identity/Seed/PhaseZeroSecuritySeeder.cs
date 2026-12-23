@@ -76,6 +76,8 @@ public sealed class PhaseZeroSecuritySeeder(IPermissionClaimsCache? cachePermiso
         await ChannelPermissionCatalogSeeder.SeedAsync(db, context.Logger);
         // Feature 033: las integraciones de entrada (3 Integration.Inbound.*). Con el módulo INT apagado no llegan a la sesión.
         await IntegrationInboundPermissionCatalogSeeder.SeedAsync(db, context.Logger);
+        // Feature 041: el asistente integrado (3 Assistant.*). Con el módulo AST apagado no llegan a la sesión.
+        await AssistantPermissionCatalogSeeder.SeedAsync(db, context.Logger);
         // Implantación (2026-11-28): el cotejo con cifras de referencia (4 Implantacion.Cotejo.*).
         await ImplantacionPermissionCatalogSeeder.SeedAsync(db, context.Logger);
         var vinculosNuevos = await BuiltInRolesSeeder.SeedAsync(db, context.Logger);

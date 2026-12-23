@@ -115,6 +115,7 @@ builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.MediosDePagoClient
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.ValoresNacionalesClient>();
 // Feature 020: los clientes de Transporte, módulos por cooperativa y conectores.
 IngenIA365ERP.Shared.Services.Transporte.RegistroDeClientesDeTransporte.AddClientesDeTransporte(builder.Services);
+IngenIA365ERP.Shared.Services.Asistente.RegistroDelAsistente.AddClientesDelAsistente(builder.Services);
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.PerfilRegulatorioClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.CanalesExternosClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.ParticipantesDeIntegracionClient>();

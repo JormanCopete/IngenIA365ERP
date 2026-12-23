@@ -1,0 +1,155 @@
+@page "/admin/asistente"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Services.Http
+@inject AsistenteClient Cliente
+@inject INotificationService Avisos
+
+@* Feature 041 (FR-061, FR-065): lo que la empresa decide de su asistente y cuánto lo usa. No muestra las preguntas de nadie (FR-003): sólo
+   cifras, desde qué pantallas se pregunta y los comentarios que la gente escribió al calificar. *@
+<PageTitle>Asistente - IngenIA365ERP</PageTitle>
+
+<PermissionGate Required="Assistant.Admin" MostrarAviso="true">
+        <div class="pagina">
+            <div class="page-header"><h1>Asistente</h1></div>
+            <Pestanas @bind-Elegida="_pestana">
+                <Pestana Titulo="Consumo">
+                    <div class="rejilla-campos">
+                        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Mes" Opciones="@Meses" Valor="@_mes" ValorChanged="@CambiarMesAsync" />
+                    </div>
+                    @if (_consumo is { } c)
+                    {
+                        <p>
+                            <strong>@c.Preguntas</strong> preguntas de <strong>@c.Usuarios</strong> usuarios.
+                            Gasto: <strong>US$ @c.CostoUsd.ToString("N2")</strong>@(c.TopeUsd is { } t ? $" de US$ {t:N2} de tope." : ".")
+                            @(c.MilisegundosAlPrimerTexto is { } ms ? $"Empieza a responder en {ms / 1000m:N1} segundos." : "")
+                        </p>
+                        <p>Calificadas: @c.Utiles sirvieron y @c.NoUtiles no. Con cifras por comprobar: @c.Dudosas. Sin respuesta por falla del proveedor: @c.SinRespuesta.</p>
+                        @if (c.CercaDelTope)
+                        {
+                            <div class="aviso aviso-alerta">El gasto va cerca del tope del mes. Puede subirlo en «Configuración».</div>
+                        }
+                    }
+                    <TablaDeDetalle Filas="@(_consumo?.Dias ?? [])" Titulo="Por día" Cargando="@_carga.Activa" Error="@_error" SinFilas="Nadie ha preguntado en este mes.">
+                        <ColumnaDeDetalle Titulo="Día" Valor="@(d => d.Dia)" Formato="FormatoDeColumna.Fecha" />
+                        <ColumnaDeDetalle Titulo="Preguntas" Valor="@(d => d.Preguntas)" Formato="FormatoDeColumna.Entero" Total="true" />
+                        <ColumnaDeDetalle Titulo="Usuarios" Valor="@(d => d.Usuarios)" Formato="FormatoDeColumna.Entero" />
+                        <ColumnaDeDetalle Titulo="Gasto (US$)" Valor="@(d => d.CostoUsd)" Formato="FormatoDeColumna.Dinero" Total="true" />
+                    </TablaDeDetalle>
+                    <TablaDeDetalle Filas="@(_consumo?.Pantallas ?? [])" Titulo="Desde qué pantallas se pregunta" Cargando="@_carga.Activa" SinFilas="Sin preguntas.">
+                        <ColumnaDeDetalle Titulo="Pantalla" Valor="@(p => p.Ruta)" />
+                        <ColumnaDeDetalle Titulo="Preguntas" Valor="@(p => p.Preguntas)" Formato="FormatoDeColumna.Entero" />
+                        <ColumnaDeDetalle Titulo="No sirvieron" Valor="@(p => p.NoUtiles)" Formato="FormatoDeColumna.Entero" />
+                    </TablaDeDetalle>
+                    <TablaDeDetalle Filas="@(_consumo?.Comentarios ?? [])" Titulo="Comentarios de quienes calificaron" Cargando="@_carga.Activa" SinFilas="Sin comentarios.">
+                        <ColumnaDeDetalle Titulo="Cuándo" Valor="@(m => m.Cuando.ToLocalTime())" Formato="FormatoDeColumna.FechaHora" />
+                        <ColumnaDeDetalle Titulo="Pantalla" Valor="@(m => m.Ruta)" />
+                        <ColumnaDeDetalle Titulo="Comentario" Valor="@(m => m.Comentario)" />
+                    </TablaDeDetalle>
+                </Pestana>
+                <Pestana Titulo="Configuración" Cargando="@_cargaDeParametros.Activa">
+                    <p class="texto-apoyo">Cada cambio rige desde hoy y queda con su motivo. El proveedor puede haber fijado un nivel o un tope menor: rige el menor.</p>
+                    <TablaDeDetalle Filas="@_parametros" Titulo="Configuración del asistente" Error="@_errorDeParametros" SinFilas="Sin configuración.">
+                        <ColumnaDeDetalle Titulo="Qué decide" Valor="@(p => p.Description)" />
+                        <ColumnaDeDetalle Titulo="Hoy" Valor="@(p => Legible(p.Current.Value))" />
+                        <ColumnaDeDetalle Titulo=""><Boton Pequeno="true" Texto="Cambiar" AlPulsar="@(() => Editar(context))" /></ColumnaDeDetalle>
+                    </TablaDeDetalle>
+                </Pestana>
+            </Pestanas>
+        </div>
+</PermissionGate>
+
+<Dialogo Visible="@(_editando is not null)" VisibleChanged="@(v => { if (!v) _editando = null; })" Titulo="Cambiar la configuración" Tamano="TamanoDeDialogo.S"
+         Cargando="@_guardado.Activa" Error="@_errorAlGuardar">
+    <ChildContent>
+        <p>@_editando?.Description</p>
+        <div class="rejilla-campos">
+            @if (Opciones(_editando) is { Count: > 0 } opciones)
+            {
+                <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Valor" Obligatorio="true" Opciones="@opciones" @bind-Valor="_valor" />
+            }
+            else
+            {
+                <CampoTexto Etiqueta="Valor" Obligatorio="true" @bind-Valor="_valor" />
+            }
+            <CampoTexto Etiqueta="Motivo" Obligatorio="true" Ancho="true" @bind-Valor="_motivo" />
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => _editando = null)" />
+        <Boton Texto="Guardar" TextoOcupado="Guardando…" Variante="VarianteDeBoton.Principal" AlPulsar="@GuardarAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    private static readonly IReadOnlyList<OpcionDeLista<string>> Meses = Enumerable.Range(0, 12)
+        .Select(i => DateTime.Today.AddMonths(-i)).Where(m => m.Year >= 2026).Select(m => new OpcionDeLista<string>(m.ToString("yyyy-MM"), m.ToString("MMMM yyyy"))).ToList();
+
+    private readonly EstadoDeCarga _carga = new(), _cargaDeParametros = new(), _guardado = new();
+    private readonly ClaveDeOperacion _clave = new();
+    private int _pestana;
+    private string? _mes = DateTime.Today.ToString("yyyy-MM");
+    private ConsumoDelAsistente? _consumo;
+    private IReadOnlyList<ParametroDelAsistente> _parametros = [];
+    private ParametroDelAsistente? _editando;
+    private string? _error, _errorDeParametros, _errorAlGuardar, _valor, _motivo;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarConsumoAsync();
+        await CargarParametrosAsync();
+    }
+
+    private Task CambiarMesAsync(string? mes)
+    {
+        _mes = mes;
+        return CargarConsumoAsync();
+    }
+
+    private async Task CargarConsumoAsync()
+    {
+        if (!DateOnly.TryParse(_mes + "-01", System.Globalization.CultureInfo.InvariantCulture, out var mes)) return;
+        using var carga = _carga.Iniciar();
+        var r = await Cliente.ConsumoAsync(mes.Year, mes.Month);
+        _consumo = r.IsSuccess ? r.Value : null;
+        _error = r.IsSuccess ? null : r.ErrorMessage ?? "No se pudo consultar el consumo.";
+    }
+
+    private async Task CargarParametrosAsync()
+    {
+        using var carga = _cargaDeParametros.Iniciar();
+        var r = await Cliente.ParametrosAsync();
+        _parametros = r.IsSuccess ? r.Value ?? [] : [];
+        _errorDeParametros = r.IsSuccess ? null : r.ErrorMessage ?? "No se pudo consultar la configuración.";
+    }
+
+    private void Editar(ParametroDelAsistente parametro) =>
+        (_editando, _valor, _motivo, _errorAlGuardar) = (parametro, parametro.Current.Value, null, null);
+
+    private async Task GuardarAsync()
+    {
+        if (_editando is null) return;
+        if (string.IsNullOrWhiteSpace(_valor) || string.IsNullOrWhiteSpace(_motivo)) { _errorAlGuardar = "Escriba el valor y el motivo."; return; }
+        using (_guardado.Iniciar())
+        {
+            var r = await Cliente.CambiarParametroAsync(_editando.Key, _valor.Trim(), _motivo.Trim(), _clave);
+            if (!r.IsSuccess) { _errorAlGuardar = r.ErrorMessage ?? "No se pudo guardar."; return; }
+        }
+        _editando = null;
+        await Avisos.SuccessAsync("La configuración quedó guardada.");
+        await CargarParametrosAsync();
+    }
+
+    private static IReadOnlyList<OpcionDeLista<string>> Opciones(ParametroDelAsistente? p) =>
+        p?.AllowedValues is { Count: > 0 } valores ? valores.Select(v => new OpcionDeLista<string>(v, Legible(v))).ToList()
+        : p?.Current.Value.ToLowerInvariant() is "true" or "false" ? [new("true", "Sí"), new("false", "No")]
+        : [];
+
+    private static string Legible(string valor) => valor switch
+    {
+        "true" or "True" => "Sí",
+        "false" or "False" => "No",
+        "SeguirEnNivel1" => "Sigue guiando, sin leer datos",
+        "Detener" => "No responde hasta el mes siguiente",
+        _ => valor,
+    };
+}

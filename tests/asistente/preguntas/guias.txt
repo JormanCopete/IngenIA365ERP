@@ -1,0 +1,127 @@
+# pregunta | guías que valen como respuesta (separadas por coma). Preguntas como las escribe un usuario, sin datos reales.
+## Contabilidad
+¿cómo registro un comprobante contable? | comprobante-contable
+quiero cargar un comprobante desde un excel | receta-contabilidad-comprobante-desde-archivo
+¿dónde veo el libro auxiliar de una cuenta? | contabilidad-libro-auxiliar
+¿cómo saco el balance de prueba? | contabilidad-informes, contabilidad-estados-financieros
+¿dónde está el estado de situación financiera? | contabilidad-estados-financieros
+¿cómo creo una cuenta en el plan de cuentas? | plan-de-cuentas
+¿cómo cierro un período contable? | contabilidad-periodos, cierre-de-periodo
+¿cómo cargo los saldos de apertura? | saldos-de-apertura
+¿cómo creo un tipo de comprobante? | contabilidad-tipos-de-comprobante
+¿dónde registro el presupuesto? | presupuesto
+¿cómo veo los movimientos de un tercero? | contabilidad-terceros
+¿qué son los indicadores regulatorios? | contabilidad-indicadores-regulatorios
+¿qué cuenta usa cada operación de cartera? | contabilidad-cartera-matriz
+¿por qué un lote de inventario no se contabilizó? | contabilidad-inventario-lotes, inventario-bandeja-de-mensajes
+## Cartera
+¿cómo simulo un crédito? | cartera-simulador
+¿cómo radico una solicitud de crédito? | cartera-solicitudes-y-actas
+¿cómo desembolso un crédito aprobado? | cartera-desembolsos
+¿cómo creo una línea de crédito? | cartera-lineas
+¿cómo hago un acuerdo de pago? | cartera-acuerdos-de-pago
+¿cómo condono intereses? | cartera-condonaciones
+¿cómo castigo un crédito? | cartera-castigos
+¿dónde manejo las pagadurías? | cartera-pagadurias
+¿cómo genero el archivo de descuentos de nómina de una empresa? | cartera-archivos-de-descuento, cartera-pagadurias
+¿cómo corro la causación de cartera? | cartera-proceso-de-causacion
+¿cómo hago cargos masivos? | cartera-cargos-masivos
+¿dónde veo los créditos en mora por cobrar? | cartera-cobranza, cartera-agenda
+¿cómo anulo un crédito de la carga inicial? | receta-cartera-anular-creditos-de-la-carga
+¿cómo asigno cupos de crédito? | cartera-cupos
+¿cómo cierro el mes en cartera? | cartera-cierres
+¿dónde actualizo la tasa de usura? | cartera-valores-nacionales
+¿cómo paso un crédito a cobro jurídico? | cartera-juridico
+## Captaciones
+¿cómo abro una cuenta de ahorros? | captaciones-cuentas
+¿cómo constituyo un CDAT? | captaciones-cdat
+¿cómo veo los aportes de un asociado? | captaciones-aportes
+¿cómo cambio la cuota de aportes a varios asociados? | captaciones-cuotas-masivas
+¿cómo registro el retiro de un asociado? | captaciones-retiros-asociado
+¿cómo registro un embargo? | captaciones-embargos
+¿qué hago cuando fallece un asociado? | captaciones-fallecimientos
+¿cómo reparto excedentes de la asamblea? | captaciones-asamblea
+¿cómo abro cuentas de aportes en masa? | captaciones-apertura-masiva
+¿dónde está el fondo de liquidez? | captaciones-fondo-de-liquidez
+## Recaudo y Tesorería
+¿cómo anulo un recibo de caja? | receta-recaudo-manual-del-cajero-9, receta-recaudo-manual-del-supervisor-6
+¿cómo abro la caja? | receta-recaudo-manual-del-cajero-3
+¿cómo cierro la caja al final del día? | receta-recaudo-manual-del-cajero-8, receta-recaudo-manual-del-supervisor-3
+¿qué hago con una diferencia de arqueo? | receta-recaudo-manual-del-supervisor-4
+llegó una consignación y no sé de quién es | receta-recaudo-manual-del-analista-4, receta-recaudo-manual-del-analista-3
+¿cómo pago un gasto en efectivo de la caja? | receta-egresos-de-caja-simples
+¿cómo hago un egreso directo? | egreso-directo, receta-tesoreria-egreso-directo-4
+¿cómo giro un cheque? | cheques, receta-tesoreria-manual-del-tesorero-5
+¿cómo programo pagos? | receta-tesoreria-programar-pagos-y-dispersion-2
+¿cómo genero el archivo del banco para pagar? | receta-tesoreria-programar-pagos-y-dispersion-3, dispersion-bancaria, formatos-bancarios, receta-tesoreria-egreso-directo-3
+¿cómo reverso un pago confirmado? | receta-tesoreria-egreso-directo-7
+¿cómo concilio el banco? | receta-tesoreria-manual-del-tesorero-6
+¿dónde veo el flujo de caja? | tesoreria-flujo-de-caja
+¿qué declaración se pide por efectivo grande? | receta-recaudo-manual-del-cajero-5, receta-recaudo-cumplimiento-sarlaft-4
+## Inventario
+¿cómo creo un producto? | inventario-productos
+¿cómo traslado mercancía entre bodegas? | inventario-traslados
+¿cómo ajusto existencias? | inventario-ajustes
+¿cómo hago un conteo físico? | inventario-conteos
+¿dónde veo el kárdex de un producto? | inventario-kardex
+¿cuánto hay de un producto en cada bodega? | inventario-existencias
+¿cómo creo una bodega? | inventario-bodegas
+¿cómo cargo el saldo inicial de inventario? | inventario-saldo-inicial
+¿cómo creo una marca? | inventario-marcas
+¿cómo creo una unidad de medida? | inventario-unidades
+¿cómo cierro el período de inventario? | inventario-periodos
+¿quién aprueba los ajustes de inventario? | inventario-aprobaciones, inventario-politicas-de-aprobacion
+## Compras
+¿cómo hago una orden de compra? | compras-ordenes
+¿cómo recibo mercancía? | compras-recepciones
+¿cómo registro la factura de un proveedor? | compras-facturas-proveedor
+¿cómo devuelvo mercancía a un proveedor? | compras-devoluciones
+¿cómo hago una compra directa? | compras-compra-directa
+le compré a alguien que no factura, ¿qué documento hago? | compras-documentos-soporte
+¿cómo sumo el flete al costo de una compra? | compras-costos-adicionales
+¿cómo registro una nota crédito de proveedor? | compras-notas-proveedor
+## Ventas
+¿cómo hago una cotización? | ventas-cotizaciones
+¿cómo facturo una venta de oficina? | ventas-oficina
+¿cómo vendo en el punto de venta? | ventas-pos
+¿cómo registro un pedido de un cliente? | ventas-pedidos
+¿cómo hago una remisión? | ventas-remisiones
+¿cómo cambio los precios de venta? | ventas-precios
+¿cómo creo una promoción? | ventas-promociones
+¿cómo hago una nota débito? | ventas-notas-debito
+¿dónde veo las ventas del día? | ventas-informes
+¿cómo creo un punto de venta? | ventas-puntos-de-venta
+¿por qué una factura electrónica fue rechazada? | facturacion-electronica
+¿cómo agrego un medio de pago? | ventas-medios-de-pago
+## Nómina
+¿cómo liquido la nómina? | liquidacion-de-nomina
+¿cómo registro una incapacidad o unas horas extra? | novedades-de-nomina
+¿cómo registro un empleado nuevo? | empleados
+¿cómo liquido a un empleado que se retira? | liquidacion-definitiva
+¿cómo pago la prima? | prima-de-servicios
+¿cómo registro unas vacaciones? | vacaciones
+¿cómo liquido las cesantías? | cesantias-e-intereses
+¿cómo genero la planilla PILA? | planilla-pila
+¿cómo pago la nómina por el banco? | dispersion-bancaria
+¿cómo creo un concepto de nómina? | conceptos-de-nomina
+¿dónde actualizo el salario mínimo? | parametros-legales
+¿cómo cargo los saldos iniciales de prestaciones? | saldos-iniciales-de-prestaciones
+¿cómo calculo el procedimiento 2 de retención? | retencion-procedimiento-2
+## Personas y administración
+¿cómo creo una persona? | personas
+¿cómo afilio un asociado? | registro-de-asociados
+¿cómo creo un usuario? | invitar-persona, usuarios, miembros
+¿cómo cambio mi contraseña? | cambiar-contrasena
+olvidé mi contraseña | olvide-mi-contrasena, recuperar-acceso
+¿cómo activo el segundo factor? | activar-segundo-factor
+¿cómo doy permisos a un rol? | roles-y-permisos
+¿cómo le asigno un rol a un usuario? | asignar-roles
+¿dónde veo quién cambió algo? | auditoria
+¿cómo cambio un parámetro del sistema? | parametros-del-sistema
+¿cómo cambio de cooperativa? | elegir-cooperativa
+¿cómo creo una sucursal? | sucursales, maestros-agencias
+¿cómo creo un centro de costo? | maestros-centros-costo
+¿cómo marco un día festivo? | festivos
+¿qué atajos de teclado hay? | receta-teclado-y-atajos-2, receta-teclado-y-atajos-5, receta-teclado-y-atajos-8
+¿cómo enciendo el asistente y cuánto gasta? | asistente
+¿cómo registro la autorización de datos personales? | habeas-data

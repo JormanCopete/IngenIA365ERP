@@ -1,4 +1,6 @@
 using FluentValidation;
+using IngenIA365ERP.Application.Assistant.Common;
+using IngenIA365ERP.Application.Assistant.Plataforma;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Audit;
 using IngenIA365ERP.Application.Common.Interfaces.Identity;
@@ -76,6 +78,10 @@ public sealed class SetTenantModuleCommandHandler(
             return Result.Failure(ErroresDeModulos.CooperativaNoEncontrada(request.TenantPublicId));
 
         var codigo = ModulosHabilitables.Buscar(request.Code)!.Codigo;
+        // Feature 041 (FR-070): el asistente manda datos a un tercero fuera del país; sin la aceptación de la cooperativa no se habilita.
+        if (request.Enabled && codigo == ModulosHabilitables.Asistente && !await TextoDeAceptacion.ConstaAsync(admin, request.TenantPublicId, ct))
+            return Result.Failure(ErroresDelAsistente.AceptacionRequerida(TextoDeAceptacion.Version));
+
         var fila = await admin.TenantModules.FirstOrDefaultAsync(m => m.TenantId == request.TenantPublicId && m.ModuleCode == codigo, ct);
         var antes = fila?.IsEnabled ?? false;
         if (fila is null)
