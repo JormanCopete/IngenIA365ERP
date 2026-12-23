@@ -1,6 +1,5 @@
-// Genera los íconos genéricos del canal en public/ (sin marca de ninguna cooperativa ni empresa): una tarjeta
-// blanca sobre el color primario por defecto de src/marca/tokens.css. Sin dependencias: rasteriza con
-// supermuestreo y escribe PNG con zlib.
+// Genera los íconos de Cuenta365 en public/: «El abrazo», una C que rodea a la persona, sobre el color primario por defecto de
+// src/marca/tokens.css. Sin dependencias: rasteriza con supermuestreo y escribe PNG con zlib.
 //
 //   node scripts/generar-iconos.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -10,20 +9,37 @@ import { deflateSync } from 'node:zlib'
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..')
 const tokens = readFileSync(join(raiz, 'src/marca/tokens.css'), 'utf8')
-const primario = /--color-primario:\s*(#[0-9a-fA-F]{6})/.exec(tokens)?.[1]
-if (!primario) throw new Error('No se encontró --color-primario en src/marca/tokens.css.')
+const token = (nombre) => {
+  const valor = new RegExp(`${nombre}:\\s*(#[0-9a-fA-F]{6})`).exec(tokens)?.[1]
+  if (!valor) throw new Error(`No se encontró ${nombre} en src/marca/tokens.css.`)
+  return valor
+}
+const primario = token('--color-primario')
+const acento = token('--color-acento')
 
 const FONDO = hexARgb(primario)
+const PERSONA = hexARgb(acento)
 const BLANCO = [255, 255, 255]
 
 function hexARgb(hex) {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 }
 
-// Geometría en un lienzo de 512 × 512. La tarjeta cabe en el círculo seguro de los íconos «maskable» (radio 40 %).
-const TARJETA = { x: 136, y: 176, ancho: 240, alto: 160, radio: 20 }
-const BANDA = { x: 136, y: 212, ancho: 240, alto: 30, radio: 0 }
-const CHIP = { x: 168, y: 272, ancho: 52, alto: 36, radio: 6 }
+// Geometría en un lienzo de 512 × 512, la misma del símbolo de src/marca/Simbolo.tsx (lienzo de 100). La C cabe en el círculo seguro de
+// los íconos «maskable» (radio 40 %).
+const U = 5.12
+const C = { x: 50.67 * U, y: 50 * U, radio: 25 * U, medio: 5.5 * U, abertura: { x: 69 * U, arriba: 33 * U, abajo: 67 * U } }
+const CABEZA = { x: 55 * U, y: 50 * U, radio: 9 * U }
+
+const distancia = (px, py, x, y) => Math.hypot(px - x, py - y)
+
+/** ¿El punto está en el trazo de la C? Un anillo con la derecha abierta y las dos puntas redondas. */
+function dentroDeLaC(px, py) {
+  const { x, y, radio, medio, abertura } = C
+  if (distancia(px, py, abertura.x, abertura.arriba) <= medio || distancia(px, py, abertura.x, abertura.abajo) <= medio) return true
+  if (Math.abs(distancia(px, py, x, y) - radio) > medio) return false
+  return Math.abs(Math.atan2(py - y, px - x)) > Math.atan2(abertura.abajo - y, abertura.x - x)
+}
 
 function dentroDeRectRedondeado(px, py, { x, y, ancho, alto, radio }) {
   if (px < x || px > x + ancho || py < y || py > y + alto) return false
@@ -36,8 +52,8 @@ function dentroDeRectRedondeado(px, py, { x, y, ancho, alto, radio }) {
 function colorEn(px, py, conFondoCompleto) {
   const fondo = { x: 0, y: 0, ancho: 512, alto: 512, radio: conFondoCompleto ? 0 : 96 }
   if (!dentroDeRectRedondeado(px, py, fondo)) return null
-  if (dentroDeRectRedondeado(px, py, CHIP) || dentroDeRectRedondeado(px, py, BANDA)) return FONDO
-  if (dentroDeRectRedondeado(px, py, TARJETA)) return BLANCO
+  if (distancia(px, py, CABEZA.x, CABEZA.y) <= CABEZA.radio) return PERSONA
+  if (dentroDeLaC(px, py)) return BLANCO
   return FONDO
 }
 
@@ -122,14 +138,11 @@ for (const { archivo, lado, completo } of iconos) {
   console.log(`public/iconos/${archivo}`)
 }
 
-const rect = ({ x, y, ancho, alto, radio }, color) =>
-  `<rect x="${x}" y="${y}" width="${ancho}" height="${alto}" rx="${radio}" fill="${color}"/>`
 const svg = [
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">',
-  rect({ x: 0, y: 0, ancho: 512, alto: 512, radio: 96 }, primario),
-  rect(TARJETA, '#ffffff'),
-  rect(BANDA, primario),
-  rect(CHIP, primario),
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">',
+  `<rect width="100" height="100" rx="18.75" fill="${primario}"/>`,
+  '<path d="M69 33A25 25 0 1 0 69 67" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>',
+  `<circle cx="55" cy="50" r="9" fill="${acento}"/>`,
   '</svg>',
   '',
 ].join('\n')

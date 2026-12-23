@@ -1,6 +1,6 @@
-# Canal digital del asociado — manual de la cooperativa (feature 021)
+# Canal digital del asociado (Cuenta365) — manual de la cooperativa (features 021 y 039)
 
-El canal digital es la página web (y la app de tiendas) donde el asociado consulta sus productos, paga en línea por la pasarela,
+El canal digital es **Cuenta365**: la página web (y la app de tiendas) donde el asociado consulta sus productos, paga en línea por la pasarela,
 descarga extractos y certificados, recibe avisos y solicita créditos. Es un sistema aparte del ERP que **nunca toca la base de la
 cooperativa**: todo lo que muestra o hace lo pide al ERP. Se administra desde el menú **Canal digital** del ERP.
 
@@ -22,6 +22,26 @@ cooperativa**: todo lo que muestra o hace lo pide al ERP. Se administra desde el
    publicadas son también las que el asociado puede **simular y solicitar**.
 4. **Habilitaciones** (`Channel.Enablements.*`): quién puede activar su cuenta. Una a una, por carga masiva (plantilla), o todos los
    asociados activos según la política. Inhabilitar pide motivo; el retiro del asociado inhabilita solo.
+5. **Opciones de Cuenta365** (`Channel.Options.*`): qué ve el asociado en el menú y en qué orden. Ver la sección siguiente.
+
+## Opciones de Cuenta365
+
+`Canal digital › Opciones de Cuenta365` es el menú de la app, en el orden en que lo ve el asociado. Sin tocar nada, están encendidas las de siempre
+(productos, pagar, mis pagos, extractos y certificados, solicitar un crédito y servicios del vehículo).
+
+- **Encender o apagar**: una opción apagada desaparece de la app y tampoco se puede usar por su dirección. Apagar «Pagar en línea» impide pagos
+  nuevos; los que ya están en la pasarela terminan y se aplican.
+- **Subir y Bajar** cambian el orden. **Editar** cambia el nombre y el ícono, y dice si va en la **barra de acceso rápido** (hasta cuatro).
+- **Agregar enlace**: una dirección https que se abre fuera de la app; antes, la app avisa que se sale y a qué dominio.
+- **Agregar página**: un texto propio (horarios, sedes, requisitos). Se escribe con marcas sencillas: `# ` para un título, `**` a los lados para
+  negrilla, `- ` para cada punto de una lista y `[texto](https://…)` para un enlace. No admite HTML.
+- La columna **«En la app»** dice si la opción se muestra y, si no, por qué: está apagada, no está en el plan de la empresa o le falta algo (por
+  ejemplo, un destino de pago).
+- **Nada rige hasta «Guardar»**. Después, el asociado lo ve al entrar o al moverse por la app.
+
+Lo que decide la plataforma está en `Consola SaaS › Cuenta365` (sólo el maestro): qué opciones tiene cada cooperativa en su plan, con motivo, y los
+enlaces y páginas de la **zona pública** (sin ingresar) y la **zona personal** (con la cuenta, sin entidad elegida). Esos cambios llegan a la app en
+unos cinco minutos.
 
 ## Operación diaria
 
@@ -44,7 +64,8 @@ cooperativa**: todo lo que muestra o hace lo pide al ERP. Se administra desde el
 
 ## Lo que ve el asociado
 
-Sus productos con lo exigible hoy, el pago en línea (con el retorno de la pasarela y el comprobante del ERP), el historial con los
+Si está vinculado a una sola entidad entra directo a ella; si está en varias, elige con cuál trabajar y cambia cuando quiera desde el menú.
+En cada una ve sólo las opciones que esa entidad encendió: sus productos con lo exigible hoy, el pago en línea (con el retorno de la pasarela y el comprobante del ERP), el historial con los
 reversados y devueltos, extractos y certificados generados en el momento, los avisos (cuota próxima, pago registrado, pago no
 aprobado, pendiente resuelto y seguridad; los apaga en su perfil salvo los de seguridad) y el simulador y la solicitud de crédito.
 

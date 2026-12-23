@@ -189,12 +189,16 @@ func (q *Queries) DeviceByWebauthnID(ctx context.Context, webauthnID []byte) (De
 }
 
 const enabledTenantsForDocument = `-- name: EnabledTenantsForDocument :many
-SELECT t.id, t.tenant_public_id, t.display_name, t.brand, t.support, t.inactivity_minutes, t.sms_enabled, e.person_public_id
+SELECT t.id, t.tenant_public_id, t.display_name, t.brand, t.support, t.inactivity_minutes, t.sms_enabled, t.options, l.version AS logo_version, e.person_public_id
 FROM enablements e
 JOIN tenants t ON t.id = e.tenant_id
+LEFT JOIN tenant_logos l ON l.tenant_id = t.id
 WHERE e.document_type = $1 AND e.document_number = $2
   AND e.status = 'enabled' AND t.is_enabled
-ORDER BY t.display_name, t.id
+ORDER BY (
+    SELECT max(s.last_activity_at) FROM sessions s JOIN accounts a ON a.id = s.account_id
+    WHERE s.tenant_id = t.id AND a.document_type = $1 AND a.document_number = $2
+) DESC NULLS LAST, t.display_name, t.id
 `
 
 type EnabledTenantsForDocumentParams struct {
@@ -210,10 +214,13 @@ type EnabledTenantsForDocumentRow struct {
 	Support           json.RawMessage
 	InactivityMinutes int32
 	SmsEnabled        bool
+	Options           []byte
+	LogoVersion       *uuid.UUID
 	PersonPublicID    uuid.UUID
 }
 
-// Las cooperativas donde el documento está habilitado y el canal encendido (FR-025), por nombre.
+// Las cooperativas donde el documento está habilitado y el canal encendido (FR-025): la última que usó, primero (feature 039, FR-006); las
+// demás, por nombre.
 func (q *Queries) EnabledTenantsForDocument(ctx context.Context, arg EnabledTenantsForDocumentParams) ([]EnabledTenantsForDocumentRow, error) {
 	rows, err := q.db.Query(ctx, enabledTenantsForDocument, arg.DocumentType, arg.DocumentNumber)
 	if err != nil {
@@ -231,6 +238,8 @@ func (q *Queries) EnabledTenantsForDocument(ctx context.Context, arg EnabledTena
 			&i.Support,
 			&i.InactivityMinutes,
 			&i.SmsEnabled,
+			&i.Options,
+			&i.LogoVersion,
 			&i.PersonPublicID,
 		); err != nil {
 			return nil, err
@@ -244,7 +253,7 @@ func (q *Queries) EnabledTenantsForDocument(ctx context.Context, arg EnabledTena
 }
 
 const enablementForSession = `-- name: EnablementForSession :one
-SELECT e.person_public_id, t.tenant_public_id, t.inactivity_minutes
+SELECT e.person_public_id, t.tenant_public_id, t.inactivity_minutes, t.options
 FROM enablements e
 JOIN tenants t ON t.id = e.tenant_id
 WHERE e.tenant_id = $1 AND e.document_type = $2 AND e.document_number = $3
@@ -261,13 +270,19 @@ type EnablementForSessionRow struct {
 	PersonPublicID    uuid.UUID
 	TenantPublicID    uuid.UUID
 	InactivityMinutes int32
+	Options           []byte
 }
 
 // La habilitación vigente de la cuenta en la cooperativa de la sesión (acotamiento, FR-026).
 func (q *Queries) EnablementForSession(ctx context.Context, arg EnablementForSessionParams) (EnablementForSessionRow, error) {
 	row := q.db.QueryRow(ctx, enablementForSession, arg.TenantID, arg.DocumentType, arg.DocumentNumber)
 	var i EnablementForSessionRow
-	err := row.Scan(&i.PersonPublicID, &i.TenantPublicID, &i.InactivityMinutes)
+	err := row.Scan(
+		&i.PersonPublicID,
+		&i.TenantPublicID,
+		&i.InactivityMinutes,
+		&i.Options,
+	)
 	return i, err
 }
 
@@ -494,7 +509,7 @@ func (q *Queries) GetChallengeForUpdate(ctx context.Context, id uuid.UUID) (OtpC
 }
 
 const getTenantByID = `-- name: GetTenantByID :one
-SELECT id, tenant_public_id, channel_code, display_name, brand, support, inactivity_minutes, sms_enabled, erp_base_url, is_enabled, enablements_cursor, last_sync_at, created_at, updated_at, last_reconcile_at, payment_session_minutes, require_otp_to_pay, due_reminder_days FROM tenants WHERE id = $1
+SELECT id, tenant_public_id, channel_code, display_name, brand, support, inactivity_minutes, sms_enabled, erp_base_url, is_enabled, enablements_cursor, last_sync_at, created_at, updated_at, last_reconcile_at, payment_session_minutes, require_otp_to_pay, due_reminder_days, options FROM tenants WHERE id = $1
 `
 
 func (q *Queries) GetTenantByID(ctx context.Context, id uuid.UUID) (Tenant, error) {
@@ -519,6 +534,7 @@ func (q *Queries) GetTenantByID(ctx context.Context, id uuid.UUID) (Tenant, erro
 		&i.PaymentSessionMinutes,
 		&i.RequireOtpToPay,
 		&i.DueReminderDays,
+		&i.Options,
 	)
 	return i, err
 }

@@ -21,7 +21,7 @@ var (
 	ErrIngresoBloqueado = sobre.Nuevo(http.StatusTooManyRequests, "Canal.Ingreso.Bloqueado",
 		"Hubo demasiados intentos fallidos. Espera unos minutos e inténtalo de nuevo, o recupera tu clave.")
 	ErrCuentaBloqueada = sobre.Nuevo(http.StatusForbidden, "Canal.Cuenta.Bloqueada",
-		"Tu cuenta está bloqueada. Comunícate con tu cooperativa.")
+		"Tu cuenta está bloqueada. Comunícate con tu entidad.")
 )
 
 // ingresar atiende POST /api/v1/auth/login (FR-021, FR-022). La respuesta y el tiempo son los mismos exista o no la

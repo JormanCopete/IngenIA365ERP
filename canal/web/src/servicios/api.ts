@@ -132,6 +132,13 @@ export function raizDeLaApi(): string {
   return raiz.endsWith('/') ? raiz.slice(0, -1) : raiz
 }
 
+/** Una ruta del servicio (`/api/v1/…`) como dirección completa cuando la API está en otro host (la app). */
+export function direccionDelServicio(ruta: string | null | undefined): string | null {
+  if (!ruta) return null
+  const raiz = raizDeLaApi()
+  return ruta.startsWith('/') && /^https?:\/\//i.test(raiz) ? new URL(ruta, raiz).toString() : ruta
+}
+
 /** Identificador aleatorio (UUID v4). `crypto.randomUUID` sólo existe en contextos seguros. */
 export function nuevoIdentificador(): string {
   if (typeof crypto.randomUUID === 'function') {
@@ -164,7 +171,7 @@ export function mensajePorEstado(status: number): string {
     return 'El servicio no está disponible en este momento. Inténtalo de nuevo en unos minutos.'
   if (status >= 400)
     return 'No pudimos procesar la información enviada. Revísala e inténtalo de nuevo.'
-  return 'No pudimos completar la operación. Inténtalo de nuevo; si el problema sigue, comunícate con tu cooperativa.'
+  return 'No pudimos completar la operación. Inténtalo de nuevo; si el problema sigue, comunícate con tu entidad.'
 }
 
 function esSobreDeError(valor: unknown): valor is SobreDeError {
@@ -282,7 +289,7 @@ export async function pedir<T>(ruta: string, opciones: OpcionesDePeticion = {}):
       {
         code: CODIGO_RESPUESTA_ILEGIBLE,
         message:
-          'Recibimos una respuesta que no pudimos leer. Inténtalo de nuevo; si el problema sigue, comunícate con tu cooperativa.',
+          'Recibimos una respuesta que no pudimos leer. Inténtalo de nuevo; si el problema sigue, comunícate con tu entidad.',
         status: respuesta.status,
         idDeCorrelacion: correlacion,
       },

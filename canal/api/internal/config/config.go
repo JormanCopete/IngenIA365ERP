@@ -255,7 +255,7 @@ func CargarDe(f Fuente) (*Config, error) {
 	}
 	cfg.AndroidPaquete = c.valor("CANAL_ANDROID_PAQUETE")
 	if cfg.AndroidPaquete == "" {
-		cfg.AndroidPaquete = "com.ingenia365.canal"
+		cfg.AndroidPaquete = "com.ingenia365.cuenta365"
 	}
 	for _, h := range strings.Split(c.valor("CANAL_ANDROID_HUELLAS"), ",") {
 		h = strings.ToUpper(strings.TrimSpace(h))

@@ -115,10 +115,18 @@ func (rc RutasInternasDeCooperativas) envolver(h manejadorDeCooperativa) http.Ha
 	})
 }
 
-// sincronizar encola el arrastre de habilitaciones de la cooperativa. El cuerpo no se lee (el ERP manda {}).
+// sincronizar encola el arrastre de habilitaciones de la cooperativa. Con {"directory": true} trae también su configuración (feature 039: la
+// cooperativa cambió sus opciones). Un ERP anterior manda {} y sigue sirviendo.
 func (rc RutasInternasDeCooperativas) sincronizar(w http.ResponseWriter, r *http.Request, cooperativa uuid.UUID) {
 	ctx := r.Context()
-	resultado, err := rc.Encolador.Insert(ctx, entidades.ArgsArrastrarCooperativa{TenantPublicID: cooperativa}, nil)
+	var cuerpo struct {
+		Directory bool `json:"directory"`
+	}
+	if errSobre := leerJSON(w, r, &cuerpo); errSobre != nil {
+		sobre.Escribir(w, errSobre)
+		return
+	}
+	resultado, err := rc.Encolador.Insert(ctx, entidades.ArgsArrastrarCooperativa{TenantPublicID: cooperativa, Directorio: cuerpo.Directory}, nil)
 	if err != nil {
 		rc.Logger.ErrorContext(ctx, "no se pudo encolar el arrastre de habilitaciones", "cooperativa", cooperativa, "error", err)
 		sobre.Escribir(w, sobre.ErrInesperado)

@@ -32,12 +32,12 @@ export function Activacion() {
     <section className="pagina">
       <h1>Activa tu cuenta</h1>
       {paso.tipo === 'documento' && <PasoDocumento alIniciar={(inicio) => setPaso(inicio.needsEntityUpdate
-        ? { tipo: 'sinDatos', entidad: inicio.entityName ?? 'tu cooperativa', soporte: inicio.support }
+        ? { tipo: 'sinDatos', entidad: inicio.entityName ?? 'tu entidad', soporte: inicio.support }
         : { tipo: 'codigo', inicio })} />}
       {paso.tipo === 'codigo' && (
         <>
           <p className="pagina__texto-suave">
-            Para confirmar que eres tú, te enviaremos un código a los datos que tiene registrados tu cooperativa.
+            Para confirmar que eres tú, te enviaremos un código a los datos que tiene registrados tu entidad.
           </p>
           <PasosDeCodigo
             canales={paso.inicio.channels}
@@ -57,7 +57,7 @@ export function Activacion() {
       {paso.tipo === 'clave' && <PasoClave permiso={paso.permiso} entidad={paso.entidad} textos={paso.textos} />}
       {paso.tipo === 'yaActiva' && (
         <div className="aviso aviso--info" role="status">
-          <p>Ya tienes una cuenta en el canal.</p>
+          <p>Ya tienes una cuenta en Cuenta365.</p>
           <p className="fila-de-botones">
             <Link to="/ingreso" className="boton boton--primario">Ingresar</Link>
             <Link to="/recuperar">Recuperar mi clave</Link>

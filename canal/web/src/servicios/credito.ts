@@ -45,8 +45,8 @@ export interface PedidoDeSolicitud {
 
 /** Cómo ve el asociado el estado de su solicitud (sin los nombres internos del comité). */
 export const ESTADO_DE_LA_SOLICITUD: Record<string, string> = {
-  Draft: 'Recibida: tu cooperativa la revisará',
-  Returned: 'Tu cooperativa necesita más información',
+  Draft: 'Recibida: tu entidad la revisará',
+  Returned: 'Tu entidad necesita más información',
   Submitted: 'En estudio',
   PendingDecision: 'En estudio',
   Approved: 'Aprobada',

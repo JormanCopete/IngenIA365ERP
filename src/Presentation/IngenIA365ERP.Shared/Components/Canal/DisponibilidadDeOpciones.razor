@@ -1,0 +1,106 @@
+@using IngenIA365ERP.Shared.Services.Canal
+@using IngenIA365ERP.Shared.Services.Security
+@inject Cuenta365Client Cuenta365
+@inject CooperativasClient Cooperativas
+@inject INotificationService Notification
+
+@* Feature 039 (T026; FR-014, FR-018): qué opciones de la app tiene disponibles cada cooperativa. Quitar una la esconde de sus asociados; lo
+   que la cooperativa había configurado se conserva y vuelve a verse al darla de nuevo. *@
+<div class="rejilla-campos">
+    <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Cooperativa" Opciones="@_cooperativas" Filtrable="true" Cargando="@_carga.Activa"
+                Placeholder="Elija una cooperativa" Valor="@_cooperativa" ValorChanged="@CambiarCooperativaAsync" Error="@_errorDeLaLista" />
+</div>
+
+@if (_cooperativa is not null)
+{
+    <BarraDeAcciones>
+        <Accion Texto="@(_elegida?.IsAvailable == true ? "Quitar del plan" : "Dar en el plan")" Deshabilitado="@(_elegida is null)" AlPulsar="@(() => Abrir(_elegida!))" />
+    </BarraDeAcciones>
+    <TablaDeDetalle TFila="DisponibilidadDeOpcionDto" Filas="@_opciones" Cargando="@_opcionesCarga.Activa" Error="@_error" Elegida="@_elegida"
+                    AlElegir="@(o => _elegida = o)" AlAbrir="@Abrir">
+        <ColumnaDeDetalle Titulo="Opción">
+            @context.Name
+            <div class="texto-tenue">@context.Description</div>
+        </ColumnaDeDetalle>
+        <ColumnaDeDetalle Titulo="En el plan" Valor="@(o => o.IsAvailable ? "Sí" : "No")" />
+        <ColumnaDeDetalle Titulo="Último cambio" Valor="@(o => o.ChangedAt?.ToLocalTime())" Formato="FormatoDeColumna.FechaHora" />
+        <ColumnaDeDetalle Titulo="Por" Valor="@(o => o.ChangedBy)" />
+        <ColumnaDeDetalle Titulo="Motivo" Valor="@(o => o.Reason)" />
+    </TablaDeDetalle>
+}
+
+<Dialogo @bind-Visible="_abierto" Titulo="@(_elegida is { } o ? $"{(o.IsAvailable ? "Quitar" : "Dar")} «{o.Name}»" : "Cambiar")" Tamano="TamanoDeDialogo.S"
+         Cargando="@_guardado.Activa" Error="@_errorAlGuardar">
+    <ChildContent>
+        <p class="texto-apoyo">
+            @(_elegida?.IsAvailable == true
+                ? "Los asociados de la cooperativa dejan de verla. Lo que la cooperativa configuró se conserva."
+                : "La cooperativa la podrá encender en «Opciones de Cuenta365».") El cambio llega a la app en unos cinco minutos.
+        </p>
+        <CampoTexto Etiqueta="Motivo" Obligatorio="true" Maximo="500" @bind-Valor="_motivo" Error="@_errorDelMotivo" />
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _abierto = false)" />
+        <Boton Texto="Confirmar" TextoOcupado="Guardando…" Variante="VarianteDeBoton.Principal" AlPulsar="@GuardarAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    private readonly EstadoDeCarga _carga = new(), _opcionesCarga = new(), _guardado = new();
+    private IReadOnlyList<OpcionDeLista<Guid?>> _cooperativas = [];
+    private IReadOnlyList<DisponibilidadDeOpcionDto> _opciones = [];
+    private DisponibilidadDeOpcionDto? _elegida;
+    private Guid? _cooperativa;
+    private bool _abierto;
+    private string? _motivo, _error, _errorDeLaLista, _errorDelMotivo, _errorAlGuardar;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Cooperativas.ListarAsync(incluirSuspendidas: true);
+        if (!r.IsSuccess || r.Value is null) { _errorDeLaLista = r.ErrorMessage ?? "No se pudieron consultar las cooperativas."; return; }
+        _cooperativas = [.. r.Value.Items.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(c => new OpcionDeLista<Guid?>(c.PublicId, c.IsSuspended ? $"{c.Name} (suspendida)" : c.Name))];
+    }
+
+    private async Task CambiarCooperativaAsync(Guid? cooperativa)
+    {
+        _cooperativa = cooperativa;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _opciones = [];
+        _elegida = null;
+        _error = null;
+        if (_cooperativa is not { } cooperativa) return;
+        using var carga = _opcionesCarga.Iniciar();
+        var r = await Cuenta365.DisponibilidadAsync(cooperativa);
+        if (_cooperativa != cooperativa) return;
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudieron consultar las opciones."; return; }
+        _opciones = r.Value ?? [];
+    }
+
+    private void Abrir(DisponibilidadDeOpcionDto opcion)
+    {
+        _elegida = opcion;
+        _motivo = _errorDelMotivo = _errorAlGuardar = null;
+        _abierto = true;
+    }
+
+    private async Task GuardarAsync()
+    {
+        _errorDelMotivo = string.IsNullOrWhiteSpace(_motivo) ? "Diga el motivo del cambio." : null;
+        if (_errorDelMotivo is not null || _elegida is not { } opcion || _cooperativa is not { } cooperativa) return;
+        using (_guardado.Iniciar())
+        {
+            _errorAlGuardar = null;
+            var r = await Cuenta365.CambiarDisponibilidadAsync(cooperativa, opcion.Code, !opcion.IsAvailable, _motivo!.Trim());
+            if (!r.IsSuccess) { _errorAlGuardar = r.ErrorMessage ?? "No se pudo cambiar la opción."; return; }
+            _abierto = false;
+            await Notification.SuccessAsync(opcion.IsAvailable ? $"«{opcion.Name}» salió del plan de la cooperativa." : $"«{opcion.Name}» quedó en el plan de la cooperativa.");
+        }
+        await CargarAsync();
+    }
+}

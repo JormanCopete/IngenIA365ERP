@@ -73,6 +73,10 @@ public interface IAdminDbContext
     DbSet<IntegrationClient> IntegrationClients { get; }
     DbSet<IntegrationClientSecret> IntegrationClientSecrets { get; }
 
+    // --- Opciones de Cuenta365 (feature 039): disponibilidad por empresa y zonas pública y personal ---
+    DbSet<ChannelOptionAvailability> ChannelOptionAvailability { get; }
+    DbSet<ChannelPlatformOption> ChannelPlatformOptions { get; }
+
     // --- Asistente integrado (feature 041) ---
     DbSet<AssistantModelRate> AssistantModelRates { get; }
     DbSet<AssistantTenantSetting> AssistantTenantSettings { get; }

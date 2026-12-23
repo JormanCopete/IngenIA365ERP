@@ -771,6 +771,7 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
     public DbSet<IngenIA365ERP.Domain.Entities.Channel.ChannelLegalText> ChannelLegalTexts => Set<IngenIA365ERP.Domain.Entities.Channel.ChannelLegalText>();
     public DbSet<IngenIA365ERP.Domain.Entities.Channel.ChannelPaymentDestination> ChannelPaymentDestinations => Set<IngenIA365ERP.Domain.Entities.Channel.ChannelPaymentDestination>();
     public DbSet<IngenIA365ERP.Domain.Entities.Channel.ChannelPublishedConcept> ChannelPublishedConcepts => Set<IngenIA365ERP.Domain.Entities.Channel.ChannelPublishedConcept>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Channel.ChannelOption> ChannelOptions => Set<IngenIA365ERP.Domain.Entities.Channel.ChannelOption>();
     public DbSet<IngenIA365ERP.Domain.Entities.Channel.ChannelEnablement> ChannelEnablements => Set<IngenIA365ERP.Domain.Entities.Channel.ChannelEnablement>();
     public DbSet<IngenIA365ERP.Domain.Entities.Channel.ChannelContactUpdate> ChannelContactUpdates => Set<IngenIA365ERP.Domain.Entities.Channel.ChannelContactUpdate>();
     public DbSet<IngenIA365ERP.Domain.Entities.Channel.ChannelPaymentNotice> ChannelPaymentNotices => Set<IngenIA365ERP.Domain.Entities.Channel.ChannelPaymentNotice>();
@@ -853,6 +854,7 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Channel.ChannelLegalText>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Channel.ChannelPaymentDestination>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Channel.ChannelPublishedConcept>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Channel.ChannelOption>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Channel.ChannelEnablement>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Channel.ChannelContactUpdate>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Channel.ChannelPaymentNoticeItem>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });

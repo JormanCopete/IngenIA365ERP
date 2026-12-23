@@ -33,7 +33,7 @@ describe('AvisoDeActualizacion', () => {
     estado.actualizar.mockReturnValue(new Promise(() => undefined))
     render(<AvisoDeActualizacion />)
 
-    expect(screen.getByRole('status')).toHaveTextContent('Hay una versión nueva del canal.')
+    expect(screen.getByRole('status')).toHaveTextContent('Hay una versión nueva de Cuenta365.')
     fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }))
 
     expect(estado.actualizar).toHaveBeenCalledWith(true)

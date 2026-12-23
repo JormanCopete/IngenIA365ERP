@@ -13,24 +13,24 @@ const TEXTOS: Record<TipoDeTextoLegal, { titulo: string; descripcion: string; ru
     titulo: 'Términos y condiciones',
     ruta: 'terms',
     descripcion:
-      'Los términos y condiciones de uso del canal los publica tu cooperativa. Los verás aquí, en su versión vigente, cuando ingreses y elijas tu cooperativa.',
+      'Los términos y condiciones de uso los publica tu entidad. Los verás aquí, en su versión vigente, cuando ingreses y elijas tu entidad.',
   },
   politica: {
     titulo: 'Política de tratamiento de datos',
     ruta: 'policy',
     descripcion:
-      'La política de tratamiento de datos personales la publica tu cooperativa. La verás aquí, en su versión vigente, cuando ingreses y elijas tu cooperativa.',
+      'La política de tratamiento de datos personales la publica tu entidad. La verás aquí, en su versión vigente, cuando ingreses y elijas tu entidad.',
   },
   preguntas: {
     titulo: 'Preguntas frecuentes',
     ruta: 'faq',
     descripcion:
-      'Las preguntas frecuentes sobre el canal y los pagos en línea las publica tu cooperativa. Las verás aquí cuando ingreses y elijas tu cooperativa.',
+      'Las preguntas frecuentes sobre Cuenta365 y los pagos en línea las publica tu entidad. Las verás aquí cuando ingreses y elijas tu entidad.',
   },
 }
 
 const SUBTITULOS: Record<string, string> = {
-  Faq: 'Sobre el canal y tu cooperativa',
+  Faq: 'Sobre Cuenta365 y tu entidad',
   GatewayFaq: 'Sobre los pagos en línea',
 }
 
@@ -60,7 +60,7 @@ export function PaginaLegal({ tipo }: { tipo: TipoDeTextoLegal }) {
           {textos.isError ? (
             <AvisoDeError error={textos.error} />
           ) : textos.data && textos.data.texts.length === 0 ? (
-            <p className="pagina__texto-suave">{elegida?.displayName ?? 'Tu cooperativa'} todavía no publica este texto en el canal.</p>
+            <p className="pagina__texto-suave">{elegida?.displayName ?? 'Tu entidad'} todavía no publica este texto.</p>
           ) : (
             textos.data?.texts.map((t) => (
               <article key={`${t.kind}:${t.version}`} className="campo">

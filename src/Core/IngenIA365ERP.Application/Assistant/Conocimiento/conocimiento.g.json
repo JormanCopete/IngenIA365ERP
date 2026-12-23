@@ -8134,6 +8134,8 @@
       "permisosDelMenu": [
         "Channel.Settings.View",
         "Channel.Settings.Manage",
+        "Channel.Options.View",
+        "Channel.Options.Manage",
         "Channel.Destinations.Manage",
         "Channel.Enablements.View",
         "Channel.Enablements.Manage",
@@ -8147,11 +8149,33 @@
       ]
     },
     {
+      "camino": "Canal digital › Opciones de Cuenta365",
+      "ruta": "/canal/opciones",
+      "permisosDelMenu": [
+        "Channel.Settings.View",
+        "Channel.Settings.Manage",
+        "Channel.Options.View",
+        "Channel.Options.Manage",
+        "Channel.Destinations.Manage",
+        "Channel.Enablements.View",
+        "Channel.Enablements.Manage",
+        "Channel.Support.View",
+        "Channel.Support.Manage",
+        "Channel.Metrics.View"
+      ],
+      "permisosDeAcceso": [
+        "Channel.Options.View",
+        "Channel.Options.Manage"
+      ]
+    },
+    {
       "camino": "Canal digital › Destinos de pago",
       "ruta": "/canal/destinos",
       "permisosDelMenu": [
         "Channel.Settings.View",
         "Channel.Settings.Manage",
+        "Channel.Options.View",
+        "Channel.Options.Manage",
         "Channel.Destinations.Manage",
         "Channel.Enablements.View",
         "Channel.Enablements.Manage",
@@ -8170,6 +8194,8 @@
       "permisosDelMenu": [
         "Channel.Settings.View",
         "Channel.Settings.Manage",
+        "Channel.Options.View",
+        "Channel.Options.Manage",
         "Channel.Destinations.Manage",
         "Channel.Enablements.View",
         "Channel.Enablements.Manage",
@@ -8188,6 +8214,8 @@
       "permisosDelMenu": [
         "Channel.Settings.View",
         "Channel.Settings.Manage",
+        "Channel.Options.View",
+        "Channel.Options.Manage",
         "Channel.Destinations.Manage",
         "Channel.Enablements.View",
         "Channel.Enablements.Manage",
@@ -8206,6 +8234,8 @@
       "permisosDelMenu": [
         "Channel.Settings.View",
         "Channel.Settings.Manage",
+        "Channel.Options.View",
+        "Channel.Options.Manage",
         "Channel.Destinations.Manage",
         "Channel.Enablements.View",
         "Channel.Enablements.Manage",
@@ -8224,6 +8254,8 @@
       "permisosDelMenu": [
         "Channel.Settings.View",
         "Channel.Settings.Manage",
+        "Channel.Options.View",
+        "Channel.Options.Manage",
         "Channel.Destinations.Manage",
         "Channel.Enablements.View",
         "Channel.Enablements.Manage",
@@ -8891,6 +8923,12 @@
     {
       "camino": "Consola SaaS › Conectores externos",
       "ruta": "/saas/conectores",
+      "permisosDelMenu": [],
+      "permisosDeAcceso": []
+    },
+    {
+      "camino": "Consola SaaS › Cuenta365",
+      "ruta": "/saas/cuenta365",
       "permisosDelMenu": [],
       "permisosDeAcceso": []
     },

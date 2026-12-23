@@ -19,6 +19,7 @@ const (
 	claveIntento
 	claveActor
 	clavePersona
+	claveOpciones
 )
 
 // Actor es quién origina una acción auditada (columna actor de audit_log).
@@ -98,6 +99,26 @@ func ConPersona(ctx context.Context, persona uuid.UUID) context.Context {
 func Persona(ctx context.Context) (uuid.UUID, bool) {
 	v, ok := ctx.Value(clavePersona).(uuid.UUID)
 	return v, ok
+}
+
+// ConOpciones: los códigos de las opciones que la entidad elegida ofrece (feature 039; lo pone el acotamiento de la sesión).
+func ConOpciones(ctx context.Context, codigos []string) context.Context {
+	conjunto := make(map[string]struct{}, len(codigos))
+	for _, c := range codigos {
+		conjunto[c] = struct{}{}
+	}
+	return context.WithValue(ctx, claveOpciones, conjunto)
+}
+
+// TieneOpcion dice si la entidad elegida ofrece alguna de esas opciones. Sin opciones en el contexto, no: una ruta mal armada se niega.
+func TieneOpcion(ctx context.Context, codigos ...string) bool {
+	conjunto, _ := ctx.Value(claveOpciones).(map[string]struct{})
+	for _, c := range codigos {
+		if _, ok := conjunto[c]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 func ConActor(ctx context.Context, a Actor) context.Context {

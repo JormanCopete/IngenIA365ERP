@@ -71,9 +71,9 @@ export default defineConfig(({ mode }) => {
         includeManifestIcons: false,
         manifest: {
           id: '/',
-          name: 'Canal del asociado',
-          short_name: 'Asociados',
-          description: 'Consulta tus productos en tu cooperativa y paga en línea.',
+          name: 'Cuenta365',
+          short_name: 'Cuenta365',
+          description: 'Consulta tus productos en tu entidad y paga en línea.',
           lang: 'es-CO',
           dir: 'ltr',
           start_url: '/',
@@ -89,11 +89,18 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          // Sólo el armazón de la aplicación. Ninguna respuesta de la API se guarda (FR-030): no hay runtimeCaching.
+          // El armazón de la aplicación. De la API sólo se guarda la zona pública (enlaces y páginas de la plataforma, sin nada de
+          // nadie), para que la web instalada muestre algo útil sin señal (039 US12.2). Lo de la persona no se guarda nunca (FR-030).
           globPatterns: ['**/*.{js,css,html,svg,png}'],
           navigateFallback: 'index.html',
           navigateFallbackDenylist: RUTAS_DEL_SERVIDOR,
-          runtimeCaching: [],
+          runtimeCaching: [
+            {
+              urlPattern: /^\/api\/v1\/platform(\/|$)/,
+              handler: 'NetworkFirst',
+              options: { cacheName: 'zona-publica', networkTimeoutSeconds: 5, expiration: { maxEntries: 60 } },
+            },
+          ],
           cleanupOutdatedCaches: true,
           // US10 (T132): el manejador de los avisos por Web Push.
           importScripts: ['avisos-sw.js'],

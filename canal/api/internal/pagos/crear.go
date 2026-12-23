@@ -17,6 +17,7 @@ import (
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/contexto"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/db/gen"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/pasarela"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/sobre"
 )
@@ -97,6 +98,14 @@ func (s *Servicio) crear(w http.ResponseWriter, r *http.Request) {
 	// vehículo (feature 033) se validan contra su catálogo y van en un pago aparte.
 	servicios, e := sonServicios(p.Items)
 	if e != nil {
+		sobre.Escribir(w, e)
+		return
+	}
+	opcion := opciones.Pagar
+	if servicios {
+		opcion = opciones.ServiciosDelVehiculo
+	}
+	if e := opciones.Exige(ctx, opcion); e != nil {
 		sobre.Escribir(w, e)
 		return
 	}

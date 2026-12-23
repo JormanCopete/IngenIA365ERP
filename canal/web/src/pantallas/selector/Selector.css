@@ -22,6 +22,9 @@
 .selector__logo {
   width: 2.5rem;
   height: 2.5rem;
+  padding: var(--espacio-1);
+  border-radius: var(--radio-s);
+  background: var(--color-fondo-de-logo);
   object-fit: contain;
 }
 

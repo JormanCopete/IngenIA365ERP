@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ import (
 
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/contexto"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 )
 
 type erpFalso struct {
@@ -60,13 +62,53 @@ var (
 	persona     = uuid.New()
 )
 
-// acotadaFalsa hace lo que Acotada deja en el contexto: la cooperativa y la persona.
+// acotadaFalsa hace lo que Acotada deja en el contexto: la cooperativa, la persona y las opciones de siempre.
 func acotadaFalsa(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := contexto.ConCooperativa(r.Context(), contexto.Cooperativa{ID: uuid.New(), PublicID: cooperativa})
-		ctx = contexto.ConPersona(ctx, persona)
+		ctx = contexto.ConOpciones(contexto.ConPersona(ctx, persona), opciones.Codigos(opciones.DeSiempre()))
 		h.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// Feature 039 (FR-015): una opción apagada no sólo desaparece del menú: su ruta se niega sin llegar al ERP.
+func TestCadaRutaExigeSuOpcion(t *testing.T) {
+	casos := []struct {
+		metodo, ruta string
+		abren        []string
+	}{
+		{"GET", "/api/v1/payables", []string{opciones.Productos, opciones.Pagar}},
+		{"POST", "/api/v1/payables/simulate", []string{opciones.Pagar}},
+		{"GET", "/api/v1/vehicle-services", []string{opciones.ServiciosDelVehiculo}},
+		{"GET", "/api/v1/documents", []string{opciones.Documentos}},
+		{"POST", "/api/v1/documents", []string{opciones.Documentos}},
+		{"GET", "/api/v1/credit/lines", []string{opciones.Credito}},
+		{"POST", "/api/v1/credit/simulate", []string{opciones.Credito}},
+		{"POST", "/api/v1/credit/applications", []string{opciones.Credito}},
+		{"GET", "/api/v1/credit/applications", []string{opciones.Credito}},
+	}
+	todas := opciones.Codigos(opciones.DeSiempre())
+	for _, c := range casos {
+		for _, unica := range todas {
+			m := mux{http.NewServeMux()}
+			acotada := func(h http.Handler) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					// Sin cooperativa en el contexto: si la opción deja pasar, la ruta responde 500 y no llama al ERP.
+					h.ServeHTTP(w, r.WithContext(contexto.ConOpciones(r.Context(), []string{unica})))
+				})
+			}
+			silencio := slog.New(slog.NewTextHandler(io.Discard, nil))
+			Nuevo(&erpFalso{}, silencio).Registrar(m, acotada)
+			NuevosDocumentos(nil, silencio).Registrar(m, acotada)
+			NuevoCredito(nil, silencio).Registrar(m, acotada)
+			w := httptest.NewRecorder()
+			m.ServeHTTP(w, httptest.NewRequest(c.metodo, c.ruta, strings.NewReader("{}")))
+			niega := w.Code == http.StatusForbidden && strings.Contains(w.Body.String(), "Canal.Opcion.NoDisponible")
+			if abre := slices.Contains(c.abren, unica); niega == abre {
+				t.Errorf("%s %s sólo con %q: %d %s", c.metodo, c.ruta, unica, w.Code, w.Body.String())
+			}
+		}
+	}
 }
 
 func montar(f *erpFalso) http.Handler {

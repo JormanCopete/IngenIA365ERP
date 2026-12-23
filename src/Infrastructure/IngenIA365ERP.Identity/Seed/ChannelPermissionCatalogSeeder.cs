@@ -18,6 +18,8 @@ public static class ChannelPermissionCatalogSeeder
     [
         ("Channel.Settings",     "View",    "Ver la configuración del canal digital del asociado"),
         ("Channel.Settings",     "Manage",  "Encender, apagar y configurar el canal digital, sus textos legales y sus conceptos"),
+        ("Channel.Options",      "View",    "Ver las opciones que los asociados tienen en Cuenta365"),
+        ("Channel.Options",      "Manage",  "Encender, ordenar y nombrar las opciones de Cuenta365 y agregar enlaces y páginas"),
         ("Channel.Destinations", "Manage",  "Administrar los destinos de pago del canal y enviar las credenciales de la pasarela"),
         ("Channel.Enablements",  "View",    "Ver las personas habilitadas para el canal y sus novedades de contacto"),
         ("Channel.Enablements",  "Manage",  "Habilitar e inhabilitar personas para el canal, una a una o por carga masiva"),

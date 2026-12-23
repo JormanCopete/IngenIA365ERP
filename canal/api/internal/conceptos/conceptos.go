@@ -12,6 +12,7 @@ import (
 
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/contexto"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/sobre"
 )
 
@@ -23,10 +24,10 @@ import (
 var (
 	// ErrEntidadNoDisponible: el ERP de la cooperativa no respondió o apagó el canal (FR-031).
 	ErrEntidadNoDisponible = sobre.Nuevo(http.StatusServiceUnavailable, "Canal.Entidad.NoDisponible",
-		"La información de tu cooperativa no está disponible en este momento. Intenta de nuevo en unos minutos.")
+		"La información de tu entidad no está disponible en este momento. Intenta de nuevo en unos minutos.")
 	// ErrCooperativaNoDisponible: la cooperativa inhabilitó a la persona y el espejo todavía no lo sabía (FR-026).
 	ErrCooperativaNoDisponible = sobre.Nuevo(http.StatusForbidden, "Canal.Cooperativa.NoDisponible",
-		"Esta cooperativa ya no está disponible para ti en el canal. Comunícate con ella si crees que es un error.")
+		"Esta entidad ya no está disponible para ti en Cuenta365. Comunícate con ella si crees que es un error.")
 	ErrPedidoInvalido = sobre.Nuevo(http.StatusBadRequest, "Canal.Pedido.Invalido", "La solicitud no tiene la forma esperada.")
 	ErrValorInvalido  = sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Concepto.ValorInvalido",
 		"El valor debe ser un número entero de pesos mayor que cero.")
@@ -62,12 +63,12 @@ func Nuevo(lector LectorDelERP, logger *slog.Logger) *Servicio {
 }
 
 // Registrar pone las rutas. acotada es el envoltorio que exige sesión con cooperativa elegida y deja en el contexto la
-// cooperativa y la persona (identidad.Servicio.Acotada).
+// cooperativa, la persona y sus opciones (identidad.Servicio.Acotada). Los textos legales no dependen de ninguna opción.
 func (s *Servicio) Registrar(m Registrador, acotada func(http.Handler) http.Handler) {
-	m.Manejar("GET /api/v1/payables", acotada(http.HandlerFunc(s.listar)))
-	m.Manejar("POST /api/v1/payables/simulate", acotada(http.HandlerFunc(s.simular)))
+	m.Manejar("GET /api/v1/payables", acotada(opciones.Con(s.listar, opciones.Productos, opciones.Pagar)))
+	m.Manejar("POST /api/v1/payables/simulate", acotada(opciones.Con(s.simular, opciones.Pagar)))
 	m.Manejar("GET /api/v1/legal/{kind}", acotada(http.HandlerFunc(s.textosLegales)))
-	m.Manejar("GET /api/v1/vehicle-services", acotada(http.HandlerFunc(s.servicios)))
+	m.Manejar("GET /api/v1/vehicle-services", acotada(opciones.Con(s.servicios, opciones.ServiciosDelVehiculo)))
 }
 
 // LectorDeServicios da el catálogo de servicios del vehículo (feature 033; lo cumple *erp.Cliente).
