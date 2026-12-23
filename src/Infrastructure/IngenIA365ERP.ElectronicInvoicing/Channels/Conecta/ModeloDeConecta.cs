@@ -127,6 +127,18 @@ public sealed record EmisionConecta(
     TotalesConecta? Totals,
     bool Replayed);
 
+/// <summary><c>IssuePayrollResult</c> (<c>POST /v1/payrolls</c> y <c>/v1/payroll-adjustments</c>).</summary>
+public sealed record EmisionDeNominaConecta(
+    Guid Id,
+    string DocumentNumber,
+    string? Cune,
+    string? QrUrl,
+    string Status,
+    string Environment,
+    decimal? TotalEarnings,
+    decimal? TotalDeductions,
+    bool Replayed);
+
 /// <summary>
 /// <c>DocumentSummary</c>. <c>QrUrl</c> (2026-12-12, Conecta v0.1.11): el QR tal como va en el XML firmado (la URL del catálogo de la DIAN con el
 /// CUFE/CUDE), desde que hay código único; con una versión anterior de Conecta llega nulo y el QR se lee del XML.
@@ -175,7 +187,11 @@ public sealed record PanoramaDelCanalConecta(
 
 /// <summary><c>TenantDetail</c> (<c>GET /v1/tenants/{id}</c>), lo que el ERP lee.</summary>
 public sealed record TenantConecta(Guid Id, string Nit, string? Dv, string LegalName, string Environment, IReadOnlyList<string>? MissingToIssue,
-    IReadOnlyList<ResolucionConecta>? Resolutions = null);
+    IReadOnlyList<ResolucionConecta>? Resolutions = null)
+{
+    /// <summary>Lo que falta para emitir nómina; nulo si esa versión de Conecta todavía no lo informa.</summary>
+    public IReadOnlyList<string>? MissingForPayroll { get; init; }
+}
 
 /// <summary><c>NumberingResolutionSummary</c>, lo que el ERP lee: el prefijo y si recibe el número del emisor (pedido D1).</summary>
 public sealed record ResolucionConecta(string Prefix, bool ClientAssignsNumber, long RangeFrom, long RangeTo, long CurrentNumber);

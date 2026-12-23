@@ -500,7 +500,11 @@ try
         // Feature 028: el canal CONECTA (validez legal) sólo se registra en el proceso de producción.
         procesoDeProduccion: builder.Environment.IsProduction());
     if (builder.Configuration.GetValue("ElectronicInvoicing:Processor:Enabled", true))
+    {
         builder.Services.AddHostedService(sp => sp.GetRequiredService<IngenIA365ERP.ElectronicInvoicing.Processor.ProcesadorDeDocumentosElectronicos>());
+        // Feature 010 (US6): la cola de la nomina electronica; solo mueve lo que la responsable pidio transmitir (FR-029).
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<IngenIA365ERP.ElectronicInvoicing.Processor.ProcesadorDeNominaElectronica>());
+    }
 
     // Feature 023 (research R2, R5; contracts/mensajeria.md): la mensajeria que despierta y reparte el trabajo de fondo. UNICO sitio que
     // conoce el ensamblado del adaptador (SoloElAdaptadorDeMensajeriaConoceAlBroker). Mensajeria:Proveedor = EnProceso (defecto) usa un canal

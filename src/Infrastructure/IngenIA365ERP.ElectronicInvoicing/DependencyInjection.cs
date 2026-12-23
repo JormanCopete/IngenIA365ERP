@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.ElectronicInvoicing.Channels;
 using IngenIA365ERP.Application.ElectronicInvoicing.Documents;
 using IngenIA365ERP.Application.ElectronicInvoicing.Canonical;
+using IngenIA365ERP.Application.Payroll.ElectronicPayroll;
 using IngenIA365ERP.ElectronicInvoicing.Channels;
 using IngenIA365ERP.ElectronicInvoicing.Channels.Conecta;
 using IngenIA365ERP.ElectronicInvoicing.Channels.Simulado;
@@ -101,6 +102,17 @@ public static class DependencyInjection
             sp.GetRequiredService<IDateTimeService>(),
             sp.GetRequiredService<IOptions<ElectronicInvoicingOptions>>(),
             sp.GetRequiredService<ILogger<ProcesadorDeDocumentosElectronicos>>(),
+            baseLista is null ? null : () => baseLista(sp)));
+
+        // Feature 010 (US6): la nómina electrónica va por los mismos extremos y credenciales de Conecta, con su propia cola.
+        services.RemoveAll<IElectronicPayrollGateway>();
+        services.AddScoped<IElectronicPayrollGateway, NominaEnConecta>();
+        services.TryAddSingleton(sp => new ProcesadorDeNominaElectronica(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<IEjecutorEnCooperativa>(),
+            sp.GetRequiredService<IDateTimeService>(),
+            sp.GetRequiredService<IOptions<ElectronicInvoicingOptions>>(),
+            sp.GetRequiredService<ILogger<ProcesadorDeNominaElectronica>>(),
             baseLista is null ? null : () => baseLista(sp)));
 
         return services;
