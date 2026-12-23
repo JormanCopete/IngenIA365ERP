@@ -853,6 +853,11 @@ public interface IApplicationDbContext
     DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransactionEvent> InboundTransactionEvents { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundWebhookDelivery> InboundWebhookDeliveries { get; }
 
+    // Feature 041: el asistente integrado.
+    DbSet<IngenIA365ERP.Domain.Entities.Assistant.AssistantConversation> AssistantConversations { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Assistant.AssistantMessage> AssistantMessages { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Assistant.AssistantFeedback> AssistantFeedback { get; }
+
     /// <summary>
     /// Descarta todo lo que el contexto tenga sin guardar (feature 009, R3): lo usa el reintento
     /// por concurrencia entre un intento y el siguiente. No toca la base.

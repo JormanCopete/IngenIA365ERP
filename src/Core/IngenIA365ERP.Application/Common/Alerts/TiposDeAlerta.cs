@@ -237,6 +237,9 @@ public static class TiposDeAlerta
     /// <summary>Feature 033 (FR-043): una transacción entrante agotó sus intentos por fallas transitorias.</summary>
     public const string IntegracionEntradaDetenida = "Integracion.EntradaDetenida";
 
+    /// <summary>Feature 041 (FR-063): el gasto del mes del asistente cruzó el 80 % del tope.</summary>
+    public const string AsistenteCercaDelTope = "Asistente.CercaDelTope";
+
     /// <summary>Los 37 tipos de la 015 (data-model §22), para las pruebas y la siembra.</summary>
     public static IReadOnlyList<string> DeRecaudoYTesoreria => Todos
         .Where(t => t.TypeCode.StartsWith("Recaudo.", StringComparison.Ordinal) || t.TypeCode.StartsWith("Tesoreria.", StringComparison.Ordinal)
@@ -523,6 +526,10 @@ public static class TiposDeAlerta
         new(IntegracionEntradaDetenida, "Integration",
             "Un pago recibido por integración agotó sus intentos por fallas transitorias y espera reproceso.",
             ["Integration.Inbound.Reprocess", "Platform.DeadLetters.Reprocess"], AppYCorreo, AlertSeverity.Critical, "033"),
+        // Feature 041 (FR-063): el gasto del asistente cruzó el 80 % del tope del mes.
+        new(AsistenteCercaDelTope, "Assistant",
+            "El asistente gastó el 80 % de su tope del mes: súbalo o espere al mes siguiente en Administración › Asistente.",
+            ["Assistant.Admin"], AppYCorreo, AlertSeverity.Warning, "041"),
         // Feature 039 (frente D): informativas, no bloquean.
         new(SoporteSemanalSinConfirmar, "Accounting", "Un documento soporte semanal sigue en borrador al llegar el último día hábil de su semana.",
             ["Accounting.ServiceInvoices.Confirm"], AppYCorreo, AlertSeverity.Warning, "039"),

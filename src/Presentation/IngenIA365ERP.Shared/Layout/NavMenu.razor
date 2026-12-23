@@ -1167,6 +1167,7 @@
                     <NavLink href="/admin/integraciones-entrada/transacciones" class="nav-subitem">Transacciones recibidas</NavLink>
                 </PermissionGate>
             </ModuloHabilitado>
+            <ModuloHabilitado Codigo="AST"><PermissionGate Required="Assistant.Admin"><NavLink href="/admin/asistente" class="nav-subitem">Asistente</NavLink></PermissionGate></ModuloHabilitado>
             @* Feature 015, US24 (T0322): la lista de go/no-go de la salida en vivo. *@
             <PermissionGate Required="Platform.GoLive.View">
                 <NavLink href="/admin/go-no-go" class="nav-subitem">Lista de go/no-go</NavLink>
@@ -1227,10 +1228,9 @@
                 <NavLink href="/saas/modulos" class="nav-subitem">Módulos por cooperativa</NavLink>
                 @* Feature 020 (US7): los conectores externos que define el maestro. *@
                 <NavLink href="/saas/conectores" class="nav-subitem">Conectores externos</NavLink>
-                @* Vive en la base administrativa y lo gestiona el maestro: es el
-                   contenido del panel del login, que se sirve antes de elegir
-                   cooperativa. Por eso está aquí y no sólo en Administracion,
-                   que el maestro no ve. *@
+                <NavLink href="/saas/asistente" class="nav-subitem">Asistente</NavLink>
+                @* Vive en la base administrativa y lo gestiona el maestro: es el contenido del panel del login, que se sirve antes de elegir
+                   cooperativa. Por eso está aquí y no sólo en Administracion, que el maestro no ve. *@
                 <NavLink href="/administracion/promociones" class="nav-subitem">Contenido promocional</NavLink>
             </NavMenuGroup>
         }

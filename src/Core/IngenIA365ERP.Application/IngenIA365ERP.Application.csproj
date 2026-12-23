@@ -38,6 +38,8 @@
     <EmbeddedResource Include="Accounting\Lending\Plantilla\*.json" />
     <EmbeddedResource Include="Accounting\Exogenous\Semillas\*.json" />
     <EmbeddedResource Include="Accounting\Taxes\Semillas\*.json" />
+    <!-- Feature 041: lo que el asistente sabe del sistema. Lo genera tools/scripts/generar-conocimiento.ps1. -->
+    <EmbeddedResource Include="Assistant\Conocimiento\*.json" />
   </ItemGroup>
 
 </Project>

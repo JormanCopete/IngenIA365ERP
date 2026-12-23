@@ -1,7 +1,7 @@
 # Plan — 041 Asistente integrado
 
 **Spec**: `spec.md` | **Investigación**: `research.md` | **Estado**: decisiones del dueño tomadas (§10, 2026-12-21 y
-2026-12-22). **No se construye hasta su orden.**
+2026-12-22). **A1 construida el 2026-12-22**; lo que cambió frente a este plan está al final de `tasks.md`.
 
 ## 1. Resumen técnico
 

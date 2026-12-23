@@ -1,0 +1,57 @@
+@* Feature 041 (FR-004, FR-013, FR-036, FR-082): un mensaje del panel. La respuesta trae sus fuentes, el aviso si alguna cifra no se pudo comprobar
+   y la calificación. *@
+<div class="asistente-mensaje @(Mensaje.DeLaPersona ? "asistente-mio" : null)">
+    @if (Mensaje.DeLaPersona)
+    {
+        <p>@Mensaje.Texto</p>
+    }
+    else
+    {
+        <TextoDelAsistente Texto="@Mensaje.Texto" SinEnlaces="@Mensaje.Escribiendo" />
+        @if (!Mensaje.Escribiendo)
+        {
+            @if (Mensaje.Cortada) { <p class="texto-tenue">La respuesta quedó incompleta.</p> }
+            @if (Mensaje.Dudosa)
+            {
+                <div class="aviso aviso-alerta">Alguna cifra de esta respuesta no está en lo que se leyó. Compruébela en el informe antes de usarla.</div>
+            }
+            @if (Mensaje.Fuentes.Count > 0)
+            {
+                <p class="asistente-fuentes">Fuentes:
+                    @foreach (var f in Mensaje.Fuentes)
+                    {
+                        <span>@if (TextoDelAsistente.EsInterno(f.Ruta)) { <a href="@f.Ruta">@f.Titulo</a> } else { @f.Titulo }</span>
+                    }
+                </p>
+            }
+            @if (Mensaje.PublicId is not null)
+            {
+                <div class="asistente-calificacion">
+                    @if (Mensaje.Util is { } util)
+                    {
+                        <span class="texto-tenue">@(util ? "Le sirvió." : "No le sirvió.")</span>
+                    }
+                    else if (_comentando)
+                    {
+                        <CampoNota Etiqueta="¿Qué faltó?" Nota="Lo lee quien administra el asistente. No escriba nombres ni documentos." Renglones="2" Maximo="500" @bind-Valor="_comentario" />
+                        <Boton Pequeno="true" Texto="Enviar" AlPulsar="@(() => AlCalificar.InvokeAsync((Mensaje, false, _comentario)))" />
+                    }
+                    else
+                    {
+                        <Boton Pequeno="true" Variante="VarianteDeBoton.Plano" Texto="Me sirvió" AlPulsar="@(() => AlCalificar.InvokeAsync((Mensaje, true, null)))" />
+                        <Boton Pequeno="true" Variante="VarianteDeBoton.Plano" Texto="No me sirvió" AlPulsar="@(() => _comentando = true)" />
+                    }
+                </div>
+            }
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MensajeEnElPanel Mensaje { get; set; } = default!;
+
+    [Parameter] public EventCallback<(MensajeEnElPanel Mensaje, bool Util, string? Comentario)> AlCalificar { get; set; }
+
+    private bool _comentando;
+    private string? _comentario;
+}

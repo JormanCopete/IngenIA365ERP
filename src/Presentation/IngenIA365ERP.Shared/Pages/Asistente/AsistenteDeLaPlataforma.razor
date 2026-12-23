@@ -1,0 +1,187 @@
+@page "/saas/asistente"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject AsistenteDePlataformaClient Cliente
+@inject PermisosDelUsuario Permisos
+@inject INotificationService Avisos
+
+@* Feature 041 (FR-062 a FR-065, FR-070; plan §5): el asistente visto por el proveedor. *@
+<PageTitle>Asistente en la plataforma - IngenIA365ERP</PageTitle>
+
+<div class="pagina">
+    <div class="page-header"><h1>Asistente en la plataforma</h1></div>
+    @if (!_esMaestro)
+    {
+        <p class="texto-tenue">Sólo el administrador de la plataforma administra el asistente de las cooperativas.</p>
+    }
+    else
+    {
+        @if (_datos is { ModeloDisponible: false })
+        {
+            <div class="aviso aviso-alerta">El modelo no está configurado en este ambiente: el asistente no responde en ninguna cooperativa.</div>
+        }
+        <div class="rejilla-campos">
+            <CampoFecha TFecha="DateOnly?" Etiqueta="Mes (cualquier día)" Valor="@_mes" ValorChanged="@CambiarMesAsync" />
+        </div>
+        @if (_datos is { } d)
+        {
+            <p>Gasto del mes en toda la plataforma: <strong>US$ @d.CostoDelMesUsd.ToString("N2")</strong>@(d.TopeGlobalUsd is { } t ? $" de US$ {t:N2}." : ". Sin tope global configurado.")</p>
+        }
+        <Pestanas @bind-Elegida="_pestana">
+            <Pestana Titulo="Cooperativas">
+                <TablaDeDetalle Filas="@(_datos?.Cooperativas ?? [])" Titulo="Cooperativas" Cargando="@_carga.Activa" Error="@_error" SinFilas="No hay cooperativas.">
+                    <ColumnaDeDetalle Titulo="Cooperativa" Valor="@(c => c.Nombre)" />
+                    <ColumnaDeDetalle Titulo="Módulo" Valor="@(c => c.Habilitado ? "Habilitado" : "Deshabilitado")" />
+                    <ColumnaDeDetalle Titulo="Aceptación" Valor="@(c => c.Aceptado ? $"{c.AceptadoPor}, {c.AceptadoEl:dd/MM/yyyy}" : "Pendiente")" />
+                    <ColumnaDeDetalle Titulo="Modelo" Valor="@(c => c.Modelo)" />
+                    <ColumnaDeDetalle Titulo="Nivel" Valor="@(c => c.NivelMaximo)" Formato="FormatoDeColumna.Entero" />
+                    <ColumnaDeDetalle Titulo="Tope (US$)" Valor="@(c => c.TopeDuroUsd)" Formato="FormatoDeColumna.Dinero" />
+                    <ColumnaDeDetalle Titulo="Preguntas" Valor="@(c => c.Preguntas)" Formato="FormatoDeColumna.Entero" Total="true" />
+                    <ColumnaDeDetalle Titulo="Gasto (US$)" Valor="@(c => c.CostoUsd)" Formato="FormatoDeColumna.Dinero" Total="true" />
+                    <ColumnaDeDetalle Titulo="">
+                        <Boton Pequeno="true" Texto="Configurar" AlPulsar="@(() => Configurar(context))" />
+                        @if (!context.Aceptado)
+                        {
+                            <Boton Pequeno="true" Texto="Registrar aceptación" AlPulsar="@(() => Aceptar(context))" />
+                        }
+                    </ColumnaDeDetalle>
+                </TablaDeDetalle>
+            </Pestana>
+            <Pestana Titulo="Tarifas">
+                <Boton Texto="Agregar tarifa" AlPulsar="@AbrirTarifa" />
+                <TablaDeDetalle Filas="@(_datos?.Tarifas ?? [])" Titulo="Tarifas en dólares por millón" Cargando="@_carga.Activa" SinFilas="No hay tarifas: ningún modelo puede responder.">
+                    <ColumnaDeDetalle Titulo="Modelo" Valor="@(t => t.Modelo)" />
+                    <ColumnaDeDetalle Titulo="Desde" Valor="@(t => t.Desde)" Formato="FormatoDeColumna.Fecha" />
+                    <ColumnaDeDetalle Titulo="Entrada" Valor="@(t => t.Entrada)" Formato="FormatoDeColumna.Cantidad" />
+                    <ColumnaDeDetalle Titulo="Guardar en caché" Valor="@(t => t.EscrituraDeCache)" Formato="FormatoDeColumna.Cantidad" />
+                    <ColumnaDeDetalle Titulo="Leer de caché" Valor="@(t => t.LecturaDeCache)" Formato="FormatoDeColumna.Cantidad" />
+                    <ColumnaDeDetalle Titulo="Salida" Valor="@(t => t.Salida)" Formato="FormatoDeColumna.Cantidad" />
+                    <ColumnaDeDetalle Titulo="Larga desde" Valor="@(t => t.DesdeTokensLargos)" Formato="FormatoDeColumna.Entero" />
+                    <ColumnaDeDetalle Titulo="Factor si es larga" Valor="@(t => t.FactorDeLargos)" Formato="FormatoDeColumna.Cantidad" />
+                </TablaDeDetalle>
+            </Pestana>
+            <Pestana Titulo="Texto de aceptación">
+                <p class="texto-tenue">Versión @_datos?.VersionDelTexto</p>
+                <TextoDelAsistente Texto="@_datos?.TextoDeAceptacion" SinEnlaces="true" />
+            </Pestana>
+        </Pestanas>
+    }
+</div>
+
+<Dialogo Visible="@(_abierto != Ventana.Ninguna)" VisibleChanged="@(v => { if (!v) _abierto = Ventana.Ninguna; })" Titulo="@TituloDeLaVentana" Tamano="TamanoDeDialogo.M"
+         Cargando="@_guardado.Activa" Error="@_errorAlGuardar">
+    <ChildContent>
+        <ValoresDelFormulario @ref="_valores"><div class="rejilla-campos">
+            @switch (_abierto)
+            {
+                case Ventana.Aceptacion:
+                    <CampoTexto Etiqueta="Quién aceptó por la cooperativa" Obligatorio="true" @bind-Valor="_quien" />
+                    <CampoTexto Etiqueta="Cargo" Obligatorio="true" @bind-Valor="_cargo" />
+                    <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha" Obligatorio="true" @bind-Valor="_fecha" />
+                    break;
+                case Ventana.Configuracion:
+                    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Modelo" Obligatorio="true" Opciones="@Modelos" @bind-Valor="_modelo" />
+                    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Nivel más alto" Obligatorio="true" Opciones="@Niveles" @bind-Valor="_nivel" />
+                    <CampoCantidad Etiqueta="Tope del mes (US$)" Nota="Vacío: rige sólo el de la cooperativa." @bind-Valor="_tope" />
+                    break;
+                case Ventana.Tarifa:
+                    <CampoTexto Etiqueta="Modelo" Obligatorio="true" @bind-Valor="_modelo" />
+                    <CampoFecha TFecha="DateOnly?" Etiqueta="Desde" Obligatorio="true" @bind-Valor="_fecha" />
+                    <CampoCantidad Etiqueta="Entrada" Obligatorio="true" @bind-Valor="_entrada" />
+                    <CampoCantidad Etiqueta="Guardar en caché" @bind-Valor="_escritura" />
+                    <CampoCantidad Etiqueta="Leer de caché" @bind-Valor="_lectura" />
+                    <CampoCantidad Etiqueta="Salida" Obligatorio="true" @bind-Valor="_salida" />
+                    <CampoCantidad Etiqueta="Petición larga desde" Nota="Vacío si el precio no cambia con el tamaño." @bind-Valor="_larga" />
+                    <CampoCantidad Etiqueta="Factor si es larga" @bind-Valor="_factor" />
+                    break;
+            }
+        </div></ValoresDelFormulario>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => _abierto = Ventana.Ninguna)" />
+        <Boton Texto="Guardar" TextoOcupado="Guardando…" Variante="VarianteDeBoton.Principal" AlPulsar="@GuardarAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    private enum Ventana { Ninguna, Aceptacion, Configuracion, Tarifa }
+
+    private static readonly IReadOnlyList<OpcionDeLista<string>> Niveles = [new("1", "1: guiar"), new("2", "2: guiar y explicar informes")];
+
+    private readonly EstadoDeCarga _carga = new(), _guardado = new();
+    private ValoresDelFormulario? _valores;
+    private bool _esMaestro;
+    private int _pestana;
+    private DateOnly? _mes = DateOnly.FromDateTime(DateTime.Today), _fecha;
+    private AsistenteEnLaPlataforma? _datos;
+    private Ventana _abierto;
+    private CooperativaConAsistente? _cooperativa;
+    private string? _error, _errorAlGuardar, _quien, _cargo, _modelo, _nivel;
+    private decimal? _tope, _entrada, _escritura, _lectura, _salida, _larga, _factor;
+
+    private IReadOnlyList<OpcionDeLista<string>> Modelos => (_datos?.Tarifas ?? []).Select(t => t.Modelo).Distinct().Select(m => new OpcionDeLista<string>(m, m)).ToList();
+
+    private string TituloDeLaVentana => _abierto switch
+    {
+        Ventana.Aceptacion => $"Aceptación de {_cooperativa?.Nombre}",
+        Ventana.Configuracion => $"Asistente de {_cooperativa?.Nombre}",
+        _ => "Tarifa en dólares por millón",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _esMaestro = (await Permisos.ObtenerAsync()).EsMaestro;
+        if (_esMaestro) await CargarAsync();
+    }
+
+    private Task CambiarMesAsync(DateOnly? mes)
+    {
+        _mes = mes;
+        return CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        if (_mes is not { } mes) return;
+        using var carga = _carga.Iniciar();
+        var r = await Cliente.ObtenerAsync(mes.Year, mes.Month);
+        if (r.IsSuccess) (_datos, _error) = (r.Value, null);
+        else _error = r.ErrorMessage ?? "No se pudo consultar el asistente.";
+    }
+
+    private void Aceptar(CooperativaConAsistente c)
+    {
+        (_cooperativa, _quien, _cargo, _fecha, _errorAlGuardar) = (c, null, null, DateOnly.FromDateTime(DateTime.Today), null);
+        _abierto = Ventana.Aceptacion;
+    }
+
+    private void Configurar(CooperativaConAsistente c)
+    {
+        (_cooperativa, _modelo, _nivel, _tope, _errorAlGuardar) = (c, c.Modelo, c.NivelMaximo.ToString(), c.TopeDuroUsd, null);
+        _abierto = Ventana.Configuracion;
+    }
+
+    private void AbrirTarifa()
+    {
+        (_modelo, _fecha, _entrada, _escritura, _lectura, _salida, _larga, _factor, _errorAlGuardar) = (null, DateOnly.FromDateTime(DateTime.Today), null, null, null, null, null, 1, null);
+        _abierto = Ventana.Tarifa;
+    }
+
+    private async Task GuardarAsync()
+    {
+        if (_valores is { } v && await v.FaltaCorregirAsync()) return;
+        if (_abierto != Ventana.Configuracion && _fecha is null) { _errorAlGuardar = "Indique la fecha."; return; }
+        using (_guardado.Iniciar())
+        {
+            var r = _abierto switch
+            {
+                Ventana.Aceptacion => await Cliente.RegistrarAceptacionAsync(_cooperativa!.PublicId, _datos!.VersionDelTexto, _quien ?? "", _cargo ?? "", _fecha!.Value),
+                Ventana.Configuracion => await Cliente.ConfigurarAsync(_cooperativa!.PublicId, _modelo ?? "", int.Parse(_nivel ?? "1"), _tope),
+                _ => await Cliente.AgregarTarifaAsync(new TarifaNueva(_modelo ?? "", _fecha!.Value, _entrada ?? 0, _escritura ?? 0, _lectura ?? 0, _salida ?? 0, (int?)_larga, _factor ?? 1)),
+            };
+            if (!r.IsSuccess) { _errorAlGuardar = r.ErrorMessage ?? "No se pudo guardar."; return; }
+        }
+        _abierto = Ventana.Ninguna;
+        await Avisos.SuccessAsync("Guardado.");
+        await CargarAsync();
+    }
+}

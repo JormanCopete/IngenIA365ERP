@@ -160,3 +160,5 @@ girarles. Desde el 2026-11-16 la certificación bancaria es parametrizable: `Cue
 que ser de la misma persona.
 Con `CuentasDestino.QuienPideAprueba` en **Sí** (de fábrica No), quien pidió la cuenta también la aprueba o la rechaza, para la cooperativa
 donde una sola persona hace todo; la cuenta queda con su nombre como quien pidió y quien decidió.
+
+<!-- asistente: usuario-final | Tesorería | pagar, cheque, lote, conciliación bancaria -->

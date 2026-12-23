@@ -1,0 +1,37 @@
+@inject AsistenteClient Cliente
+@inject PermisosDelUsuario Permisos
+@implements IDisposable
+
+@* Feature 041 (FR-001): el botón «Asistente» de la barra. Sólo se ve si el proveedor habilitó el módulo, la empresa lo encendió y la persona
+   tiene el permiso. Vuelve a preguntarlo al cambiar de cooperativa. *@
+@if (_estado is { Encendido: true })
+{
+    <Boton Pequeno="true" Variante="VarianteDeBoton.Plano" Icono="e-icons e-comment-show" Texto="Asistente" AlPulsar="@AlPulsar"
+           title="Pregunte cómo se hace algo o pida que le expliquen un informe" aria-expanded="@(Abierto ? "true" : "false")" />
+}
+
+@code {
+    [Parameter] public bool Abierto { get; set; }
+
+    [Parameter] public EventCallback AlPulsar { get; set; }
+
+    private EstadoDelAsistente? _estado;
+
+    protected override void OnInitialized() => Permisos.Cambiaron += AlCambiarPermisos;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && RendererInfo.IsInteractive) await ConsultarAsync();
+    }
+
+    private async Task ConsultarAsync()
+    {
+        var puede = await Permisos.TieneModuloAsync("AST") && await Permisos.TieneAsync("Assistant.Use");
+        _estado = puede && await Cliente.EstadoAsync() is { IsSuccess: true } r ? r.Value : null;
+        StateHasChanged();
+    }
+
+    private void AlCambiarPermisos() => _ = InvokeAsync(ConsultarAsync);
+
+    public void Dispose() => Permisos.Cambiaron -= AlCambiarPermisos;
+}

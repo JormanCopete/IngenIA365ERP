@@ -15,6 +15,7 @@
     <Project Path="src/Infrastructure/IngenIA365ERP.ElectronicInvoicing/IngenIA365ERP.ElectronicInvoicing.csproj" />
     <Project Path="src/Infrastructure/IngenIA365ERP.ExternalChannels/IngenIA365ERP.ExternalChannels.csproj" />
     <Project Path="src/Infrastructure/IngenIA365ERP.Messaging/IngenIA365ERP.Messaging.csproj" />
+    <Project Path="src/Infrastructure/IngenIA365ERP.LanguageModels/IngenIA365ERP.LanguageModels.csproj" />
   </Folder>
 
   <!-- Presentation -->
