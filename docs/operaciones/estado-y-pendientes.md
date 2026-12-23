@@ -912,6 +912,16 @@ Pendientes abiertos de la feature:
 9. **Brechas conocidas** ([captaciones-puesta-en-marcha.md](captaciones-puesta-en-marcha.md) §9): las líneas de captación y de aportes no admiten
    versión retroactiva y la carga exige versión vigente al corte (crearlas a más tardar el día del corte).
 
+#### P21 — Nómina electrónica por IngenIA Conecta: habilitar la primera cooperativa
+
+El código está en la rama `nomina-electronica-conecta` (N4–N6) y nace apagado. Nada se ha enviado a Conecta ni a la DIAN. Falta:
+
+- en Conecta, la cooperativa con su software de nómina y las numeraciones `Payroll` y `PayrollAdjustment`, con prefijos distintos;
+- aplicar la migración `NominaElectronicaPorConecta` y registrar la habilitación en `/nomina/nomina-electronica` (sin secretos);
+- un mes de prueba en habilitación, revisado por la contadora: cesantías del fondo, incapacidad de origen laboral y redondeo;
+- en el contrato de Conecta: `rounding` en `PayrollContent` y el porcentaje de `earnings.overtime[]` (el recargo dominical del ERP no
+  coincide con el fijo de Conecta).
+
 ### 🟡 Prioridad media
 
 #### P4 — Sellado mensual regulatorio suspendido

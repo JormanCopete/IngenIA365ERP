@@ -1,3 +1,4 @@
+using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Domain.Entities.Payroll.ElectronicPayroll;
 
 namespace IngenIA365ERP.Application.Payroll.ElectronicPayroll;
@@ -13,5 +14,15 @@ public static class ElectronicPayrollSettingsRules
         if (string.IsNullOrWhiteSpace(s?.PayrollPrefix)) faltan.Add("el prefijo de nómina");
         if (string.IsNullOrWhiteSpace(s?.AdjustmentPrefix)) faltan.Add("el prefijo de notas de ajuste");
         return faltan;
+    }
+
+    /// <summary>Por qué no se puede transmitir con esta habilitación; nulo si está lista.</summary>
+    public static Error? WhyNotReady(ElectronicPayrollSettings? s, IElectronicPayrollGateway gateway)
+    {
+        var faltan = Missing(s);
+        if (faltan.Count > 0) return ElectronicPayrollErrors.SettingsIncomplete(faltan);
+        return gateway.Endpoints(s!.Environment).Contains(s.ServiceEndpointKey!, StringComparer.OrdinalIgnoreCase)
+            ? null
+            : ElectronicPayrollErrors.EndpointUnknown(s.ServiceEndpointKey!);
     }
 }

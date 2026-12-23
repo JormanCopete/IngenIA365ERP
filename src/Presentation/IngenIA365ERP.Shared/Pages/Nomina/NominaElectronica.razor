@@ -1,0 +1,165 @@
+@page "/nomina/nomina-electronica"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Nomina
+@using IngenIA365ERP.Shared.Services.Nomina
+@inject NominaClient Nomina
+@inject INotificationService Notification
+
+@* Feature 010 (US6). Molde «Consulta con detalle» con acciones según el estado, que da la API. Generar no transmite: transmitir es siempre
+   una acción confirmada de la responsable (FR-029). *@
+<PageTitle>Nómina electrónica - IngenIA365ERP</PageTitle>
+
+<PermissionGate Required="Payroll.ElectronicPayroll.View" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header">
+        <h1>Nómina electrónica</h1>
+        @if (_mes is { } m)
+        {
+            <span class="badge">@(m.EsProduccion ? "Producción" : "Pruebas")</span>
+            <span class="badge">@(m.Enabled ? "Encendida" : "Apagada")</span>
+        }
+    </div>
+
+    <Pestanas @bind-Elegida="_pestana">
+        <Pestana Titulo="Documentos del mes">
+            <div class="rejilla-campos">
+                <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Año" Obligatorio="true" Opciones="@Anios" @bind-Valor="_anio" />
+                <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Mes" Obligatorio="true" Opciones="@Meses" @bind-Valor="_numeroDeMes"
+                            Ayuda="El mes en que se pagó, no el que se liquidó." />
+            </div>
+            <BarraDeAcciones Deshabilitada="@_carga.Activa">
+                <Accion Texto="Consultar" Variante="VarianteDeBoton.Principal" AlPulsar="@ConsultarAsync" data-principal />
+                <PermissionGate Required="Payroll.ElectronicPayroll.Generate">
+                    <Accion Texto="Generar el mes" TextoOcupado="Generando…" Deshabilitado="@(_mes is null)" AlPulsar="@(() => GenerarAsync(null))" />
+                </PermissionGate>
+                <PermissionGate Required="Payroll.ElectronicPayroll.Transmit">
+                    <Accion Texto="@($"Transmitir los generados ({Generados.Count})")" Deshabilitado="@(Generados.Count == 0 || _mes?.Enabled != true)"
+                            AlPulsar="@(() => PedirTransmision(Generados))" />
+                </PermissionGate>
+            </BarraDeAcciones>
+
+            @if (_mes is { } mes)
+            {
+                @if (mes.MissingSettings.Count > 0)
+                {
+                    <p class="aviso aviso-alerta">Para transmitir falta en Habilitación: @string.Join(", ", mes.MissingSettings).</p>
+                }
+                else if (!mes.Enabled)
+                {
+                    <p class="aviso aviso-info">La transmisión está apagada: puede generar y revisar, pero nada se envía.</p>
+                }
+                @if (!mes.MonthFinished)
+                {
+                    <p class="aviso aviso-alerta">El mes no ha terminado: lo que se pague después obligará a generar de nuevo o a una nota de ajuste.</p>
+                }
+                @if (mes.Deadline is { } plazo)
+                {
+                    <p class="texto-tenue">Plazo para transmitir: @plazo.ToString("dd/MM/yyyy").</p>
+                }
+            }
+
+            <TablaDeDatos TFila="FilaDeNominaElectronicaDto" Filas="@(_mes?.Rows ?? [])" Cargando="@_carga.Activa" Error="@_error"
+                          SinFilas="No hay nómina pagada en este mes." AlElegir="@(f => _elegida = f)">
+                <Columna Campo="@nameof(FilaDeNominaElectronicaDto.Document)" Titulo="Identificación" Ancho="AnchoDeColumna.Media" />
+                <Columna Campo="@nameof(FilaDeNominaElectronicaDto.EmployeeName)" Titulo="Empleado" Ancho="AnchoDeColumna.Larga" />
+                <Columna Campo="@nameof(FilaDeNominaElectronicaDto.Estado)" Titulo="Estado" Ancho="AnchoDeColumna.Larga" />
+                <Columna Campo="@nameof(FilaDeNominaElectronicaDto.TotalAccrued)" Titulo="Devengado" Formato="FormatoDeColumna.Dinero" Ancho="AnchoDeColumna.Media" />
+                <Columna Campo="@nameof(FilaDeNominaElectronicaDto.TotalDeductions)" Titulo="Deducido" Formato="FormatoDeColumna.Dinero" Ancho="AnchoDeColumna.Media" />
+                <Columna Campo="@nameof(FilaDeNominaElectronicaDto.TotalNet)" Titulo="Pagado" Formato="FormatoDeColumna.Dinero" Ancho="AnchoDeColumna.Media" />
+                <Columna Campo="@nameof(FilaDeNominaElectronicaDto.Documento)" Titulo="Documento" Ancho="AnchoDeColumna.Media" />
+                <Columna Campo="@nameof(FilaDeNominaElectronicaDto.Number)" Titulo="Número" Ancho="AnchoDeColumna.Media" />
+                <Columna Campo="@nameof(FilaDeNominaElectronicaDto.Observacion)" Titulo="Observación" Ancho="AnchoDeColumna.Amplia" />
+            </TablaDeDatos>
+
+            @if (_elegida is { } fila)
+            {
+                <DetalleDeNominaElectronica Fila="@fila" Encendida="@(_mes?.Enabled == true)" AlTransmitir="@(() => PedirTransmision([fila]))"
+                                            AlGenerar="@(() => GenerarAsync(fila))" AlCambiar="@ConsultarAsync" />
+            }
+
+            @if (_mes is { Unpaid.Count: > 0 } conPendientes)
+            {
+                <TablaDeDetalle Filas="@conPendientes.Unpaid" Titulo="Aprobados sin marca de pago: no van en el documento">
+                    <ColumnaDeDetalle Titulo="Empleado" Valor="@(p => p.EmployeeName)" />
+                    <ColumnaDeDetalle Titulo="Nómina" Valor="@(p => p.Label)" />
+                </TablaDeDetalle>
+            }
+        </Pestana>
+        <Pestana Titulo="Habilitación" Aviso="@(_mes is { MissingSettings.Count: > 0 })">
+            <HabilitacionDeNominaElectronica AlGuardar="@ConsultarAsync" />
+        </Pestana>
+    </Pestanas>
+</div>
+
+<Dialogo @bind-Visible="_confirmando" Titulo="Transmitir nómina electrónica" Tamano="TamanoDeDialogo.S" Error="@_errorAlTransmitir">
+    <ChildContent>
+        <p>Se van a transmitir <strong>@_porTransmitir.Count</strong> documento(s) por <strong>@_porTransmitir.Sum(f => f.TotalNet).ToString("C2")</strong> pagados
+           en <strong>@(_mes?.EsProduccion == true ? "producción, con validez legal ante la DIAN" : "el ambiente de pruebas")</strong>.</p>
+        <p class="texto-tenue">Un documento aceptado no se borra: se corrige con una nota de ajuste.</p>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _confirmando = false)" />
+        <Boton Texto="Transmitir" TextoOcupado="Enviando a la cola…" Variante="VarianteDeBoton.Principal" AlPulsar="@TransmitirAsync" data-principal />
+    </Pie>
+</Dialogo>
+</PermissionGate>
+
+@code {
+    private static readonly OpcionDeLista<int>[] Meses =
+        [.. Enumerable.Range(1, 12).Select(n => new OpcionDeLista<int>(n, CulturaDelProducto.Cultura.DateTimeFormat.GetMonthName(n)))];
+
+    private static readonly OpcionDeLista<int>[] Anios = [.. Enumerable.Range(0, 6).Select(n => new OpcionDeLista<int>(DateTime.Today.Year - n, $"{DateTime.Today.Year - n}"))];
+
+    private readonly EstadoDeCarga _carga = new();
+    private int _anio = DateTime.Today.AddMonths(-1).Year;
+    private int _numeroDeMes = DateTime.Today.AddMonths(-1).Month;
+    private int _pestana;
+    private MesDeNominaElectronicaDto? _mes;
+    private FilaDeNominaElectronicaDto? _elegida;
+    private IReadOnlyList<FilaDeNominaElectronicaDto> _porTransmitir = [];
+    private bool _confirmando;
+    private string? _error, _errorAlTransmitir;
+
+    private IReadOnlyList<FilaDeNominaElectronicaDto> Generados =>
+        _mes?.Rows.Where(f => f is { State: EstadoDeNominaElectronica.Generado, DocumentPublicId: not null }).ToList() ?? [];
+
+    protected override Task OnInitializedAsync() => ConsultarAsync();
+
+    private async Task ConsultarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        _error = null;
+        var r = await Nomina.MesDeNominaElectronicaAsync(_anio, _numeroDeMes);
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo consultar el mes. Intente de nuevo."; return; }
+        _mes = r.Value;
+        _elegida = _mes?.Rows.FirstOrDefault(f => f.EmployeePublicId == _elegida?.EmployeePublicId);
+    }
+
+    private async Task GenerarAsync(FilaDeNominaElectronicaDto? fila)
+    {
+        if (_mes is not { } mes) return;
+        var r = await Nomina.GenerarNominaElectronicaAsync(mes.Year, mes.Month, fila?.EmployeePublicId);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo generar."); return; }
+        if (r.Value!.Blocked.Count > 0) await Notification.WarningAsync(r.Value.Resumen);
+        else await Notification.SuccessAsync(r.Value.Resumen);
+        await ConsultarAsync();
+    }
+
+    private void PedirTransmision(IReadOnlyList<FilaDeNominaElectronicaDto> filas)
+    {
+        _porTransmitir = filas;
+        _errorAlTransmitir = null;
+        _confirmando = true;
+    }
+
+    private async Task TransmitirAsync()
+    {
+        var r = await Nomina.TransmitirNominaElectronicaAsync(_porTransmitir.Select(f => f.DocumentPublicId!.Value).ToList());
+        if (!r.IsSuccess) { _errorAlTransmitir = r.ErrorMessage ?? "No se pudo transmitir."; return; }
+        _confirmando = false;
+        var fuera = r.Value!.NotQueued;
+        if (r.Value.Queued > 0) await Notification.SuccessAsync($"{r.Value.Queued} en la cola. Consulte en unos minutos el resultado.");
+        if (fuera.Count > 0) await Notification.WarningAsync($"{fuera.Count} no se enviaron: {string.Join(" ", fuera.Select(f => f.Reason).Distinct())}");
+        await ConsultarAsync();
+    }
+}

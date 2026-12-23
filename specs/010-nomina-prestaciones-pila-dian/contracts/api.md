@@ -346,10 +346,27 @@ Conecta reemplaza al servicio central: lo que sigue rige, y §8.1–§8.3 quedan
 contenido, Conecta numera, firma, transmite y devuelve número, CUNE y archivos. Transmitir pone el documento en la cola
 `payroll.electronic`; el resultado se ve al consultar el mes.
 
-Errores: `Payroll.ElectronicPayroll.DocumentNotFound`, `Payroll.ElectronicPayroll.NothingPaid` (sin corridas aprobadas y pagadas en el
+Base `/api/payroll/electronic-payroll`; los enums viajan como número.
+
+| Ruta | Permiso | Qué hace |
+|---|---|---|
+| `GET /settings` | View | habilitación, lo que falta (`missing[]`) y los servicios de esta instalación por ambiente; ningún secreto |
+| `PUT /settings` | Manage | `{ environment, conectaTenantId, serviceEndpointKey, payrollPrefix, adjustmentPrefix, workDisabilityTypeCode, workplaceMunicipalityCode, workplaceAddress }`; los prefijos son distintos entre sí |
+| `PUT /settings/enabled` | Manage | `{ enabled }`; encender exige la habilitación completa |
+| `POST /settings/check` | Manage | consulta la cooperativa en Conecta: `{ ok, summary, problems[] }`; no envía documentos |
+| `GET /{year}/{month}` | View | filas por empleado con estado, totales, corridas y avisos; aprobados sin pagar; plazo |
+| `POST /{year}/{month}/generate` | Generate | `{ employeePublicIds? }`; crea o rehace, nunca transmite |
+| `GET /documents/{id}` | View | renglones, intentos, CUNE y qué archivos hay |
+| `POST /documents/transmit` | Transmit | `{ documentPublicIds[] }` → `{ queued, notQueued[] }`; acción explícita (FR-029) |
+| `POST /documents/{id}/retry` | Transmit | devuelve a la cola uno detenido, con la misma clave |
+| `POST /documents/{id}/adjust` | Generate | nota que reemplaza, o que elimina si el mes quedó sin pagos → `{ documentPublicId, noteType }`; se transmite aparte |
+| `POST /documents/{id}/files/{SignedXml\|DianResponse\|Pdf}/download-link` | View | enlace firmado de descarga |
+
+Errores: `Payroll.ElectronicPayroll.Document.NotFound`, `Payroll.ElectronicPayroll.FileNotReady` (el archivo aún no está guardado),
+`Payroll.ElectronicPayroll.NothingPaid` (sin corridas aprobadas y pagadas en el
 mes), `Payroll.ElectronicPayroll.NotEnabled` (apagada), `Payroll.ElectronicPayroll.SettingsIncomplete` (`data: { missing[] }`),
 `Payroll.ElectronicPayroll.EndpointUnknown` (el servicio elegido no está en la lista blanca de la instalación),
-`Payroll.ElectronicPayroll.Blocked` (`data: { issues[] }`), `Payroll.ElectronicPayroll.Changed` (otra persona o proceso lo cambió a la
+`Payroll.ElectronicPayroll.Blocked` (`data: { issues[] }`), `Payroll.ElectronicPayroll.ChangedMeanwhile` (409: otra persona o proceso lo cambió a la
 vez), `Payroll.ElectronicPayroll.NotRetryable`, y en las notas `Payroll.ElectronicPayroll.NotAccepted`,
 `Payroll.ElectronicPayroll.NoChange` y `Payroll.ElectronicPayroll.AdjustmentPending`.
 

@@ -358,7 +358,9 @@ con la habilitación incompleta, «Transmitir» se niega nombrando lo que falta 
 >   migración par `NominaElectronicaPorConecta`.
 > - [x] **N5** Cliente de Conecta (`ElectronicInvoicing/Channels/Conecta/NominaEnConecta.cs`), cola con arrendamiento y reintentos
 >   (`ProcessElectronicPayrollCommand`, `ProcesadorDeNominaElectronica`) y archivos guardados.
-> - [ ] **N6** Endpoints, pantalla `/nomina/nomina-electronica`, notas de ajuste y habilitación mínima.
+> - [x] **N6** `API/Endpoints/Payroll/ElectronicPayrollEndpoints.cs`, pantalla `/nomina/nomina-electronica`, notas de ajuste
+>   (`AdjustElectronicPayrollCommand`) y habilitación mínima (`ElectronicPayrollSettingsCommands`).
+> - [ ] Con la cooperativa: habilitación en Conecta (numeraciones y software de nómina), mes de prueba y revisión de la contadora.
 
 ### Lado ERP
 

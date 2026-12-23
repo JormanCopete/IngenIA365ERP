@@ -37,10 +37,7 @@ public sealed class TransmitElectronicPayrollCommandHandler(
     {
         var settings = await db.ElectronicPayrollSettings.AsNoTracking().FirstOrDefaultAsync(ct);
         if (settings is not { IsEnabled: true }) return Result.Failure<ElectronicPayrollQueuedDto>(ElectronicPayrollErrors.NotEnabled);
-        var faltan = ElectronicPayrollSettingsRules.Missing(settings);
-        if (faltan.Count > 0) return Result.Failure<ElectronicPayrollQueuedDto>(ElectronicPayrollErrors.SettingsIncomplete(faltan));
-        if (!gateway.Endpoints(settings.Environment).Contains(settings.ServiceEndpointKey!, StringComparer.OrdinalIgnoreCase))
-            return Result.Failure<ElectronicPayrollQueuedDto>(ElectronicPayrollErrors.EndpointUnknown(settings.ServiceEndpointKey!));
+        if (ElectronicPayrollSettingsRules.WhyNotReady(settings, gateway) is { } falta) return Result.Failure<ElectronicPayrollQueuedDto>(falta);
 
         var pedidos = request.DocumentPublicIds.Distinct().ToList();
         var documentos = await db.ElectronicPayrollDocuments.Include(d => d.AdjustsDocument).Where(d => pedidos.Contains(d.PublicId)).ToListAsync(ct);

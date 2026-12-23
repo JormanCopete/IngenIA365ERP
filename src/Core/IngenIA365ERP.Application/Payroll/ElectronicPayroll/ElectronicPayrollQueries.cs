@@ -68,7 +68,9 @@ public sealed class GetElectronicPayrollMonthQueryHandler(IApplicationDbContext 
         var propio = vigente is not null && estado is not ElectronicPayrollRowState.Outdated;
         var t = month?.Translation;
         var avisos = t?.Issues.Select(ElectronicPayrollIssueDto.From).ToList() ?? [];
-        if (muestra is { TranslatedErrorsJson: { } errores })
+        // Una nota rechazada deja rigiendo al original, pero su motivo se tiene que ver.
+        var conMotivo = rechazado is not null && (vigente is null || rechazado.Id > vigente.Id) ? rechazado : muestra;
+        if (conMotivo is { TranslatedErrorsJson: { } errores })
             avisos.InsertRange(0, JsonSerializer.Deserialize<List<ElectronicPayrollIssueDto>>(errores, ElectronicPayrollMonthLoader.ContractJson) ?? []);
         return new ElectronicPayrollRowDto(publicId, name, document, estado,
             propio ? vigente!.TotalAccrued : t?.TotalAccrued ?? 0m, propio ? vigente!.TotalDeductions : t?.TotalDeductions ?? 0m,
@@ -107,7 +109,7 @@ public sealed record ElectronicPayrollDocumentDto(
     Guid PublicId, Guid EmployeePublicId, string EmployeeName, short Year, byte Month, string Environment, short DocumentType, AdjustmentNoteType? NoteType,
     string? AdjustsNumber, ElectronicPayrollDocumentStatus Status, bool InQueue, bool Stuck, int Version, string? Number, string? Cune, string? QrUrl,
     DateOnly IssueDate, DateTime? AcceptedAt, string? DianStatusCode, string? DianStatusDescription, int AttemptCount, DateTime? NextAttemptAt,
-    decimal TotalAccrued, decimal TotalDeductions, decimal TotalNet, decimal RoundingDifference, PayrollDocumentContent? Content,
+    decimal TotalAccrued, decimal TotalDeductions, decimal TotalNet, decimal RoundingDifference, IReadOnlyList<ElectronicPayrollLineDto> Lines,
     IReadOnlyList<ElectronicPayrollSourceRunDto> Sources, IReadOnlyList<ElectronicPayrollIssueDto> Errors, IReadOnlyList<ElectronicPayrollIssueDto> Warnings,
     bool HasXml, bool HasResponse, bool HasPdf, IReadOnlyList<ElectronicPayrollTransmissionDto> Transmissions);
 
@@ -127,7 +129,7 @@ public sealed class GetElectronicPayrollDocumentQueryHandler(IApplicationDbConte
             d.PublicId, quien.PublicId, ElectronicPayrollMonthLoader.FullName(quien.Person), d.Year, d.Month, d.Environment.ToString(), d.DocumentType, d.NoteType,
             d.AdjustsDocument?.Number, d.Status, ElectronicPayrollLifecycle.InFlight(d), d.DeadAt is not null, d.Version, string.IsNullOrEmpty(d.Number) ? null : d.Number,
             d.Cune, d.QrUrl, d.GenerationDate, d.AcceptedAt, d.DianStatusCode, d.DianStatusDescription, d.AttemptCount, d.NextAttemptAt,
-            d.TotalAccrued, d.TotalDeductions, d.TotalNet, d.RoundingDifference, Read<PayrollDocumentContent>(d.ContentJson),
+            d.TotalAccrued, d.TotalDeductions, d.TotalNet, d.RoundingDifference, Read<PayrollDocumentContent>(d.ContentJson) is { } c ? ElectronicPayrollBreakdown.Of(c) : [],
             Read<List<ElectronicPayrollSourceRunDto>>(d.SourceRunsJson) ?? [], Read<List<ElectronicPayrollIssueDto>>(d.TranslatedErrorsJson) ?? [],
             Read<List<ElectronicPayrollIssueDto>>(d.WarningsJson) ?? [],
             d.SignedXmlAttachmentPublicId is not null, d.ApplicationResponseAttachmentPublicId is not null, d.GraphicPdfAttachmentPublicId is not null,

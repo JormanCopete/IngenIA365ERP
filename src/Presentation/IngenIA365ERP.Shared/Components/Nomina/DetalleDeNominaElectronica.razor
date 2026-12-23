@@ -1,0 +1,137 @@
+@using IngenIA365ERP.Shared.Services.Adjuntos
+@using IngenIA365ERP.Shared.Services.Nomina
+@inject NominaClient Nomina
+@inject INotificationService Notification
+@inject AdjuntosClient Adjuntos
+
+@* Feature 010 (US6): el empleado elegido, con lo que hay que corregir, de qué corridas sale, qué dice el documento, sus intentos y sus
+   archivos. La acción que se ofrece sale del estado que da la API. *@
+<div class="page-header">
+    <h2>@Fila.EmployeeName</h2>
+    <span class="badge">@Fila.Estado</span>
+</div>
+
+<BarraDeAcciones Titulo="Acciones del documento" Deshabilitada="@_carga.Activa">
+    <Accion Texto="Actualizar" Icono="e-icons e-refresh" AlPulsar="@AlCambiar" />
+    <PermissionGate Required="Payroll.ElectronicPayroll.Transmit">
+        <Accion Texto="Transmitir" Variante="VarianteDeBoton.Principal" Visible="@(Fila.State == EstadoDeNominaElectronica.Generado)" Deshabilitado="@(!Encendida)" AlPulsar="@AlTransmitir" />
+        <Accion Texto="Reintentar" Visible="@(Fila.State == EstadoDeNominaElectronica.Detenido)" AlPulsar="@ReintentarAsync" />
+    </PermissionGate>
+    <PermissionGate Required="Payroll.ElectronicPayroll.Generate">
+        <Accion Texto="Generar" Visible="@PuedeGenerar" AlPulsar="@AlGenerar" />
+        <Accion Texto="Crear nota de ajuste" Visible="@(Fila.State == EstadoDeNominaElectronica.PorAjustar)" AlPulsar="@AjustarAsync" />
+    </PermissionGate>
+    <Accion Texto="PDF" Icono="e-icons e-download" Visible="@(_documento?.HasPdf == true)" AlPulsar="@(() => DescargarAsync(ArchivoDeNominaElectronica.Pdf, "pdf"))" />
+    <Accion Texto="XML" Icono="e-icons e-download" Visible="@(_documento?.HasXml == true)" AlPulsar="@(() => DescargarAsync(ArchivoDeNominaElectronica.SignedXml, "xml"))" />
+    <Accion Texto="Respuesta de la DIAN" Icono="e-icons e-download" Visible="@(_documento?.HasResponse == true)"
+            AlPulsar="@(() => DescargarAsync(ArchivoDeNominaElectronica.DianResponse, "respuesta.xml"))" />
+</BarraDeAcciones>
+
+@foreach (var aviso in Fila.Issues)
+{
+    <p class="aviso @(aviso.Bloquea ? "aviso-error" : "aviso-alerta")">@aviso.Message</p>
+}
+@if (Fila.RoundingDifference != 0m)
+{
+    <p class="texto-tenue">Ajuste de redondeo de la nómina que no va en el documento: @Fila.RoundingDifference.ToString("C2").</p>
+}
+
+<TablaDeDetalle Filas="@Fila.Sources" Titulo="Lo pagado en el mes" SinFilas="Ya no tiene pagos en el mes.">
+    <ColumnaDeDetalle Titulo="Nómina" Valor="@(c => c.Label)" />
+    <ColumnaDeDetalle Titulo="Pagada el" Valor="@(c => c.PaidOn)" Formato="FormatoDeColumna.Fecha" />
+    <ColumnaDeDetalle Titulo="Devengado" Valor="@(c => c.Earnings)" Formato="FormatoDeColumna.Dinero" Total="true" />
+    <ColumnaDeDetalle Titulo="Deducido" Valor="@(c => c.Deductions)" Formato="FormatoDeColumna.Dinero" Total="true" />
+    <ColumnaDeDetalle Titulo="Pagado" Valor="@(c => c.NetPay)" Formato="FormatoDeColumna.Dinero" Total="true" />
+</TablaDeDetalle>
+
+@if (Fila.DocumentPublicId is not null)
+{
+    <TablaDeDetalle Filas="@(_documento?.Lines ?? [])" Titulo="@Titulo" Cargando="@_carga.Activa" Error="@_error" SinFilas="Una nota que elimina no lleva valores.">
+        <ColumnaDeDetalle Titulo="Concepto" Valor="@(l => l.Name)" />
+        <ColumnaDeDetalle Titulo="Devengo" Valor="@(l => l.Devengo)" Formato="FormatoDeColumna.Dinero" Total="true" />
+        <ColumnaDeDetalle Titulo="Deducción" Valor="@(l => l.Deduccion)" Formato="FormatoDeColumna.Dinero" Total="true" />
+    </TablaDeDetalle>
+
+    @if (_documento is { } d)
+    {
+        @if (d.Cune is not null)
+        {
+            <div class="rejilla-campos">
+                <CampoTexto Etiqueta="CUNE" Valor="@d.Cune" SoloLectura="true" Ancho="true" />
+                <CampoTexto Etiqueta="Respuesta de la DIAN" Valor="@($"{d.DianStatusCode} {d.DianStatusDescription}".Trim())" SoloLectura="true" Ancho="true" />
+            </div>
+        }
+        @if (d.Transmissions.Count > 0)
+        {
+            <TablaDeDetalle Filas="@d.Transmissions" Titulo="Intentos">
+                <ColumnaDeDetalle Titulo="Fecha" Valor="@(i => i.Fecha)" Formato="FormatoDeColumna.FechaHora" />
+                <ColumnaDeDetalle Titulo="Acción" Valor="@(i => i.Accion)" />
+                <ColumnaDeDetalle Titulo="Resultado" Valor="@(i => i.Resultado)" />
+                <ColumnaDeDetalle Titulo="Quién lo pidió" Valor="@(i => i.RequestedBy)" />
+                <ColumnaDeDetalle Titulo="Mensaje" Valor="@(i => i.Message)" />
+            </TablaDeDetalle>
+        }
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public FilaDeNominaElectronicaDto Fila { get; set; } = default!;
+
+    /// <summary>Si la transmisión está encendida en Habilitación.</summary>
+    [Parameter] public bool Encendida { get; set; }
+
+    [Parameter] public EventCallback AlTransmitir { get; set; }
+
+    [Parameter] public EventCallback AlGenerar { get; set; }
+
+    /// <summary>Hay que volver a consultar el mes.</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private FilaDeNominaElectronicaDto? _cargada;
+    private DocumentoDeNominaElectronicaDto? _documento;
+    private string? _error;
+
+    private bool PuedeGenerar => Fila.State is EstadoDeNominaElectronica.PorGenerar or EstadoDeNominaElectronica.Desactualizado or EstadoDeNominaElectronica.Rechazado;
+
+    private string Titulo => _documento is not { } d ? "Documento"
+        : $"{(d.NoteType switch { 1 => $"Nota que reemplaza a {d.AdjustsNumber}", 2 => $"Nota que elimina a {d.AdjustsNumber}", _ => "Documento" })} {d.Number}".Trim();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(_cargada, Fila)) return;
+        _cargada = Fila;
+        _documento = null;
+        _error = null;
+        if (Fila.DocumentPublicId is not { } id) return;
+        using var carga = _carga.Iniciar();
+        var r = await Nomina.DocumentoDeNominaElectronicaAsync(id);
+        if (!ReferenceEquals(_cargada, Fila)) return; // se eligió otro mientras llegaba
+        if (r.IsSuccess) _documento = r.Value;
+        else _error = r.ErrorMessage ?? "No se pudo traer el documento.";
+    }
+
+    private async Task ReintentarAsync()
+    {
+        var r = await Nomina.ReintentarNominaElectronicaAsync(Fila.DocumentPublicId!.Value);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo reintentar."); return; }
+        await Notification.SuccessAsync("El documento volvió a la cola.");
+        await AlCambiar.InvokeAsync();
+    }
+
+    private async Task AjustarAsync()
+    {
+        var r = await Nomina.AjustarNominaElectronicaAsync(Fila.DocumentPublicId!.Value);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo crear la nota de ajuste."); return; }
+        await Notification.SuccessAsync($"Nota creada: {(r.Value!.NoteType == 2 ? "elimina" : "reemplaza")} el documento. Revísela y transmítala.");
+        await AlCambiar.InvokeAsync();
+    }
+
+    private async Task DescargarAsync(ArchivoDeNominaElectronica archivo, string extension)
+    {
+        if (_documento is not { } d) return;
+        var r = await Nomina.EnlaceDeNominaElectronicaAsync(d.PublicId, archivo);
+        if (r is not { IsSuccess: true, Value.Url: { } url }) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo descargar el archivo."); return; }
+        await Adjuntos.DescargarAsync(url, $"{d.Number}.{extension}");
+    }
+}

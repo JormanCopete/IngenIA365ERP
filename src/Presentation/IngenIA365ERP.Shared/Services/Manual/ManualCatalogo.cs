@@ -2442,6 +2442,19 @@ public static class ManualCatalogo
             ["Nóminas del mes aprobadas.", "Códigos PILA en EPS, Pensiones, ARL y Cajas.", "Datos del aportante completos.", "Parámetros legales vigentes al primer día del mes."],
             ["liquidacion-de-nomina", "empleados", "retencion-procedimiento-2"], [], TipoDeTema.Proceso));
 
+        t.Add(Proceso("nomina-electronica", "Nómina electrónica (DIAN)", Modulos.Nomina, "/nomina/nomina-electronica",
+            "Generar cada mes el documento soporte de pago de nómina electrónica de cada empleado con lo que se le pagó, revisarlo, transmitirlo a la DIAN por IngenIA Conecta y corregir con notas de ajuste lo que cambie después.",
+            [
+                P("Antes de la primera vez", "En la pestaña Habilitación (Payroll.ElectronicPayroll.Manage) registre el ambiente, el servicio, el identificador de la cooperativa en Conecta y los prefijos de nómina y de notas de ajuste, que deben ser distintos. «Probar la conexión» consulta a Conecta sin enviar documentos. Nace apagada: enciéndala cuando esté completa."),
+                P("Generar", "Elija el mes en que se pagó y «Generar el mes»: un documento por empleado con todas sus nóminas aprobadas y pagadas de ese mes. No envía nada. Quien tenga datos por corregir se lista con el motivo y no detiene a los demás. Si la nómina cambia antes de transmitir, genere de nuevo.", "/nomina/nomina-electronica", "Abrir Nómina electrónica"),
+                P("Revisar", "Elija un empleado para ver las nóminas que suma, cada devengo y deducción del documento, y los avisos."),
+                P("Transmitir", "«Transmitir» (Payroll.ElectronicPayroll.Transmit) pide confirmación y pone los documentos en la cola. Consulte en unos minutos: aceptado trae número, CUNE, PDF y XML; rechazado trae el motivo, y después de corregirlo se genera otro. Si queda «Detenido», «Reintentar» sigue con el mismo documento sin duplicarlo."),
+                P("Corregir uno aceptado", "Si lo pagado cambió, el empleado aparece «necesita nota de ajuste». «Crear nota de ajuste» prepara la que reemplaza el documento, o la que lo elimina si ya no tiene pagos en el mes. Revísela y transmítala: el original rige hasta que la DIAN acepte la nota."),
+            ],
+            ["nomina electronica", "dian", "cune", "documento soporte", "nota de ajuste", "transmitir", "conecta"],
+            ["Nóminas del mes aprobadas y marcadas como pagadas.", "Municipio de trabajo y tipo de contrato DIAN en la ficha de cada empleado.", "Habilitación completa y encendida para transmitir."],
+            ["liquidacion-de-nomina", "empleados", "planilla-pila"], [], TipoDeTema.Proceso));
+
         t.Add(Proceso("retencion-procedimiento-2", "Retención en la fuente: porcentaje fijo (procedimiento 2)", Modulos.Nomina, "/nomina/retencion-procedimiento-2",
             "Calcular en junio y en diciembre el porcentaje fijo de retención de los empleados en procedimiento 2 (ET art. 386) con los doce meses anteriores, aprobarlo como vigencia nueva en la ficha y dejar que la nómina siguiente lo aplique.",
             [

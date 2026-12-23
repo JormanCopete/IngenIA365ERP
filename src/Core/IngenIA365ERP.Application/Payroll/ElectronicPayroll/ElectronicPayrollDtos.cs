@@ -13,7 +13,7 @@ public static class ElectronicPayrollDocumentTypes
 
 public static class ElectronicPayrollErrors
 {
-    public static readonly Error DocumentNotFound = new("Payroll.ElectronicPayroll.DocumentNotFound", "No existe el documento de nómina electrónica indicado.");
+    public static readonly Error DocumentNotFound = new("Payroll.ElectronicPayroll.Document.NotFound", "No existe el documento de nómina electrónica indicado.");
     public static readonly Error NothingPaid = new("Payroll.ElectronicPayroll.NothingPaid", "En ese mes no hay corridas aprobadas y pagadas: marque los pagos antes de generar.");
     public static readonly Error NotEnabled = new("Payroll.ElectronicPayroll.NotEnabled", "La nómina electrónica está apagada: enciéndala en Habilitación antes de transmitir.");
     public static Error SettingsIncomplete(IReadOnlyList<string> missing) =>
@@ -28,7 +28,8 @@ public static class ElectronicPayrollErrors
     public static readonly Error NotRetryable = new("Payroll.ElectronicPayroll.NotRetryable", "El documento no está esperando un reintento.");
     public static Error EndpointUnknown(string key) =>
         new("Payroll.ElectronicPayroll.EndpointUnknown", $"El servicio «{key}» no está disponible en esta instalación para el ambiente elegido: revise la Habilitación.");
-    public static readonly Error Changed = new("Payroll.ElectronicPayroll.Changed", "Otra persona o proceso cambió el documento a la vez: actualice la pantalla y repita.");
+    public static readonly Error FileNotReady = new("Payroll.ElectronicPayroll.FileNotReady", "Ese archivo todavía no está guardado.");
+    public static readonly Error Changed = new("Payroll.ElectronicPayroll.ChangedMeanwhile", "Otra persona o proceso cambió el documento a la vez: actualice la pantalla y repita.");
 }
 
 public sealed record ElectronicPayrollIssueDto(string Severity, string Code, string Message)
