@@ -1,0 +1,38 @@
+@using IngenIA365ERP.Shared.Services.Inventario
+
+@* 2026-12-22 (feature 012, api.md §13.4): las remisiones sin facturar del mes que se va a cerrar. Hasta ese día la pantalla no las
+   mostraba ni dejaba aceptarlas, y el servidor respondía que faltaba el motivo: el mes no se podía cerrar. Aceptarlas pide el permiso
+   Inventory.Periods.AcceptUnbilledShipments; sin él se dice, y queda facturarlas o devolverlas. *@
+@if (Remisiones.Count > 0)
+{
+    <p class="aviso aviso-alerta">Hay @Remisiones.Count remisión(es) sin facturar por @Total.ToString("N2"): factúrelas, o acéptelas con un motivo para cerrar.</p>
+    <TablaDeDetalle TFila="RemisionSinFacturarDto" Filas="@Remisiones" Titulo="Remisiones sin facturar">
+        <ColumnaDeDetalle TFila="RemisionSinFacturarDto" Titulo="Remisión" Valor="@(r => r.DisplayNumber)" />
+        <ColumnaDeDetalle TFila="RemisionSinFacturarDto" Titulo="Cliente" Valor="@(r => r.Customer)" />
+        <ColumnaDeDetalle TFila="RemisionSinFacturarDto" Titulo="Valor" Formato="FormatoDeColumna.Dinero" Valor="@(r => r.Value)" />
+    </TablaDeDetalle>
+    <PermissionGate Required="Inventory.Periods.AcceptUnbilledShipments">
+        <ChildContent>
+            <CampoCasilla Etiqueta="Acepto cerrar el mes con estas remisiones sin facturar" Valor="@Aceptadas" ValorChanged="@AceptadasChanged" />
+            @if (Aceptadas)
+            {
+                <CampoTexto Etiqueta="Motivo" Obligatorio="true" Maximo="500" Valor="@Motivo" ValorChanged="@MotivoChanged" AlEscribir="@MotivoChanged" />
+            }
+        </ChildContent>
+        <Fallback><p class="texto-apoyo">Aceptarlas pide un permiso que usted no tiene: pídaselo a quien administra los roles.</p></Fallback>
+    </PermissionGate>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<RemisionSinFacturarDto> Remisiones { get; set; } = [];
+
+    [Parameter] public decimal Total { get; set; }
+
+    [Parameter] public bool Aceptadas { get; set; }
+
+    [Parameter] public EventCallback<bool> AceptadasChanged { get; set; }
+
+    [Parameter] public string? Motivo { get; set; }
+
+    [Parameter] public EventCallback<string?> MotivoChanged { get; set; }
+}

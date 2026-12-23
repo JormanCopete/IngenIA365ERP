@@ -245,19 +245,21 @@ public sealed class CapturePhysicalCountCommandHandler(
 
     /// <summary>
     /// Las líneas que admiten la ronda de reconteo: las que la primera ronda —ya capturada— dejó fuera de tolerancia y las que ya tienen
-    /// reconteo. Una línea que nadie contó todavía se cuenta en la ronda 1. Nulo si ninguna lo pide (la ronda 2 no está abierta).
+    /// reconteo. Una línea que nadie contó cuenta 0 y también pide reconteo: con la ronda 1 empezada, se confirma directo en la ronda 2
+    /// (2026-12-22; antes pedía digitar el 0 en las dos). Nulo si ninguna lo pide (la ronda 2 no está abierta).
     /// </summary>
     private async Task<HashSet<int>?> LineasConReconteoAsync(InventoryDocument conteo, IReadOnlyList<CountSnapshotLine> lineas, CancellationToken ct)
     {
         var comparadas = await conteos.CompararAsync(conteo, lineas, ct);
         if (comparadas.IsFailure) return null;
+        var algunaContada = comparadas.Value.Any(c => c.RondaQueManda >= ComparacionDeConteo.PrimeraRonda);
         var admitidas = comparadas.Value
-            .Where(c => (c.RequiereReconteo && c.RondaQueManda >= ComparacionDeConteo.PrimeraRonda) || c.RondaQueManda >= ComparacionDeConteo.RondaDeReconteo)
+            .Where(c => (c.RequiereReconteo && algunaContada) || c.RondaQueManda >= ComparacionDeConteo.RondaDeReconteo)
             .Select(c => c.Linea).ToHashSet();
         return admitidas.Count == 0 ? null : admitidas;
     }
 
-    /// <summary>La lectura como producto y unidad: por código de barras exacto (su empaque) o por producto y unidad (la base si no viene).</summary>
+    /// <summary>La lectura como producto y unidad: por código de barras exacto (su empaque) o, sin él, por el código del producto; o por producto y unidad (la base si no viene).</summary>
     private async Task<(ProductoDelDocumento? Producto, UnidadDelDocumento? Unidad, Error? Rechazo)> ResolverAsync(CountReadRequest lectura, CancellationToken ct)
     {
         ProductoDelDocumento? producto;
@@ -267,10 +269,14 @@ public sealed class CapturePhysicalCountCommandHandler(
             var codigo = ProductBarcode.Normalizar(lectura.Barcode);
             var barra = await db.ProductBarcodes.AsNoTracking().Include(b => b.ProductUnit).ThenInclude(u => u!.Unit)
                 .FirstOrDefaultAsync(b => b.Barcode == codigo, ct);
-            if (barra is null)
+            // 2026-12-22: sin código de barras vale el código del producto, como en el campo de producto del resto del comercio. El de barras
+            // manda: si el mismo texto es el código de barras de otro producto, es ese otro.
+            var productoId = barra?.ProductId
+                ?? await db.Products.AsNoTracking().Where(p => p.Code == codigo).Select(p => (int?)p.Id).FirstOrDefaultAsync(ct);
+            if (productoId is not int id)
                 return (null, null, new Error(ErroresDeConteos.CodigoCodigoDeBarrasInexistente, $"El código {codigo} no es de ningún producto."));
-            producto = (await maestros.ProductosPorIdAsync([barra.ProductId], ct)).FirstOrDefault();
-            unidadPublica ??= barra.ProductUnit?.Unit?.PublicId;
+            producto = (await maestros.ProductosPorIdAsync([id], ct)).FirstOrDefault();
+            unidadPublica ??= barra?.ProductUnit?.Unit?.PublicId;
         }
         else
         {
