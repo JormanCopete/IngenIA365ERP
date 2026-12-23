@@ -1,0 +1,168 @@
+@page "/canal/opciones"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Canal
+@using IngenIA365ERP.Shared.Services.Canal
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Security
+@inject CanalAdminClient Canal
+@inject PermisosDelUsuario Permisos
+@inject INotificationService Notification
+
+@* Feature 039 (T025; FR-014, FR-016, FR-017, FR-019): lo que los asociados ven en Cuenta365, en el orden del menú. Las opciones de la app se
+   encienden, se apagan, se renombran y se mueven; además se agregan enlaces y páginas propias. Nada rige hasta «Guardar»: la lista va
+   entera, porque el orden y los accesos rápidos sólo tienen sentido juntos. *@
+<PageTitle>Opciones de Cuenta365</PageTitle>
+
+<PermissionGate Required="Channel.Options.View" AnyOf="@(new[] { "Channel.Options.Manage" })" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header"><h1>Opciones de Cuenta365</h1></div>
+    <p class="texto-apoyo">
+        Lo que sus asociados ven en la app y en la web, en este orden. Las de acceso rápido van además en la barra de abajo
+        (@_lista.AccesosRapidos de @ReglasDeOpciones.MaximoDeAccesosRapidos).
+    </p>
+
+    @if (_puedeCambiar)
+    {
+        <BarraDeAcciones>
+            <Accion Texto="Guardar" TextoOcupado="Guardando…" Variante="VarianteDeBoton.Principal" Deshabilitado="@(!_lista.HayCambios)"
+                    AlPulsar="@GuardarAsync" data-principal />
+            <Accion Texto="Editar" Icono="e-icons e-edit" Deshabilitado="@(_elegida is null)" AlPulsar="@(() => Abrir(_elegida!))" />
+            <Accion Texto="@(_elegida?.Encendida == false ? "Encender" : "Apagar")" Deshabilitado="@(!PuedeAlternar)" AlPulsar="@(() => ListaDeOpciones.Alternar(_elegida!))" />
+            <Accion Texto="Subir" Icono="e-icons e-arrow-up" Deshabilitado="@(!_lista.PuedeMover(_elegida, -1))" AlPulsar="@(() => _lista.Mover(_elegida!, -1))" />
+            <Accion Texto="Bajar" Icono="e-icons e-arrow-down" Deshabilitado="@(!_lista.PuedeMover(_elegida, 1))" AlPulsar="@(() => _lista.Mover(_elegida!, 1))" />
+            <Accion Texto="Quitar" Icono="e-icons e-trash" Deshabilitado="@(_elegida?.EsPropia != true)" AlPulsar="@Quitar" />
+            <Accion Texto="Agregar enlace" Icono="e-icons e-plus" Deshabilitado="@(!_lista.CabeOtraPropia)" AlPulsar="@(() => Nueva(TiposDeOpcion.Enlace))" />
+            <Accion Texto="Agregar página" Icono="e-icons e-plus" Deshabilitado="@(!_lista.CabeOtraPropia)" AlPulsar="@(() => Nueva(TiposDeOpcion.Pagina))" />
+            <Accion Texto="Descartar cambios" Variante="VarianteDeBoton.Plano" Deshabilitado="@(!_lista.HayCambios)" AlPulsar="@CargarAsync" />
+        </BarraDeAcciones>
+        @if (_lista.HayCambios)
+        {
+            <div class="aviso aviso-alerta" role="status">Hay cambios sin guardar: los asociados siguen viendo lo de antes.</div>
+        }
+    }
+
+    <TablaDeDetalle TFila="OpcionEnEdicion" Filas="@_lista.Opciones" Cargando="@(_carga.Activa || _guardado.Activa)" Error="@_error" Elegida="@_elegida"
+                    AlElegir="@Elegir" AlAbrir="@Abrir">
+        <ColumnaDeDetalle Titulo="Orden" Valor="@(o => _lista.Puesto(o))" />
+        <ColumnaDeDetalle Titulo="Opción">
+            @context.Nombre
+            @if (context.Descripcion is { Length: > 0 } descripcion) { <div class="texto-tenue">@descripcion</div> }
+        </ColumnaDeDetalle>
+        <ColumnaDeDetalle Titulo="Tipo" Valor="@(o => EnumsDelCanal.Etiqueta(TiposDeOpcion.Todos, o.Tipo))" />
+        <ColumnaDeDetalle Titulo="Estado" Valor="@(o => o.Encendida ? "Encendida" : "Apagada")" />
+        <ColumnaDeDetalle Titulo="Acceso rápido" Valor="@(o => o.Encendida && o.AccesoRapido ? "Sí" : "No")" />
+        <ColumnaDeDetalle Titulo="En la app">
+            <span class="@(context.SeMuestra ? null : "texto-tenue")">@context.EnLaApp</span>
+        </ColumnaDeDetalle>
+    </TablaDeDetalle>
+</div>
+
+<Dialogo @bind-Visible="_fichaAbierta" Titulo="@Titulo" Tamano="TamanoDeDialogo.M">
+    <ChildContent>
+        <div class="rejilla-campos">
+            <CamposDeOpcion Ficha="@_ficha" />
+            <CampoCasilla Etiqueta="Encendida" @bind-Valor="_encendida" Deshabilitado="@(!Disponible && !_encendida)"
+                          Nota="@(Disponible ? null : "No está en el plan de la empresa.")" />
+            <CampoCasilla Etiqueta="En la barra de acceso rápido" @bind-Valor="_accesoRapido" Deshabilitado="@(!_encendida || (!_accesoRapido && !CabeEnLaBarra))"
+                          Nota="@(CabeEnLaBarra || _accesoRapido ? null : $"La barra ya tiene {ReglasDeOpciones.MaximoDeAccesosRapidos}.")" />
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _fichaAbierta = false)" />
+        <Boton Texto="Aceptar" Variante="VarianteDeBoton.Principal" AlPulsar="@Aceptar" data-principal />
+    </Pie>
+</Dialogo>
+</PermissionGate>
+
+@code {
+    private readonly EstadoDeCarga _carga = new(), _guardado = new();
+    private readonly ClaveDeOperacion _clave = new();
+    private ListaDeOpciones _lista = new();
+    private OpcionEnEdicion? _elegida, _editando;
+    private FichaDeOpcion _ficha = new();
+    private bool _puedeCambiar, _fichaAbierta, _encendida, _accesoRapido;
+    private string? _error;
+
+    private bool Disponible => _editando?.Disponible != false;
+    private bool PuedeAlternar => _elegida is { } o && (o.Encendida || o.Disponible);
+    private bool CabeEnLaBarra => _lista.CabeOtroAccesoRapido || _editando is { Encendida: true, AccesoRapido: true };
+    private string Titulo => _editando is { } o ? o.Nombre : _ficha.Tipo == TiposDeOpcion.Enlace ? "Enlace nuevo" : "Página nueva";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _puedeCambiar = await Permisos.TieneAsync("Channel.Options.Manage");
+        if (_puedeCambiar || await Permisos.TieneAsync("Channel.Options.View")) await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        _error = null;
+        var r = await Canal.OpcionesAsync();
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudieron traer las opciones. Intente de nuevo."; return; }
+        Mostrar(r.Value);
+    }
+
+    private void Mostrar(IReadOnlyList<OpcionDeEmpresaDto>? opciones)
+    {
+        _lista = new ListaDeOpciones(opciones);
+        _elegida = null;
+    }
+
+    private void Elegir(OpcionEnEdicion opcion) => _elegida = opcion;
+
+    private void Quitar()
+    {
+        if (_elegida is { } opcion && _lista.Quitar(opcion)) _elegida = null;
+    }
+
+    private void Nueva(int tipo)
+    {
+        _editando = null;
+        _ficha = new FichaDeOpcion { Tipo = tipo, Icono = tipo == TiposDeOpcion.Enlace ? "link" : "info" };
+        _encendida = true;
+        _accesoRapido = false;
+        _fichaAbierta = true;
+    }
+
+    private void Abrir(OpcionEnEdicion opcion)
+    {
+        _elegida = opcion;
+        if (!_puedeCambiar) return;
+        _editando = opcion;
+        _ficha = new FichaDeOpcion
+        {
+            Tipo = opcion.Tipo, NombreDelCatalogo = opcion.NombreDelCatalogo, Nombre = opcion.NombrePropio, Icono = opcion.Icono,
+            Direccion = opcion.Direccion, Contenido = opcion.Contenido,
+        };
+        _encendida = opcion.Encendida;
+        _accesoRapido = opcion.AccesoRapido;
+        _fichaAbierta = true;
+    }
+
+    /// <summary>Lleva lo digitado a la lista. No guarda: eso lo hace «Guardar», con la lista entera.</summary>
+    private void Aceptar()
+    {
+        if (!_ficha.Revisar()) return;
+        var opcion = _editando ?? new OpcionEnEdicion { Tipo = _ficha.Tipo };
+        opcion.NombrePropio = _ficha.Nombre;
+        opcion.Icono = _ficha.Icono!;
+        opcion.Direccion = _ficha.Direccion;
+        opcion.Contenido = _ficha.Contenido;
+        opcion.Encendida = _encendida;
+        opcion.AccesoRapido = _encendida && _accesoRapido;
+        if (_editando is null) _lista.Agregar(opcion);
+        _elegida = opcion;
+        _fichaAbierta = false;
+    }
+
+    private async Task GuardarAsync()
+    {
+        using var guardado = _guardado.Iniciar();
+        _error = null;
+        var r = await Canal.GuardarOpcionesAsync(_lista.ParaGuardar(), _clave);
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudieron guardar las opciones."; return; }
+        Mostrar(r.Value);
+        await Notification.SuccessAsync("Opciones guardadas. Los asociados las ven al entrar o al moverse por la app.");
+    }
+}

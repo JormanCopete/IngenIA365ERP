@@ -1,6 +1,8 @@
 import { Link, useParams } from 'react-router'
 import { IndicadorDeCarga } from '../../componentes/IndicadorDeCarga'
 import { fechaLarga, pesos, useConceptos, type Concepto } from '../../servicios/conceptos'
+import { PAGAR, PRODUCTOS } from '../../opciones/opciones'
+import { useOpciones } from '../../opciones/useOpciones'
 import { usePerfil } from '../../sesion/sesion'
 import { NoDisponible } from './Conceptos'
 import './Conceptos.css'
@@ -14,11 +16,12 @@ export function DetalleDeConcepto() {
   const { data: perfil } = usePerfil()
   const consulta = useConceptos(perfil?.tenant ?? null)
   const concepto = consulta.data?.items.find((i) => i.conceptKey === clave)
+  const { nombreDe } = useOpciones()
 
   return (
     <section className="pagina">
       <p>
-        <Link to="/cooperativa">← Mis productos</Link>
+        <Link to="/cooperativa/productos">← {nombreDe(PRODUCTOS, 'Mis productos')}</Link>
       </p>
       <IndicadorDeCarga cargando={consulta.isFetching} texto="Consultando el producto…">
         {consulta.isError ? (
@@ -26,7 +29,7 @@ export function DetalleDeConcepto() {
         ) : consulta.data && !concepto ? (
           <div className="tarjeta">
             <h1>Producto no disponible</h1>
-            <p>Este producto ya no aparece en el canal. Puede que se haya cancelado o que tu cooperativa lo haya retirado.</p>
+            <p>Este producto ya no aparece en Cuenta365. Puede que se haya cancelado o que tu entidad lo haya retirado.</p>
           </div>
         ) : concepto && consulta.data ? (
           <Detalle concepto={concepto} fecha={consulta.data.asOf} />
@@ -37,6 +40,8 @@ export function DetalleDeConcepto() {
 }
 
 function Detalle({ concepto: c, fecha }: { concepto: Concepto; fecha: string }) {
+  const { ofrece } = useOpciones()
+  const sePaga = c.payable && ofrece(PAGAR)
   const esCredito = c.kind === 'Loan'
   const filas: [string, string][] = esCredito
     ? [
@@ -78,16 +83,16 @@ function Detalle({ concepto: c, fecha }: { concepto: Concepto; fecha: string }) 
       {c.blockReasons.map((motivo) => (
         <p key={motivo} className="aviso aviso--advertencia">{motivo}</p>
       ))}
-      {c.payable && (
+      {sePaga && (
         <p className="fila-de-botones">
           <Link to={`/cooperativa/pagar?concepto=${encodeURIComponent(c.conceptKey)}`} className="boton boton--primario">
             Pagar este producto
           </Link>
         </p>
       )}
-      {!c.payable && (
+      {!sePaga && (
         <p className="aviso aviso--info">
-          Este producto es sólo de consulta en el canal. Para pagarlo, comunícate con tu cooperativa.
+          Este producto es sólo de consulta en Cuenta365. Para pagarlo, comunícate con tu entidad.
         </p>
       )}
     </>

@@ -4,7 +4,7 @@ import './LimiteDeErrores.css'
 
 export const TITULO_DE_ERROR = 'No pudimos mostrar esta pantalla'
 export const MENSAJE_DE_ERROR =
-  'Ocurrió un problema inesperado en la aplicación. Vuelve al inicio e inténtalo de nuevo; si sigue pasando, comunícate con tu cooperativa.'
+  'Ocurrió un problema inesperado en la aplicación. Vuelve al inicio e inténtalo de nuevo; si sigue pasando, comunícate con tu entidad.'
 
 /** Recarga la aplicación en la pantalla de inicio (fuera del enrutador, por si fue él el que falló). */
 export function volverAlInicioRecargando(): void {

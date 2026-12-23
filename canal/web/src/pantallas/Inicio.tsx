@@ -1,12 +1,23 @@
-import { Link } from 'react-router'
+import { Link, Navigate } from 'react-router'
+import { AvisoDeError } from '../componentes/Formulario'
+import { LEMA_DEL_PRODUCTO } from '../marca/producto'
+import { CuadrosDeOpciones } from '../opciones/ListasDeOpciones'
+import { visibles } from '../opciones/opciones'
+import { useZonas } from '../servicios/opciones'
+import { usePerfil } from '../sesion/sesion'
 
+/** La zona pública (US3.1): cómo entrar y lo que la plataforma ofrece sin ingresar. Con la sesión abierta, sigue a la entidad. */
 export function Inicio() {
+  const { data: perfil } = usePerfil()
+  const zonas = useZonas()
+  if (perfil) return <Navigate to="/cooperativa" replace />
+  const opciones = visibles(zonas.data?.public ?? [], 'plataforma')
+
   return (
     <section className="pagina">
       <h1>Te damos la bienvenida</h1>
-      <p className="pagina__texto-suave">
-        Consulta tus créditos, aportes y ahorros en tu cooperativa y paga en línea de forma segura.
-      </p>
+      <p className="pagina__lema">{LEMA_DEL_PRODUCTO}</p>
+      <p className="pagina__texto-suave">Consulta tus productos en las entidades donde eres asociado y paga en línea, con una sola cuenta.</p>
       <p className="fila-de-botones">
         <Link to="/ingreso" className="boton boton--primario">
           Ingresa con tu documento
@@ -15,6 +26,13 @@ export function Inicio() {
           Activa tu cuenta
         </Link>
       </p>
+      <AvisoDeError error={zonas.error} />
+      {opciones.length > 0 && (
+        <>
+          <h2>Sin ingresar</h2>
+          <CuadrosDeOpciones opciones={opciones} zona="plataforma" />
+        </>
+      )}
     </section>
   )
 }

@@ -1,6 +1,7 @@
 // TanStack Query del canal. Los saldos y conceptos viven sólo en memoria (FR-030): este módulo no conecta ningún
 // «persister» ni escribe en localStorage/IndexedDB, y al salir de la sesión se limpia con `queryClient.clear()`.
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
+import { CODIGO_OPCION_NO_DISPONIBLE } from '../opciones/opciones'
 import { ErrorDelCanal } from './api'
 import { ErrorDePlataforma } from '../plataforma'
 
@@ -8,7 +9,7 @@ import { ErrorDePlataforma } from '../plataforma'
 const REINTENTOS_TRANSITORIOS = 1
 
 export const MENSAJE_ERROR_INESPERADO =
-  'La aplicación encontró un problema inesperado. Recarga la página e inténtalo de nuevo; si sigue pasando, comunícate con tu cooperativa.'
+  'La aplicación encontró un problema inesperado. Recarga la página e inténtalo de nuevo; si sigue pasando, comunícate con tu entidad.'
 
 /** Decide si TanStack Query vuelve a intentar una consulta: nunca ante un 4xx (repetir la misma petición no sirve). */
 export function debeReintentar(fallosPrevios: number, error: unknown): boolean {
@@ -37,13 +38,22 @@ export function registrarError(origen: string, error: unknown): void {
 }
 
 export function crearClienteDeConsultas(): QueryClient {
-  return new QueryClient({
+  /** La entidad apagó la opción mientras la persona la usaba: se vuelve a pedir el perfil para que el menú lo muestre. */
+  const revisarOpciones = (error: unknown) => {
+    if (error instanceof ErrorDelCanal && error.code === CODIGO_OPCION_NO_DISPONIBLE) void cliente.invalidateQueries({ queryKey: ['perfil'] })
+  }
+  const cliente: QueryClient = new QueryClient({
     queryCache: new QueryCache({
-      onError: (error, consulta) => registrarError(`La consulta ${JSON.stringify(consulta.queryKey)}`, error),
+      onError: (error, consulta) => {
+        registrarError(`La consulta ${JSON.stringify(consulta.queryKey)}`, error)
+        revisarOpciones(error)
+      },
     }),
     mutationCache: new MutationCache({
-      onError: (error, _variables, _contexto, mutacion) =>
-        registrarError(`La operación ${JSON.stringify(mutacion.options.mutationKey ?? 'sin clave')}`, error),
+      onError: (error, _variables, _contexto, mutacion) => {
+        registrarError(`La operación ${JSON.stringify(mutacion.options.mutationKey ?? 'sin clave')}`, error)
+        revisarOpciones(error)
+      },
     }),
     defaultOptions: {
       queries: {
@@ -61,4 +71,5 @@ export function crearClienteDeConsultas(): QueryClient {
       },
     },
   })
+  return cliente
 }

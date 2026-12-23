@@ -76,7 +76,7 @@ export function Credito() {
   return (
     <section className="pagina">
       <p>
-        <Link to="/cooperativa">← Mis productos</Link>
+        <Link to="/cooperativa">← Inicio</Link>
       </p>
       <h1>Solicitar un crédito</h1>
       <IndicadorDeCarga cargando={lineas.isFetching || trabajando !== null} texto={trabajando === 'enviar' ? 'Enviando tu solicitud…' : 'Calculando…'}>
@@ -84,7 +84,7 @@ export function Credito() {
           <AvisoDeError error={lineas.error} />
         ) : lineas.data && lineas.data.lines.length === 0 ? (
           <div className="tarjeta">
-            <p>Tu cooperativa no tiene líneas de crédito para solicitar en el canal.</p>
+            <p>Tu entidad no tiene líneas de crédito para solicitar en línea.</p>
           </div>
         ) : (
           <div className="tarjeta">
@@ -126,14 +126,14 @@ export function Credito() {
                   {(props) => <input className="campo__entrada" {...props} inputMode="numeric" value={ingresos} onChange={(e) => setIngresos(e.target.value)} />}
                 </Campo>
                 <p className="pagina__texto-suave">
-                  Esta es una simulación. Tu cooperativa estudia la solicitud y te contacta; puede pedirte más información o documentos.
+                  Esta es una simulación. Tu entidad estudia la solicitud y te contacta; puede pedirte más información o documentos.
                 </p>
                 <button type="button" className="boton boton--primario" disabled={trabajando !== null} onClick={() => void enviar()}>
                   Enviar solicitud
                 </button>
               </div>
             )}
-            {enviada && <p role="status" className="aviso aviso--info">Recibimos tu solicitud. Tu cooperativa la revisará y te contactará.</p>}
+            {enviada && <p role="status" className="aviso aviso--info">Recibimos tu solicitud. Tu entidad la revisará y te contactará.</p>}
             <AvisoDeError error={error} />
           </div>
         )}
@@ -142,7 +142,7 @@ export function Credito() {
       <h2>Mis solicitudes</h2>
       <IndicadorDeCarga cargando={solicitudes.isFetching} texto="Consultando tus solicitudes…">
         {solicitudes.data && solicitudes.data.applications.length === 0 ? (
-          <p className="pagina__texto-suave">No has enviado solicitudes por el canal.</p>
+          <p className="pagina__texto-suave">No has enviado solicitudes por Cuenta365.</p>
         ) : (
           <ul className="lista-simple">
             {solicitudes.data?.applications.map((s) => (

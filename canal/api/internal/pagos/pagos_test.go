@@ -26,6 +26,7 @@ import (
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/db/dbtest"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/db/gen"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/pasarela"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/pasarela/simulada"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/sobre"
@@ -49,6 +50,7 @@ func TestPagos(t *testing.T) {
 	t.Run("intentos para el ERP por referencia y documento", func(t *testing.T) { intentosParaElERP(t, pool) })
 	t.Run("reverso por la pasarela antes del corte y por Tesorería después", func(t *testing.T) { reverso(t, pool) })
 	t.Run("avisos del pago: rechazado, pendiente resuelto y aplicado", func(t *testing.T) { avisosDelPago(t, pool) })
+	t.Run("con «Pagar» apagado no se crea otro pago, pero el hecho se consulta", func(t *testing.T) { pagosApagados(t, pool) })
 }
 
 // ----------------------------------------------------------------------------------------------------- banco --
@@ -161,6 +163,8 @@ type banco struct {
 	persona uuid.UUID
 	sitio   pasarela.Sitio
 	destino uuid.UUID
+	// opciones de la entidad como están en la base; nil = las de siempre.
+	opciones []byte
 }
 
 var numero atomic.Int64
@@ -244,6 +248,11 @@ func nuevoBanco(t *testing.T, pool *pgxpool.Pool) *banco {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := contexto.ConCooperativa(r.Context(), contexto.Cooperativa{ID: b.tenant.ID, PublicID: b.tenant.TenantPublicID})
 			ctx = contexto.ConPersona(contexto.ConCuenta(ctx, b.cuenta), b.persona)
+			ofrecidas, err := opciones.Leer(b.opciones)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx = contexto.ConOpciones(ctx, opciones.Codigos(ofrecidas))
 			ctx = contexto.ConIP(contexto.ConAgente(ctx, "Navegador de prueba"), "190.0.0.1")
 			h.ServeHTTP(w, r.WithContext(ctx))
 		})
@@ -341,6 +350,26 @@ func dobleClic(t *testing.T, pool *pgxpool.Pool) {
 		!strings.HasSuffix(s.URLDeRetorno, "/pagos/"+primero.texto("attemptId")+"/retorno") || !s.Vence.Equal(b.reloj.ahora().Add(15*time.Minute)) {
 		t.Fatalf("solicitud %+v", s)
 	}
+}
+
+// Feature 039 (FR-015): apagar «Pagar» sólo impide pagos nuevos. El que ya está en la pasarela se sigue consultando y el reintento del mismo
+// clic devuelve el mismo intento.
+func pagosApagados(t *testing.T, pool *pgxpool.Pool) {
+	b := nuevoBanco(t, pool)
+	hecho := b.pagar("llave-antes-de-apagar", item(claveCredito, "Due", 332500))
+	esperarEstado(t, hecho, 201, "")
+
+	b.opciones = []byte(`[{"code":"products","kind":"System","name":"Mis productos","icon":"wallet","quick":true}]`)
+	esperarEstado(t, b.pagar("llave-despues-de-apagar", item(claveAporte, "Due", 50000)), 403, "Canal.Opcion.NoDisponible")
+	esperarEstado(t, b.pagar("llave-antes-de-apagar", item(claveCredito, "Due", 332500)), 200, "")
+	esperarEstado(t, b.pedir("GET", "/api/v1/payments/"+hecho.texto("attemptId"), "", nil), 200, "")
+	esperarEstado(t, b.pedir("GET", "/api/v1/payments", "", nil), 403, "Canal.Opcion.NoDisponible")
+	esperarEstado(t, b.pedir("GET", "/api/v1/payments/pending", "", nil), 403, "Canal.Opcion.NoDisponible")
+
+	// Sólo los servicios del vehículo: los conceptos no se pagan, el historial sí se ve.
+	b.opciones = []byte(`[{"code":"vehicle-services","kind":"System","name":"Servicios","icon":"car","quick":true}]`)
+	esperarEstado(t, b.pagar("llave-solo-servicios", item(claveAporte, "Due", 50000)), 403, "Canal.Opcion.NoDisponible")
+	esperarEstado(t, b.pedir("GET", "/api/v1/payments", "", nil), 200, "")
 }
 
 func pendienteBloquea(t *testing.T, pool *pgxpool.Pool) {

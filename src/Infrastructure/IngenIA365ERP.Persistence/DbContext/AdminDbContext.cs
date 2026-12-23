@@ -123,6 +123,10 @@ public class AdminDbContext
     public DbSet<IntegrationClient> IntegrationClients => Set<IntegrationClient>();
     public DbSet<IntegrationClientSecret> IntegrationClientSecrets => Set<IntegrationClientSecret>();
 
+    // --- Opciones de Cuenta365 (feature 039) ---
+    public DbSet<ChannelOptionAvailability> ChannelOptionAvailability => Set<ChannelOptionAvailability>();
+    public DbSet<ChannelPlatformOption> ChannelPlatformOptions => Set<ChannelPlatformOption>();
+
     // --- Asistente integrado (feature 041) ---
     public DbSet<AssistantModelRate> AssistantModelRates => Set<AssistantModelRate>();
     public DbSet<AssistantTenantSetting> AssistantTenantSettings => Set<AssistantTenantSetting>();
@@ -207,6 +211,10 @@ public class AdminDbContext
         modelBuilder.ApplyConfiguration(new TenantConnectorConfiguration());
         modelBuilder.ApplyConfiguration(new IntegrationClientConfiguration());
         modelBuilder.ApplyConfiguration(new IntegrationClientSecretConfiguration());
+
+        // Feature 039: opciones de Cuenta365.
+        modelBuilder.ApplyConfiguration(new ChannelOptionAvailabilityConfiguration());
+        modelBuilder.ApplyConfiguration(new ChannelPlatformOptionConfiguration());
 
         // Feature 041: el asistente integrado.
         modelBuilder.ApplyConfiguration(new AssistantModelRateConfiguration());

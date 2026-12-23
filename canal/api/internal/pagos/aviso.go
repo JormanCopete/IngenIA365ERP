@@ -216,4 +216,4 @@ func (s *Servicio) comprobante(w http.ResponseWriter, r *http.Request) {
 
 // ErrSinComprobante: el pago todavía no tiene recibo del ERP (en proceso o en revisión sin recibo).
 var ErrSinComprobante = sobre.Nuevo(http.StatusConflict, "Canal.Pago.SinComprobante",
-	"El comprobante todavía no está disponible: tu cooperativa está registrando el pago.")
+	"El comprobante todavía no está disponible: tu entidad está registrando el pago.")

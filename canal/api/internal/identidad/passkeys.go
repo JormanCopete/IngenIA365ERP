@@ -41,7 +41,7 @@ func nuevasPasskeys(rpID string, origenes []string) (*passkeys, error) {
 	}
 	w, err := webauthn.New(&webauthn.Config{
 		RPID:          rpID,
-		RPDisplayName: "Canal de asociados",
+		RPDisplayName: "Cuenta365",
 		RPOrigins:     origenes,
 		Timeouts: webauthn.TimeoutsConfig{
 			Login:        webauthn.TimeoutConfig{Enforce: true, Timeout: vidaDeCeremonia},

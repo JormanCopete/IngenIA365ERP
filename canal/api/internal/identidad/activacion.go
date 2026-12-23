@@ -21,13 +21,13 @@ var textosObligatorios = []string{"Terms", "DataPolicy"}
 
 var (
 	ErrCuentaExistente = sobre.Nuevo(http.StatusConflict, "Canal.Activacion.CuentaExistente",
-		"Ya tienes una cuenta en el canal. Ingresa con tu documento y tu clave, o recupera tu clave.")
+		"Ya tienes una cuenta en Cuenta365. Ingresa con tu documento y tu clave, o recupera tu clave.")
 	ErrTextosDesactualizados = sobre.Nuevo(http.StatusConflict, "Canal.Activacion.TextosDesactualizados",
 		"Los términos o la política de datos cambiaron mientras activabas. Léelos de nuevo y acéptalos.")
 	ErrContactoCambio = sobre.Nuevo(http.StatusConflict, "Canal.Activacion.ContactoCambio",
-		"Tus datos de contacto cambiaron en la cooperativa mientras activabas. Empieza de nuevo.")
+		"Tus datos de contacto cambiaron en tu entidad mientras activabas. Empieza de nuevo.")
 	ErrSinValidadora = sobre.Nuevo(http.StatusConflict, "Canal.Activacion.SinEntidad",
-		"Ya no tienes una entidad habilitada para activar la cuenta. Comunícate con tu cooperativa.")
+		"Ya no tienes una entidad habilitada para activar la cuenta. Comunícate con tu entidad.")
 )
 
 // iniciarActivacion atiende POST /api/v1/activation/start (FR-016, FR-018, FR-019).

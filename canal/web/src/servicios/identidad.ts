@@ -1,8 +1,9 @@
 // Llamadas de identidad del canal (contracts/canal-api.md §A, «Identidad»). Las pantallas no arman rutas ni cuerpos:
 // usan estas funciones. Ningún secreto queda en el navegador: en la PWA la sesión y la credencial de dispositivo
 // viajan en cookies HttpOnly; en la app el token se queda en memoria y la credencial va al almacén seguro.
-import { api, establecerTokenDeSesion } from './api'
+import { api, direccionDelServicio, establecerTokenDeSesion } from './api'
 import { obtenerPlataforma } from '../plataforma'
+import type { Opcion } from '../opciones/opciones'
 
 export type TipoDeCanal = 'email' | 'sms'
 
@@ -61,6 +62,8 @@ export interface CooperativaDelAsociado {
   brand: MarcaDelServicio
   support: Soporte
   inactivityMinutes: number
+  /** Lo que la entidad ofrece en la app, en el orden que puso (feature 039). */
+  options: Opcion[]
 }
 
 export interface Perfil {
@@ -185,8 +188,14 @@ export const sesion = {
     api.post<{ tenant: CooperativaDelAsociado; session: EstadoDeSesion }>('/session/tenant', { tenantPublicId }),
 }
 
+/** El logo viene como ruta del servicio: en la app, que corre desde archivos locales, hay que completarla con su host. */
+async function leerPerfil(): Promise<Perfil> {
+  const p = await api.get<Perfil>('/me')
+  return { ...p, tenants: p.tenants.map((t) => ({ ...t, brand: { ...t.brand, logoUrl: direccionDelServicio(t.brand.logoUrl) } })) }
+}
+
 export const perfil = {
-  leer: () => api.get<Perfil>('/me'),
+  leer: leerPerfil,
   pedirCambioDeContacto: (field: 'email' | 'mobile', value: string) =>
     api.post<{ challengeId: string; sentTo: string; expiresAt: string }>('/me/contact', { field, value }),
   reenviarCodigoDeContacto: (challengeId: string, channel: TipoDeCanal) =>

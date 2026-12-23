@@ -35,7 +35,7 @@ describe('rutas', () => {
 
     expect(await screen.findByRole('heading', { name: 'Te damos la bienvenida' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ingresa con tu documento' })).toHaveAttribute('href', '/ingreso')
-    expect(screen.getByRole('banner')).toHaveTextContent('Canal del asociado')
+    expect(screen.getByRole('banner')).toHaveTextContent('Cuenta365')
   })
 
   it('el pie enlaza términos, política y preguntas frecuentes', async () => {
@@ -55,11 +55,11 @@ describe('rutas', () => {
     ['/ayuda/terminos', 'Términos y condiciones'],
     ['/ayuda/politica', 'Política de tratamiento de datos'],
     ['/ayuda/preguntas', 'Preguntas frecuentes'],
-  ])('%s dice que el contenido lo publica la cooperativa', async (ruta, titulo) => {
+  ])('%s dice que el contenido lo publica la entidad', async (ruta, titulo) => {
     montar(ruta)
 
     expect(await screen.findByRole('heading', { name: titulo })).toBeInTheDocument()
-    expect(screen.getByText(/publica tu cooperativa/)).toBeInTheDocument()
+    expect(screen.getByText(/publica tu entidad/)).toBeInTheDocument()
   })
 
   it('una dirección que no existe muestra «Página no encontrada» dentro del armazón', async () => {
@@ -69,17 +69,19 @@ describe('rutas', () => {
     expect(screen.getByRole('contentinfo')).toBeInTheDocument()
   })
 
-  it('el encabezado muestra la marca de la cooperativa', async () => {
+  it('el encabezado muestra la marca de la entidad', async () => {
     function ConMarca() {
       const { establecerMarca } = useMarca()
       useEffect(() => establecerMarca({ displayName: 'Cooperativa de prueba', primary: '#0b5d1e' }), [establecerMarca])
       return null
     }
     render(
-      <ProveedorDeMarca>
-        <ConMarca />
-        <RouterProvider router={createMemoryRouter(rutas, { initialEntries: ['/'] })} />
-      </ProveedorDeMarca>,
+      <QueryClientProvider client={crearClienteDeConsultas()}>
+        <ProveedorDeMarca>
+          <ConMarca />
+          <RouterProvider router={createMemoryRouter(rutas, { initialEntries: ['/'] })} />
+        </ProveedorDeMarca>
+      </QueryClientProvider>,
     )
 
     expect(await screen.findByRole('banner')).toHaveTextContent('Cooperativa de prueba')

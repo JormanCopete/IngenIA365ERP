@@ -53,7 +53,8 @@ export function textoSobre(color: string): string {
   return contrasteConBlanco >= contrasteConOscuro ? 'var(--color-texto-sobre-oscuro)' : 'var(--color-texto-sobre-claro)'
 }
 
-function logoValido(url: string | null | undefined): string | null {
+/** El logo, si se puede mostrar: https o del propio servicio. */
+export function logoValido(url: string | null | undefined): string | null {
   if (typeof url !== 'string' || url.trim() === '') return null
   try {
     const destino = new URL(url, window.location.href)

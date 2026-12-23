@@ -12,6 +12,21 @@ const TEXTOS = [
   { kind: 'DataPolicy', version: 1, content: 'Política de tratamiento de datos de pruebas.' },
 ]
 
+/** Lo que la entidad encendió, con sus nombres y su orden (feature 039). */
+const OPCIONES = [
+  { code: 'products', kind: 'System', name: 'Mis productos', icon: 'wallet', quick: true },
+  { code: 'pay', kind: 'System', name: 'Pagar en línea', icon: 'card', quick: true },
+  { code: 'payments', kind: 'System', name: 'Mis pagos', icon: 'receipt', quick: true },
+  { code: 'documents', kind: 'System', name: 'Extractos y certificados', icon: 'document', quick: true },
+  { code: 'horarios', kind: 'Page', name: 'Horarios de atención', icon: 'clock', quick: false },
+  { code: 'sitio', kind: 'Link', name: 'Nuestra página', icon: 'building', quick: false, url: 'https://entidad.example/inicio' },
+  { code: 'de-otra-version', kind: 'System', name: 'Algo que esta versión no conoce', icon: 'cohete', quick: true },
+]
+const PLATAFORMA = {
+  public: [{ code: 'quienes-somos', kind: 'Page', name: 'Quiénes somos', icon: 'people', quick: false }],
+  personal: [{ code: 'educacion', kind: 'Page', name: 'Educación financiera', icon: 'school', quick: false }],
+}
+
 export interface Intento {
   attemptId: string
   reference: string
@@ -38,24 +53,29 @@ function concepto(conceptKey: string, description: string, dueToday: number) {
 
 const CONCEPTOS = [concepto('LOAN:1', 'Crédito CR-1 · Consumo', 332_500), concepto('ACCOUNT:2', 'Aportes sociales', 50_000)]
 
-export async function instalarCanalFalso(page: Page): Promise<CanalFalso> {
+export async function instalarCanalFalso(page: Page, { variasEntidades = false } = {}): Promise<CanalFalso> {
   const estado: CanalFalso = { intentos: [], desconocidas: [] }
   let activa = false
   let conSesion = false
-  let cooperativaElegida = false
+  let elegida: string | null = null
   let secuencia = 0
 
   const sesion = () => {
     const ahora = Date.now()
     return {
       inactivityMinutes: 5, idleExpiresAt: new Date(ahora + 5 * 60_000).toISOString(),
-      expiresAt: new Date(ahora + 12 * 3_600_000).toISOString(), tenantSelected: cooperativaElegida,
+      expiresAt: new Date(ahora + 12 * 3_600_000).toISOString(), tenantSelected: elegida !== null,
     }
   }
-  const cooperativa = { tenantPublicId: COOPERATIVA, displayName: 'Cooperativa de Pruebas', brand: {}, support: SOPORTE, inactivityMinutes: 5 }
+  const cooperativa = { tenantPublicId: COOPERATIVA, displayName: 'Entidad de Pruebas', brand: {}, support: SOPORTE, inactivityMinutes: 5, options: OPCIONES }
+  const otra = {
+    tenantPublicId: 't-otra', displayName: 'Fondo de Ejemplo', brand: { primary: '#0B5D1E', secondary: '#F2C94C' }, support: SOPORTE, inactivityMinutes: 5,
+    options: OPCIONES.filter((o) => o.code === 'products' || o.code === 'documents'),
+  }
+  const entidades = variasEntidades ? [cooperativa, otra] : [cooperativa]
   const perfil = () => ({
     account: { firstNames: 'Ana', lastNames: 'Prueba', documentType: 'CC', documentNumberMasked: '••••••1010', emailMasked: 'a•••@c•••.test', mobileMasked: null },
-    tenants: [cooperativa], tenant: cooperativaElegida ? COOPERATIVA : null, session: sesion(), passkeysAvailable: false,
+    tenants: entidades, tenant: elegida, session: sesion(), passkeysAvailable: false,
   })
   const vista = (i: Intento) => ({
     ...i, currency: 'COP', updatedAt: i.createdAt, expiresAt: new Date(Date.parse(i.createdAt) + 15 * 60_000).toISOString(),
@@ -83,7 +103,7 @@ export async function instalarCanalFalso(page: Page): Promise<CanalFalso> {
     if (llave === 'POST /activation/send' || llave === 'POST /auth/login/send')
       return json(route, { sentTo: 'a•••@c•••.test', expiresAt: new Date(Date.now() + 300_000).toISOString() }, 202)
     if (llave === 'POST /activation/verify')
-      return json(route, { alreadyActive: false, activationToken: 'permiso-1', entityName: 'Cooperativa de Pruebas', legalTexts: TEXTOS })
+      return json(route, { alreadyActive: false, activationToken: 'permiso-1', entityName: 'Entidad de Pruebas', legalTexts: TEXTOS })
     if (llave === 'POST /activation/complete') {
       const cuerpo = peticion.postDataJSON() as { acceptances: unknown[] }
       if (cuerpo.acceptances.length !== TEXTOS.length) return error(route, 409, 'Canal.Textos.PorAceptar', 'Acepta los textos vigentes.')
@@ -101,21 +121,27 @@ export async function instalarCanalFalso(page: Page): Promise<CanalFalso> {
     }
     if (llave === 'POST /auth/logout') {
       conSesion = false
-      cooperativaElegida = false
+      elegida = null
       return route.fulfill({ status: 204 })
     }
+
+    if (llave === 'GET /platform') return json(route, PLATAFORMA)
+    if (llave === 'GET /platform/pages/quienes-somos')
+      return json(route, { code: 'quienes-somos', name: 'Quiénes somos', content: 'Cuenta365 reúne a tus **entidades**.' })
 
     if (!conSesion) return error(route, 401, 'Canal.Sesion.Requerida', 'Ingresa de nuevo.')
 
     if (llave === 'GET /session' || llave === 'POST /session/keepalive') return json(route, sesion())
     if (llave === 'POST /session/tenant') {
-      cooperativaElegida = true
-      return json(route, { tenant: cooperativa, session: sesion() })
+      elegida = (peticion.postDataJSON() as { tenantPublicId: string }).tenantPublicId
+      return json(route, { tenant: entidades.find((e) => e.tenantPublicId === elegida), session: sesion() })
     }
     if (llave === 'GET /me') return json(route, perfil())
 
-    if (!cooperativaElegida) return error(route, 409, 'Canal.Cooperativa.Requerida', 'Elige una cooperativa.')
+    if (elegida === null) return error(route, 409, 'Canal.Cooperativa.Requerida', 'Elige una entidad.')
 
+    if (llave === 'GET /pages/horarios')
+      return json(route, { code: 'horarios', name: 'Horarios de atención', content: '## Oficina principal\n- Lunes a viernes de 8 a 5\n- Sábados de 8 a 12' })
     if (llave === 'GET /payables') return json(route, { asOf: '2026-12-05', items: CONCEPTOS, notices: [], destinations: [DESTINO] })
     if (llave === 'GET /payments/pending') {
       const items = estado.intentos.filter((i) => i.status === 'pending').flatMap((i) =>

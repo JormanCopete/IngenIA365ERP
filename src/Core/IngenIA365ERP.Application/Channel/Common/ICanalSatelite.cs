@@ -37,8 +37,11 @@ public interface ICanalSatelite
 
     Task<Result<MetricasDelCanalDto>> MetricasAsync(Guid cooperativa, DateOnly desde, DateOnly hasta, CancellationToken ct);
 
-    /// <summary>Fuerza el arrastre de habilitaciones (después de una carga masiva).</summary>
-    Task<Result> SincronizarAsync(Guid cooperativa, CancellationToken ct);
+    /// <summary>
+    /// Fuerza el arrastre de habilitaciones (después de una carga masiva). Con <paramref name="configuracion"/>, el canal trae además la
+    /// configuración de la cooperativa: sus opciones, su marca (feature 039).
+    /// </summary>
+    Task<Result> SincronizarAsync(Guid cooperativa, CancellationToken ct, bool configuracion = false);
 }
 
 /// <summary>

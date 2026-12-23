@@ -103,6 +103,17 @@ img {
   gap: var(--espacio-3);
 }
 
+.pagina > h2 {
+  margin-top: var(--espacio-3);
+}
+
+.pagina__lema {
+  margin: 0;
+  color: var(--color-texto);
+  font-size: var(--texto-l);
+  font-weight: var(--peso-medio);
+}
+
 .pagina__texto-suave {
   color: var(--color-texto-suave);
 }
@@ -234,6 +245,25 @@ img {
   background: var(--color-superficie-alterna);
   white-space: pre-wrap;
   font-size: var(--texto-s);
+}
+
+.texto-con-formato {
+  overflow-wrap: anywhere;
+}
+
+.texto-con-formato > h2,
+.texto-con-formato > h3 {
+  margin-top: var(--espacio-5);
+}
+
+.texto-con-formato > ul,
+.texto-con-formato > ol {
+  margin: 0 0 var(--espacio-3);
+  padding-inline-start: var(--espacio-5);
+}
+
+.texto-con-formato > :first-child {
+  margin-top: 0;
 }
 
 .pagina--minima {

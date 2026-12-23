@@ -12,6 +12,7 @@ import (
 
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/contexto"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/sobre"
 )
 
@@ -50,10 +51,10 @@ func NuevoCredito(e CreditoDelERP, logger *slog.Logger) *Credito {
 
 // Registrar pone las rutas, acotadas a la cooperativa elegida.
 func (c *Credito) Registrar(m Registrador, acotada func(http.Handler) http.Handler) {
-	m.Manejar("GET /api/v1/credit/lines", acotada(http.HandlerFunc(c.lineas)))
-	m.Manejar("POST /api/v1/credit/simulate", acotada(http.HandlerFunc(c.simular)))
-	m.Manejar("POST /api/v1/credit/applications", acotada(http.HandlerFunc(c.solicitar)))
-	m.Manejar("GET /api/v1/credit/applications", acotada(http.HandlerFunc(c.solicitudes)))
+	m.Manejar("GET /api/v1/credit/lines", acotada(opciones.Con(c.lineas, opciones.Credito)))
+	m.Manejar("POST /api/v1/credit/simulate", acotada(opciones.Con(c.simular, opciones.Credito)))
+	m.Manejar("POST /api/v1/credit/applications", acotada(opciones.Con(c.solicitar, opciones.Credito)))
+	m.Manejar("GET /api/v1/credit/applications", acotada(opciones.Con(c.solicitudes, opciones.Credito)))
 }
 
 func (c *Credito) alcance(w http.ResponseWriter, r *http.Request) (uuid.UUID, uuid.UUID, bool) {

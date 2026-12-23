@@ -21,6 +21,7 @@ import (
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/contexto"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/db/gen"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/pasarela"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/sobre"
 )
@@ -122,12 +123,16 @@ type Registrador interface {
 	Manejar(patron string, h http.Handler)
 }
 
-// Registrar pone las rutas del asociado (dentro de la cooperativa elegida) y el webhook de la pasarela.
+// Registrar pone las rutas del asociado (dentro de la cooperativa elegida) y el webhook de la pasarela. Un pago ya hecho se consulta y da su
+// comprobante aunque la cooperativa haya apagado los pagos: puede estar pendiente en la pasarela (feature 039, FR-015).
 func (s *Servicio) Registrar(m Registrador, acotada func(http.Handler) http.Handler) {
 	m.Manejar("POST /api/v1/payments", acotada(http.HandlerFunc(s.crear)))
 	m.Manejar("GET /api/v1/payments/{id}", acotada(http.HandlerFunc(s.consultar)))
-	m.Manejar("GET /api/v1/payments", acotada(http.HandlerFunc(s.historial)))
-	m.Manejar("GET /api/v1/payments/pending", acotada(http.HandlerFunc(s.pendientes)))
+	verPagos := func(h http.HandlerFunc) http.Handler {
+		return acotada(opciones.Con(h, opciones.Pagos, opciones.Pagar, opciones.ServiciosDelVehiculo))
+	}
+	m.Manejar("GET /api/v1/payments", verPagos(s.historial))
+	m.Manejar("GET /api/v1/payments/pending", verPagos(s.pendientes))
 	m.Manejar("GET /api/v1/payments/{id}/receipt", acotada(http.HandlerFunc(s.comprobante)))
 	m.Manejar("POST /webhooks/placetopay/{siteId}", http.HandlerFunc(s.webhook))
 }
@@ -139,13 +144,13 @@ var (
 	ErrPedidoInvalido    = sobre.Nuevo(http.StatusBadRequest, "Canal.Pedido.Invalido", "La solicitud no tiene la forma esperada.")
 	ErrSinLlave          = sobre.Nuevo(http.StatusBadRequest, "Canal.Pago.SinLlave", "Falta la cabecera Idempotency-Key.")
 	ErrNoExiste          = sobre.Nuevo(http.StatusNotFound, "Canal.Pago.NoExiste", "No encontramos ese pago.")
-	ErrEntidadNoDisp     = sobre.Nuevo(http.StatusServiceUnavailable, "Canal.Entidad.NoDisponible", "La información de tu cooperativa no está disponible en este momento. Intenta de nuevo en unos minutos.")
-	ErrCoopNoDisponible  = sobre.Nuevo(http.StatusForbidden, "Canal.Cooperativa.NoDisponible", "Esta cooperativa ya no está disponible para ti en el canal. Comunícate con ella si crees que es un error.")
+	ErrEntidadNoDisp     = sobre.Nuevo(http.StatusServiceUnavailable, "Canal.Entidad.NoDisponible", "La información de tu entidad no está disponible en este momento. Intenta de nuevo en unos minutos.")
+	ErrCoopNoDisponible  = sobre.Nuevo(http.StatusForbidden, "Canal.Cooperativa.NoDisponible", "Esta entidad ya no está disponible para ti en Cuenta365. Comunícate con ella si crees que es un error.")
 	ErrPasarelaNoDisp    = sobre.Nuevo(http.StatusServiceUnavailable, "Canal.Pago.PasarelaNoDisponible", "El pago en línea no está disponible en este momento. Intenta de nuevo más tarde.")
 	ErrDestinosDistintos = sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Pago.DestinosDistintos",
 		"Estos productos se pagan por separado: arma un pago para cada grupo.")
 	ErrTextosPorAceptar = sobre.Nuevo(http.StatusConflict, "Canal.Pago.TextosPorAceptar",
-		"Tu cooperativa actualizó sus términos o su política de datos. Léelos y acéptalos para continuar.")
+		"Tu entidad actualizó sus términos o su política de datos. Léelos y acéptalos para continuar.")
 )
 
 func errConcepto(codigo, mensaje, clave string, datos map[string]any) *sobre.Error {

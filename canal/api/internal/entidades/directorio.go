@@ -3,22 +3,31 @@ package entidades
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"regexp"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/db/gen"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 )
 
 // FuenteDeCooperativas es lo que el directorio necesita del ERP (lo cumple *erp.Cliente).
 type FuenteDeCooperativas interface {
 	ListarCooperativas(ctx context.Context) ([]erp.Cooperativa, error)
+	Plataforma(ctx context.Context) (erp.Plataforma, error)
+	Logo(ctx context.Context, cooperativa uuid.UUID) ([]byte, error)
 }
+
+// TamanoMaximoDelLogo es lo que se guarda de un logotipo; uno más pesado se vería tarde en un celular.
+const TamanoMaximoDelLogo = 1 << 20
 
 var codigoValido = regexp.MustCompile(`^[A-Z]{3}$`)
 
@@ -64,6 +73,8 @@ func (d *Directorio) Sincronizar(ctx context.Context) (Resultado, error) {
 			res.Omitidas++
 			continue
 		}
+		versionDelLogo := c.Brand.LogoVersion
+		c.Brand.LogoVersion = nil // va en tenant_logos, no en la marca
 		marca, err := json.Marshal(c.Brand)
 		if err != nil {
 			return res, fmt.Errorf("entidades: serializar la marca: %w", err)
@@ -71,6 +82,10 @@ func (d *Directorio) Sincronizar(ctx context.Context) (Resultado, error) {
 		soporte, err := json.Marshal(c.Support)
 		if err != nil {
 			return res, fmt.Errorf("entidades: serializar el soporte: %w", err)
+		}
+		ofrecidas, err := opciones.Guardar(c.Options)
+		if err != nil {
+			return res, fmt.Errorf("entidades: serializar las opciones: %w", err)
 		}
 		inactividad := c.InactivityMinutes
 		if inactividad < 5 || inactividad > 15 {
@@ -85,7 +100,7 @@ func (d *Directorio) Sincronizar(ctx context.Context) (Resultado, error) {
 		if err != nil {
 			return res, err
 		}
-		if _, err := d.q.UpsertTenant(ctx, gen.UpsertTenantParams{
+		fila, err := d.q.UpsertTenant(ctx, gen.UpsertTenantParams{
 			ID:                    id,
 			TenantPublicID:        c.TenantPublicID,
 			ChannelCode:           *c.ChannelCode,
@@ -97,10 +112,13 @@ func (d *Directorio) Sincronizar(ctx context.Context) (Resultado, error) {
 			PaymentSessionMinutes: int32(sesionDePago),
 			RequireOtpToPay:       c.RequireOtpToPay,
 			DueReminderDays:       int32(min(max(c.DueReminderDays, 0), 15)),
+			Options:               ofrecidas,
 			LastSyncAt:            ahora,
-		}); err != nil {
+		})
+		if err != nil {
 			return res, fmt.Errorf("entidades: guardar la cooperativa %s: %w", c.TenantPublicID, err)
 		}
+		d.sincronizarLogo(ctx, fila, versionDelLogo)
 		listadas = append(listadas, c.TenantPublicID)
 		res.Vigentes++
 	}
@@ -113,7 +131,70 @@ func (d *Directorio) Sincronizar(ctx context.Context) (Resultado, error) {
 	for _, a := range apagadas {
 		d.logger.InfoContext(ctx, "cooperativa inhabilitada en el canal: el ERP ya no la lista", "cooperativa", a)
 	}
+	d.sincronizarPlataforma(ctx)
 	return res, nil
+}
+
+// sincronizarPlataforma trae las zonas pública y personal. Si no se puede, queda lo que había: el directorio no se detiene por un enlace.
+func (d *Directorio) sincronizarPlataforma(ctx context.Context) {
+	p, err := d.fuente.Plataforma(ctx)
+	var delERP *erp.ErrorDelERP
+	if errors.As(err, &delERP) && delERP.Estado == http.StatusNotFound {
+		d.logger.InfoContext(ctx, "el ERP todavía no publica las opciones de la plataforma; se conserva lo que haya")
+		return
+	}
+	if err != nil {
+		d.logger.WarnContext(ctx, "no se pudieron traer las opciones de la plataforma; se conserva lo que haya", "error", err)
+		return
+	}
+	for zona, lista := range map[string][]erp.Opcion{opciones.ZonaPublica: p.Public, opciones.ZonaPersonal: p.Personal} {
+		if lista == nil {
+			lista = []erp.Opcion{}
+		}
+		crudo, err := opciones.Guardar(lista)
+		if err == nil {
+			err = d.q.UpsertPlatformOptions(ctx, gen.UpsertPlatformOptionsParams{Zone: zona, Options: crudo})
+		}
+		if err != nil {
+			d.logger.ErrorContext(ctx, "no se pudieron guardar las opciones de la plataforma", "zona", zona, "error", err)
+		}
+	}
+}
+
+// sincronizarLogo baja el logotipo sólo cuando cambia de versión. Uno que no se puede bajar o no sirve deja el anterior: la app muestra el
+// nombre de la entidad si no hay ninguno.
+func (d *Directorio) sincronizarLogo(ctx context.Context, fila gen.Tenant, version *uuid.UUID) {
+	guardada, err := d.q.LogoVersion(ctx, fila.ID)
+	hay := err == nil
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		d.logger.ErrorContext(ctx, "no se pudo leer la versión del logotipo", "cooperativa", fila.TenantPublicID, "error", err)
+		return
+	}
+	if version == nil {
+		if hay {
+			if err := d.q.DeleteTenantLogo(ctx, fila.ID); err != nil {
+				d.logger.ErrorContext(ctx, "no se pudo retirar el logotipo", "cooperativa", fila.TenantPublicID, "error", err)
+			}
+		}
+		return
+	}
+	if hay && guardada == *version {
+		return
+	}
+	imagen, err := d.fuente.Logo(ctx, fila.TenantPublicID)
+	if err != nil {
+		d.logger.WarnContext(ctx, "no se pudo traer el logotipo; se intenta en la siguiente sincronización", "cooperativa", fila.TenantPublicID, "error", err)
+		return
+	}
+	// El tipo sale de los bytes, no de lo que diga la cabecera: se sirve en el mismo origen que la app.
+	tipo := http.DetectContentType(imagen)
+	if (tipo != "image/png" && tipo != "image/jpeg") || len(imagen) > TamanoMaximoDelLogo {
+		d.logger.WarnContext(ctx, "el logotipo no sirve para la app: va en PNG o JPEG y de hasta 1 MB", "cooperativa", fila.TenantPublicID, "tipo", tipo, "bytes", len(imagen))
+		return
+	}
+	if err := d.q.UpsertTenantLogo(ctx, gen.UpsertTenantLogoParams{TenantID: fila.ID, Version: *version, ContentType: tipo, Bytes: imagen}); err != nil {
+		d.logger.ErrorContext(ctx, "no se pudo guardar el logotipo", "cooperativa", fila.TenantPublicID, "error", err)
+	}
 }
 
 // ArgsSincronizarCooperativas es el trabajo periódico sync_tenants.

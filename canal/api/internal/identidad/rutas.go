@@ -1,6 +1,10 @@
 package identidad
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
+)
 
 // Registrar pone las rutas de identidad de /api/v1 (contracts/canal-api.md §A, «Identidad»).
 func (s *Servicio) Registrar(m Registrador) {
@@ -43,7 +47,10 @@ func (s *Servicio) Registrar(m Registrador) {
 	conSesion("POST /api/v1/me/passkeys", s.registrarPasskey)
 
 	// Código para confirmar un pago, si la cooperativa lo exige (FR-009).
-	m.Manejar("POST /api/v1/payments/otp", s.Acotada(http.HandlerFunc(s.iniciarCodigoDePago)))
-	m.Manejar("POST /api/v1/payments/otp/send", s.Acotada(s.enviarCodigo(propositoPago)))
-	m.Manejar("POST /api/v1/payments/otp/verify", s.Acotada(http.HandlerFunc(s.verificarCodigoDePago)))
+	paraPagar := func(patron string, h http.HandlerFunc) {
+		m.Manejar(patron, s.Acotada(opciones.Con(h, opciones.Pagar, opciones.ServiciosDelVehiculo)))
+	}
+	paraPagar("POST /api/v1/payments/otp", s.iniciarCodigoDePago)
+	paraPagar("POST /api/v1/payments/otp/send", s.enviarCodigo(propositoPago))
+	paraPagar("POST /api/v1/payments/otp/verify", s.verificarCodigoDePago)
 }

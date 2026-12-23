@@ -1,6 +1,6 @@
 // Estado de la sesión del asociado: el perfil (GET /me), la cooperativa elegida con su marca y la salida. El perfil
 // vive sólo en la caché en memoria de TanStack Query (FR-030); salir la limpia entera.
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { ErrorDelCanal } from '../servicios/api'
@@ -22,6 +22,11 @@ export function usePerfil() {
     retry: (fallos, error) => error.esTransitorio && fallos < 1,
     staleTime: 30_000,
   })
+}
+
+/** El perfil que ya está en memoria, sin preguntarlo: para lo que rodea a todas las pantallas, también las que no piden ingreso. */
+export function usePerfilSiHaySesion(): Perfil | undefined {
+  return useQuery<Perfil, ErrorDelCanal>({ queryKey: CLAVE_PERFIL, queryFn: apiPerfil.leer, enabled: false }).data
 }
 
 /** La ruta actual, para volver a ella tras ingresar. */
@@ -58,23 +63,44 @@ export function useSalir() {
   )
 }
 
-/** Aplica la marca de la cooperativa elegida (o la del canal si no hay). */
+/** Aplica la marca de la entidad elegida (o la de Cuenta365 si no hay). */
 function useMarcaDeLaSesion(datos: Perfil | undefined) {
   const { establecerMarca } = useMarca()
   const elegida = datos?.tenants.find((t) => t.tenantPublicId === datos.tenant) ?? null
-  const clave = elegida ? `${elegida.tenantPublicId}` : ''
+  const clave = elegida ? JSON.stringify([elegida.tenantPublicId, elegida.displayName, elegida.brand]) : ''
   useEffect(() => {
     establecerMarca(elegida ? { ...elegida.brand, displayName: elegida.displayName } : null)
-    // La marca cambia sólo cuando cambia la cooperativa elegida.
+    // Sólo cuando cambia la entidad elegida, su nombre, sus colores o su logo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave, establecerMarca])
 }
 
+/** Con cuánta edad se vuelve a pedir el perfil al cambiar de pantalla: así un cambio de opciones se ve sin salir (FR-019). */
+const PERFIL_VIEJO_MS = 5 * 60_000
+
 /** Rutas que exigen sesión: sin ella, al ingreso con la ruta de regreso. Monta el aviso de vencimiento. */
 export function RequiereSesion() {
   const ubicacion = useLocation()
-  const { data, error, isPending } = usePerfil()
+  const { data, error, isPending, fetchStatus, dataUpdatedAt, refetch } = usePerfil()
   useMarcaDeLaSesion(data)
+
+  // Al moverse, no por reloj: una consulta sola alargaría la sesión de quien ya no está.
+  const actualizado = useRef(dataUpdatedAt)
+  useEffect(() => {
+    actualizado.current = dataUpdatedAt
+  }, [dataUpdatedAt])
+  useEffect(() => {
+    if (actualizado.current > 0 && Date.now() - actualizado.current > PERFIL_VIEJO_MS) void refetch()
+  }, [ubicacion.pathname, refetch])
+
+  if (isPending && fetchStatus === 'paused') {
+    return (
+      <section className="pagina">
+        <h1>No hay conexión</h1>
+        <p className="pagina__texto-suave">Necesitamos internet para mostrarte tu información. Seguimos apenas vuelva.</p>
+      </section>
+    )
+  }
 
   if (isPending) {
     return (
@@ -103,7 +129,7 @@ export function RequiereSesion() {
   )
 }
 
-/** Rutas de una cooperativa: sin cooperativa elegida, al selector. */
+/** Rutas de una entidad: sin entidad elegida, al selector. */
 export function RequiereCooperativa() {
   const ubicacion = useLocation()
   const { data } = usePerfil()

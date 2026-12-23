@@ -36,6 +36,8 @@ export interface Plataforma {
    * llega como una carga nueva de `retorno`, así que la promesa no se resuelve.
    */
   abrirPasarela(url: string, retorno: string): Promise<ResultadoDePasarela>
+  /** Abre un enlace a otro sitio, por fuera de la app o en otra pestaña. Antes se avisa (AvisoDeSalida). */
+  abrirEnlace(url: string): Promise<void>
   /** Token de notificaciones push del dispositivo, o `null` si no hay. */
   tokenPush(): Promise<string | null>
   /** Guarda o comparte un documento (el comprobante en PDF). */
@@ -82,6 +84,7 @@ export const METODOS_DEL_PUENTE = {
   borrarCredencial: 'BorrarCredencial',
   biometriaDisponible: 'BiometriaDisponible',
   abrirPasarela: 'AbrirPasarela',
+  abrirEnlace: 'AbrirEnlace',
   tokenPush: 'TokenPush',
   abrirDocumento: 'AbrirDocumento',
 } as const
@@ -96,10 +99,10 @@ export function detectarPlataforma(modoApp: boolean = __MODO_APP__): NombreDePla
 // Versión web
 
 const MENSAJE_SOLO_EN_LA_APP =
-  'Guardar el ingreso en este dispositivo sólo está disponible en la app del canal. En el navegador ingresa con tu documento y clave.'
+  'Guardar el ingreso en este dispositivo sólo está disponible en la app Cuenta365. En el navegador ingresa con tu documento y clave.'
 
 const MENSAJE_URL_DE_PAGO_INVALIDA =
-  'La dirección de pago que recibimos no es válida. Vuelve a intentar el pago; si sigue pasando, comunícate con tu cooperativa.'
+  'La dirección de pago que recibimos no es válida. Vuelve a intentar el pago; si sigue pasando, comunícate con tu entidad.'
 
 function esServidorLocal(nombre: string): boolean {
   return nombre === 'localhost' || nombre === '127.0.0.1' || nombre === '[::1]'
@@ -120,6 +123,12 @@ export function validarUrlDePasarela(url: string): URL {
   return destino
 }
 
+/** Un enlace a otro sitio sólo se abre por https. */
+function validarEnlace(url: string): string {
+  if (URL.canParse(url) && new URL(url).protocol === 'https:') return new URL(url).toString()
+  throw new ErrorDePlataforma('Plataforma.EnlaceInvalido', 'Este enlace no se puede abrir porque su dirección no es segura.')
+}
+
 function bytesDesdeBase64(bytesBase64: string): Uint8Array<ArrayBuffer> {
   let binario: string
   try {
@@ -127,7 +136,7 @@ function bytesDesdeBase64(bytesBase64: string): Uint8Array<ArrayBuffer> {
   } catch (error) {
     throw new ErrorDePlataforma(
       'Plataforma.DocumentoIlegible',
-      'No pudimos abrir el documento porque llegó dañado. Descárgalo de nuevo; si sigue pasando, comunícate con tu cooperativa.',
+      'No pudimos abrir el documento porque llegó dañado. Descárgalo de nuevo; si sigue pasando, comunícate con tu entidad.',
       { cause: error },
     )
   }
@@ -140,7 +149,7 @@ function bytesDesdeBase64(bytesBase64: string): Uint8Array<ArrayBuffer> {
 const ESPERA_PARA_LIBERAR_ENLACE_MS = 30_000
 
 /** Lo que la versión web usa del navegador (se inyecta en las pruebas). */
-export type VentanaDelNavegador = Pick<Window, 'navigator' | 'location' | 'document' | 'setTimeout'> & {
+export type VentanaDelNavegador = Pick<Window, 'navigator' | 'location' | 'document' | 'setTimeout' | 'open'> & {
   URL: Pick<typeof URL, 'createObjectURL' | 'revokeObjectURL'>
 }
 
@@ -165,6 +174,10 @@ export function crearPlataformaWeb(ventana: VentanaDelNavegador = window): Plata
       ventana.location.assign(destino.toString())
       // La página se va hacia la pasarela; el resultado lo muestra la ruta de retorno al volver.
       return new Promise<ResultadoDePasarela>(() => undefined)
+    },
+
+    abrirEnlace: async (url) => {
+      ventana.open(validarEnlace(url), '_blank', 'noopener,noreferrer')
     },
 
     // Web Push llega en una entrega posterior: por ahora el navegador no da token.
@@ -279,6 +292,10 @@ export function crearPlataformaApp(
       validarUrlDePasarela(url)
       const resultado = await invocarYValidar(METODOS_DEL_PUENTE.abrirPasarela, esquemaPasarela, [url, retorno])
       return resultado.url ? { resultado: resultado.resultado, url: resultado.url } : { resultado: resultado.resultado }
+    },
+
+    abrirEnlace: async (url) => {
+      await invocar(METODOS_DEL_PUENTE.abrirEnlace, [validarEnlace(url)])
     },
 
     tokenPush: async () => (await invocarYValidar(METODOS_DEL_PUENTE.tokenPush, esquemaTextoOpcional)) ?? null,

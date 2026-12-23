@@ -14,7 +14,7 @@ const (
 )
 
 // MensajeDeCodigo arma el mensaje del código. cooperativa es el nombre que la persona reconoce; el texto no nombra
-// ninguna otra marca y no lleva enlaces (un código nunca se pide por enlace).
+// otra marca que la de la entidad y Cuenta365, y no lleva enlaces (un código nunca se pide por enlace).
 func MensajeDeCodigo(canal Canal, destino, cooperativa string, p Proposito, codigo string, minutos int) Mensaje {
 	accion := map[Proposito]string{
 		ParaActivar:          "activar tu cuenta",
@@ -31,8 +31,8 @@ func MensajeDeCodigo(canal Canal, destino, cooperativa string, p Proposito, codi
 		Canal:   Correo,
 		Destino: destino,
 		Asunto:  fmt.Sprintf("Tu código para %s", accion),
-		Texto: fmt.Sprintf("Hola:\n\nTu código para %s en el canal de asociados de %s es:\n\n    %s\n\n"+
-			"Vence en %d minutos. Nadie de la cooperativa te lo va a pedir: no lo compartas.\n"+
+		Texto: fmt.Sprintf("Hola:\n\nTu código para %s en Cuenta365 (%s) es:\n\n    %s\n\n"+
+			"Vence en %d minutos. Nadie de tu entidad ni de Cuenta365 te lo va a pedir: no lo compartas.\n"+
 			"Si no fuiste tú, ignora este mensaje; tu cuenta sigue igual.\n", accion, cooperativa, codigo, minutos),
 	}
 }
@@ -40,7 +40,7 @@ func MensajeDeCodigo(canal Canal, destino, cooperativa string, p Proposito, codi
 // AvisoDeBloqueo: la cuenta se bloqueó por intentos fallidos (FR-022).
 func AvisoDeBloqueo(destino string, minutos int) Mensaje {
 	return Mensaje{Canal: Correo, Destino: destino, Asunto: "Bloqueamos el ingreso a tu cuenta por unos minutos",
-		Texto: fmt.Sprintf("Hola:\n\nHubo varios intentos fallidos de ingresar a tu cuenta del canal de asociados, así que "+
+		Texto: fmt.Sprintf("Hola:\n\nHubo varios intentos fallidos de ingresar a tu cuenta de Cuenta365, así que "+
 			"bloqueamos el ingreso por %d minutos.\n\nSi fuiste tú, espera y vuelve a intentarlo, o recupera tu clave. "+
 			"Si no fuiste tú, cambia tu clave apenas puedas ingresar.\n", minutos)}
 }
@@ -48,16 +48,16 @@ func AvisoDeBloqueo(destino string, minutos int) Mensaje {
 // AvisoDeClaveCambiada: se cambió o recuperó la clave.
 func AvisoDeClaveCambiada(destino string) Mensaje {
 	return Mensaje{Canal: Correo, Destino: destino, Asunto: "Cambiaste la clave de tu cuenta",
-		Texto: "Hola:\n\nLa clave de tu cuenta del canal de asociados acaba de cambiar y cerramos tus otras sesiones.\n\n" +
-			"Si no fuiste tú, recupera tu clave enseguida y comunícate con tu cooperativa.\n"}
+		Texto: "Hola:\n\nLa clave de tu cuenta de Cuenta365 acaba de cambiar y cerramos tus otras sesiones.\n\n" +
+			"Si no fuiste tú, recupera tu clave enseguida y comunícate con tu entidad.\n"}
 }
 
 // AvisoDeContactoCambiado: se avisa al dato anterior (FR-024).
 func AvisoDeContactoCambiado(canal Canal, destino, dato string) Mensaje {
-	texto := fmt.Sprintf("Hola:\n\nEl %s de tu cuenta del canal de asociados acaba de cambiar. Desde ahora los avisos y "+
-		"códigos llegan al nuevo.\n\nSi no fuiste tú, recupera tu clave enseguida y comunícate con tu cooperativa.\n", dato)
+	texto := fmt.Sprintf("Hola:\n\nEl %s de tu cuenta de Cuenta365 acaba de cambiar. Desde ahora los avisos y "+
+		"códigos llegan al nuevo.\n\nSi no fuiste tú, recupera tu clave enseguida y comunícate con tu entidad.\n", dato)
 	if canal == SMS {
-		texto = fmt.Sprintf("El %s de tu cuenta del canal de asociados cambió. Si no fuiste tú, comunícate con tu cooperativa.", dato)
+		texto = fmt.Sprintf("El %s de tu cuenta de Cuenta365 cambió. Si no fuiste tú, comunícate con tu entidad.", dato)
 	}
 	return Mensaje{Canal: canal, Destino: destino, Asunto: "Cambiaste un dato de contacto", Texto: texto}
 }

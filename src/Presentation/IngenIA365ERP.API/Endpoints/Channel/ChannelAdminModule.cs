@@ -5,6 +5,7 @@ using IngenIA365ERP.Application.Channel.Concepts;
 using IngenIA365ERP.Application.Channel.ContactUpdates;
 using IngenIA365ERP.Application.Channel.Destinations;
 using IngenIA365ERP.Application.Channel.Enablements;
+using IngenIA365ERP.Application.Channel.Options;
 using IngenIA365ERP.Application.Channel.Payments;
 using IngenIA365ERP.Application.Channel.Settings;
 using IngenIA365ERP.Application.Channel.Support;
@@ -29,6 +30,8 @@ public class ChannelAdminModule : ICarterModule
     public const string VerAtencion = "Channel.Support.View";
     public const string AdministrarAtencion = "Channel.Support.Manage";
     public const string VerIndicadores = "Channel.Metrics.View";
+    public const string VerOpciones = "Channel.Options.View";
+    public const string AdministrarOpciones = "Channel.Options.Manage";
 
     public void AddRoutes(IEndpointRouteBuilder app)
     {
@@ -85,6 +88,13 @@ public class ChannelAdminModule : ICarterModule
                 await s.Send(new UnpublishChannelConceptCommand(id) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Channel_Concepts_Unpublish").ConClaveDeOperacion().RequirePermission(AdministrarConfiguracion);
 
+        // Opciones de Cuenta365 (feature 039). Guardar avisa al canal para que el cambio se vea ya, sin esperar su pasada de cinco minutos.
+        g.MapGet("/options", async (ISender s, CancellationToken ct) => await s.Send(new GetChannelOptionsQuery(), ct))
+            .WithName("Channel_Options_List").RequirePermission(new AlgunPermiso(VerOpciones, AdministrarOpciones));
+        g.MapPut("/options", async (OpcionesRequest body, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(new SaveChannelOptionsCommand(body.Options ?? []) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Channel_Options_Save").AddEndpointFilter<AvisoDeOpcionesAlCanalFilter>().ConClaveDeOperacion().RequirePermission(AdministrarOpciones);
+
         // Habilitaciones.
         var h = g.MapGroup("/enablements").AddEndpointFilter<AvisoDeHabilitacionesAlCanalFilter>();
         h.MapGet("/", async (EnablementStatus? status, string? q, int? page, int? pageSize, ISender s, CancellationToken ct) =>
@@ -138,6 +148,9 @@ public class ChannelAdminModule : ICarterModule
     public sealed record CredencialesRequest(string? BaseUrl, string? Login, string? SecretKey);
 
     public sealed record PersonaRequest(Guid? PersonPublicId);
+
+    /// <summary>La lista entera, en el orden del menú.</summary>
+    public sealed record OpcionesRequest(IReadOnlyList<OpcionDeLaEmpresa>? Options);
 
     public sealed record MotivoRequest(string? Reason);
 

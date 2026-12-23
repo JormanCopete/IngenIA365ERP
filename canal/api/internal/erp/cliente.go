@@ -85,6 +85,25 @@ type Cooperativa struct {
 	RequireOtpToPay       bool `json:"requireOtpToPay"`
 	// DueReminderDays: días de anticipación del aviso de cuota próxima (FR-012; 0 = sin aviso).
 	DueReminderDays int `json:"dueReminderDays"`
+	// Options: lo que la persona ve de esta entidad (feature 039). nil = el ERP todavía no las manda; vacía = todo apagado.
+	Options []Opcion `json:"options"`
+}
+
+// Opcion es una opción de la app (feature 039; contracts/opciones.md §A). Kind: System, Link o Page.
+type Opcion struct {
+	Code    string  `json:"code"`
+	Kind    string  `json:"kind"`
+	Name    string  `json:"name"`
+	Icon    string  `json:"icon"`
+	Quick   bool    `json:"quick"`
+	URL     *string `json:"url,omitempty"`
+	Content *string `json:"content,omitempty"`
+}
+
+// Plataforma son los enlaces y páginas de la plataforma: los de la zona pública y los de la personal.
+type Plataforma struct {
+	Public   []Opcion `json:"public"`
+	Personal []Opcion `json:"personal"`
 }
 
 // MarcaDeCooperativa es el logo y los colores de la cooperativa.
@@ -92,6 +111,8 @@ type MarcaDeCooperativa struct {
 	LogoURL   *string `json:"logoUrl"`
 	Primary   *string `json:"primary"`
 	Secondary *string `json:"secondary"`
+	// LogoVersion cambia cuando la entidad cambia su logotipo (feature 039).
+	LogoVersion *uuid.UUID `json:"logoVersion,omitempty"`
 }
 
 // SoporteCooperativa es el contacto de soporte de la cooperativa.
@@ -108,6 +129,19 @@ func (c *Cliente) ListarCooperativas(ctx context.Context) ([]Cooperativa, error)
 		return nil, err
 	}
 	return cooperativas, nil
+}
+
+// Plataforma trae los enlaces y páginas de las zonas pública y personal.
+func (c *Cliente) Plataforma(ctx context.Context) (Plataforma, error) {
+	var p Plataforma
+	err := c.Hacer(ctx, http.MethodGet, SujetoDePlataforma, "/platform", nil, &p)
+	return p, err
+}
+
+// Logo baja el logotipo de una entidad.
+func (c *Cliente) Logo(ctx context.Context, cooperativa uuid.UUID) ([]byte, error) {
+	datos, _, err := c.Descargar(ctx, cooperativa.String(), "/tenants/"+cooperativa.String()+"/logo")
+	return datos, err
 }
 
 // Hacer envía una petición a la API de servicio. sujeto es el PublicId de la cooperativa o SujetoDePlataforma;

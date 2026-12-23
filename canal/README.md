@@ -1,6 +1,7 @@
-# Canal digital del asociado
+# Cuenta365: el canal digital del asociado
 
-Sistema satélite del ERP (constitución v2.1.0, sección «Sistemas satélite»; feature 021). Le da al asociado de cada
+Sistema satélite del ERP (constitución v2.1.0, sección «Sistemas satélite»; features 021 y 039). La persona lo conoce como
+**Cuenta365**; la carpeta, las variables `CANAL_*` y las rutas conservan su nombre. Le da al asociado de cada
 cooperativa ingreso con documento y clave, consulta de sus conceptos y pago por la pasarela de su cooperativa.
 
 | Carpeta | Qué es |
@@ -25,7 +26,9 @@ cooperativa ingreso con documento y clave, consulta de sus conceptos y pago por 
 7. Los secretos de las pasarelas se guardan cifrados con una llave fuera de la base, nunca en el repositorio ni en
    logs, nunca devueltos completos.
 8. Claves de personas con bcrypt costo 12.
-9. Las pruebas viven con el código y el CI (`.github/workflows/canal.yml`) las corre en cada cambio de `canal/`.
+9. Lo que el asociado puede usar lo decide su entidad en el ERP (feature 039): el canal recibe la lista resuelta y la hace cumplir en
+   cada ruta (`internal/opciones`), no sólo en el menú. Una opción que esta versión no conoce se ignora.
+10. Las pruebas viven con el código y el CI (`.github/workflows/canal.yml`) las corre en cada cambio de `canal/`.
 
 El repositorio es público: **ninguna** credencial, URL de sitio de una cooperativa, dato de persona ni texto de las
 guías confidenciales de la pasarela entra aquí.
@@ -42,4 +45,4 @@ cd canal/api && go run ./cmd/canal                   # con las variables de ento
 La pasarela por defecto en desarrollo es la **simulada** (`CANAL_PASARELA=simulada`). Las credenciales de prueba de
 una pasarela real se cargan por la pantalla del ERP, nunca en archivos.
 
-Documentación: `specs/021-canal-asociados-pagos/` (spec, plan, contratos) y `docs/operaciones/canal-digital-*.md`.
+Documentación: `specs/021-canal-asociados-pagos/` y `specs/039-cuenta365-multiempresa/` (spec, plan, contratos) y `docs/operaciones/canal-digital-*.md`.
