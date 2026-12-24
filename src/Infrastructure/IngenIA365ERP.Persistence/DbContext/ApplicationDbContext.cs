@@ -144,6 +144,14 @@ public class ApplicationDbContext : Microsoft.EntityFrameworkCore.DbContext, IAp
     public DbSet<BankStatementLine> BankStatementLines => Set<BankStatementLine>();
     public DbSet<Budget> Budgets => Set<Budget>();
     public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
+    public DbSet<BudgetHistory> BudgetHistory => Set<BudgetHistory>();
+    public DbSet<BudgetScenario> BudgetScenarios => Set<BudgetScenario>();
+    public DbSet<BudgetScenarioLine> BudgetScenarioLines => Set<BudgetScenarioLine>();
+    public DbSet<BudgetAssumption> BudgetAssumptions => Set<BudgetAssumption>();
+    public DbSet<BudgetRule> BudgetRules => Set<BudgetRule>();
+    public DbSet<BudgetOwner> BudgetOwners => Set<BudgetOwner>();
+    public DbSet<BudgetNote> BudgetNotes => Set<BudgetNote>();
+    public DbSet<ReportView> ReportViews => Set<ReportView>();
     public DbSet<WithholdingCertificate> WithholdingCertificates => Set<WithholdingCertificate>();
     public DbSet<WithholdingCertificateLine> WithholdingCertificateLines => Set<WithholdingCertificateLine>();
     public DbSet<TaxForm> TaxForms => Set<TaxForm>();

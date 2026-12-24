@@ -13,7 +13,8 @@
 
 @* Feature 012, T295 (FR-047, SC-017; contracts/api.md §13.4, §27): los meses de inventario de toda la cooperativa desde el de la
    puesta en marcha. Los meses se cierran en orden: la vista previa del siguiente por cerrar muestra lo que bloquea (conteos
-   abiertos con foto, un mes que no terminó) y lo que avisa (borradores, documentos en aprobación, traslados sin recibir,
+   abiertos con foto, un mes que no terminó) y lo que avisa (borradores, documentos en aprobación, traslados sin recibir o con
+   diferencias, conteos cerrados sin su ajuste,
    mensajes pendientes, en lote o rechazados); con avisos, cerrar pide reconocerlos. Al cerrar se ve el valorizado fijado por
    grupo contable y bodega (los valores, con Inventory.Costs.Read). Sólo el último mes cerrado se reabre, con motivo y el
    permiso especial Inventory.Periods.Reopen. El valorizado a cualquier fecha sale de la vista «valuation». *@
@@ -100,7 +101,11 @@
                     <ul>
                         @if (k.Warnings.Drafts > 0) { <li>@k.Warnings.Drafts borrador(es) con fecha en el mes.</li> }
                         @if (k.Warnings.PendingApproval > 0) { <li>@k.Warnings.PendingApproval documento(s) en aprobación.</li> }
-                        @if (k.Warnings.UnresolvedTransfers.Count > 0) { <li>@k.Warnings.UnresolvedTransfers.Count traslado(s) sin recibir.</li> }
+                        @if (k.Warnings.UnresolvedTransfers.Count > 0) { <li>@k.Warnings.UnresolvedTransfers.Count traslado(s) sin recibir o con diferencias sin resolver.</li> }
+                        @foreach (var s in k.Warnings.UnadjustedCounts)
+                        {
+                            <li>El conteo <a href="/inventario/conteos/@s.CountPublicId">@(s.DisplayNumber ?? "sin número")</a> de @s.Warehouse (@s.SnapshotDate.ToString("dd/MM/yyyy")) cerró con @s.Lines diferencia(s) y no tiene su ajuste.</li>
+                        }
                         @if (k.Warnings.Messages.Pending + k.Warnings.Messages.InBatch + k.Warnings.Messages.Rejected > 0)
                         {
                             <li>Mensajes a Contabilidad: @k.Warnings.Messages.Pending pendiente(s), @k.Warnings.Messages.InBatch en lote, @k.Warnings.Messages.Rejected rechazado(s).</li>
@@ -108,15 +113,16 @@
                     </ul>
                     <SfCheckBox @bind-Checked="_reconocer" TChecked="bool" Label="Reconozco los avisos y cierro de todos modos" />
                 }
-                else if (k.CanClose)
+                else if (k.CanClose && k.UnbilledShipments.Count == 0)
                 {
                     <p class="aviso aviso-ok">Sin avisos: el mes se puede cerrar.</p>
                 }
+                <RemisionesDelCierre Remisiones="@k.UnbilledShipments" Total="@k.UnbilledTotal" @bind-Aceptadas="_aceptarRemisiones" @bind-Motivo="_motivoRemisiones" />
                 @if (k.CanClose)
                 {
                     <PermissionGate Required="Inventory.Periods.Close">
                         <div class="toolbar">
-                            <SfButton CssClass="e-primary" Disabled="@(_cierre.Activa || (k.Warnings.Hay && !_reconocer))" OnClick="@CerrarAsync">Cerrar el mes</SfButton>
+                            <SfButton CssClass="e-primary" Disabled="@(_cierre.Activa || (k.Warnings.Hay && !_reconocer) || !RemisionesResueltas(k))" OnClick="@CerrarAsync">Cerrar el mes</SfButton>
                         </div>
                     </PermissionGate>
                 }
@@ -196,7 +202,8 @@
     private int? _anio;
     private RevisionDelCierreDto? _check;
     private ResultadoDelCierreDto? _cerrado;
-    private bool _reconocer, _mostrarReapertura, _conTransito;
+    private bool _reconocer, _aceptarRemisiones, _mostrarReapertura, _conTransito;
+    private string? _motivoRemisiones;
     private PeriodoDeInventarioDto? _aReabrir;
     private string? _motivo;
     private DateOnly _fecha = DateOnly.FromDateTime(DateTime.Today);
@@ -233,17 +240,22 @@
     {
         using var carga = _revision.Iniciar();
         _cerrado = null;
-        _reconocer = false;
+        _reconocer = _aceptarRemisiones = false;
+        _motivoRemisiones = null;
         var r = await Inventario.RevisarCierreAsync(anio, mes);
         if (!r.IsSuccess) { _check = null; await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo revisar el mes."); return; }
         _check = r.Value;
     }
 
+    /// <summary>Sin remisiones por facturar, o aceptadas con su motivo (lo exige el servidor).</summary>
+    private bool RemisionesResueltas(RevisionDelCierreDto k) =>
+        k.UnbilledShipments.Count == 0 || (_aceptarRemisiones && !string.IsNullOrWhiteSpace(_motivoRemisiones));
+
     private async Task CerrarAsync()
     {
         if (_check is not { } k) return;
         using var carga = _cierre.Iniciar();
-        var r = await Inventario.CerrarPeriodoAsync(k.Year, k.Month, new CerrarPeriodoRequest(_reconocer), _claveCierre);
+        var r = await Inventario.CerrarPeriodoAsync(k.Year, k.Month, new CerrarPeriodoRequest(_reconocer, _aceptarRemisiones, _aceptarRemisiones ? _motivoRemisiones?.Trim() : null), _claveCierre);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo cerrar el mes."); return; }
         _cerrado = r.Value;
         _check = null;

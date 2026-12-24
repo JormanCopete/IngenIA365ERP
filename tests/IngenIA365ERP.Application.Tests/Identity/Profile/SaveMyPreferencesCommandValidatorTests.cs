@@ -115,4 +115,35 @@ public class SaveMyPreferencesCommandValidatorTests
         IngenIA365ERP.Domain.Entities.Admin.UserSettingKeys.PorTenant.Should().NotContain("ui.enter-avanza");
         _validador.Validate(Cmd("ui.enter-avanza", "")).IsValid.Should().BeTrue();
     }
+
+    /// <summary>Feature 036 (T400): las ventanas nuevas del usuario son una lista cerrada, sin repetir, y se puede vaciar (apagado).</summary>
+    [Theory]
+    [InlineData("[\"personas\"]")]
+    [InlineData("[\"personas\",\"productos\"]")]
+    [InlineData("[\"caja-de-recaudo\",\"punto-de-venta\",\"nueva-factura\"]")]
+    [InlineData("[]")]
+    [InlineData("")]
+    public void VentanasNuevas_ConCodigosDelCatalogo_SonAceptadas(string valor)
+    {
+        _validador.Validate(Cmd("ui.ventanas-nuevas", valor)).IsValid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("[\"otra\"]")]
+    [InlineData("[\"personas\",\"personas\"]")]
+    [InlineData("[\"Personas\"]")]
+    [InlineData("personas")]
+    [InlineData("[1]")]
+    [InlineData("[null]")]
+    public void VentanasNuevas_ConAlgoFueraDelCatalogo_EsRechazado(string valor)
+    {
+        _validador.Validate(Cmd("ui.ventanas-nuevas", valor)).IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public void VentanasNuevas_DependeDeLaCooperativa()
+    {
+        IngenIA365ERP.Domain.Entities.Admin.UserSettingKeys.PorTenant.Should().Contain("ui.ventanas-nuevas",
+            "el dueño la enciende para sí en la cooperativa real sin que cambie en las demás");
+    }
 }

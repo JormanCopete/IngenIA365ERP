@@ -143,13 +143,7 @@ public sealed class EvaluacionDeCarteraTests(CentralIdentityApiFixture fx)
                 .Should().Contain(e => e.GetProperty("publicId").GetGuid() == evaluacion && e.GetProperty("status").GetInt32() == (int)PortfolioEvaluationStatus.Applied);
         }
 
-        // Si el mes de efecto es de otro año, su ejercicio contable se abre (el cierre de Cartera exige el mes abierto en Contabilidad).
-        if (inicioDeEfecto.Year != finDeM.Year)
-        {
-            var abrir = await CarteraE2E.EnviarAsync(http, admin, HttpMethod.Post, "/api/accounting/periods/years", new { year = inicioDeEfecto.Year });
-            abrir.IsSuccessStatusCode.Should().BeTrue($"abrir el ejercicio {inicioDeEfecto.Year}: «{await abrir.Content.ReadAsStringAsync()}»");
-        }
-
+        // Si el mes de efecto es de otro año, su ejercicio contable ya está abierto: CarteraE2E abre también el siguiente.
         using (RelojEn(fx, finDeEfecto.AddDays(1)))
         {
             // ------------------------------------------------- el cierre del mes de efecto: D por la evaluación --

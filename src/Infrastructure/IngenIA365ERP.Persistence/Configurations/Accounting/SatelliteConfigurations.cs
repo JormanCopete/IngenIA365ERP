@@ -69,6 +69,8 @@ public class BudgetConfiguration : IEntityTypeConfiguration<Budget>
         builder.Property(e => e.Status).HasConversion<string>().HasMaxLength(12);
         builder.Property(e => e.ApprovedBy).HasMaxLength(100);
         builder.Property(e => e.ChangeReason).HasMaxLength(200);
+        builder.Property(e => e.SubmittedBy).HasMaxLength(100);
+        builder.Property(e => e.ReturnReason).HasMaxLength(200);
         builder.HasIndex(e => new { e.FiscalYearId, e.Version }).IsUnique().HasDatabaseName("UK_ACC_Budgets_Year_Version").HasFilter("[IsDeleted] = 0");
         builder.HasOne(e => e.FiscalYear).WithMany().HasForeignKey(e => e.FiscalYearId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(e => e.Lines).WithOne(l => l.Budget).HasForeignKey(l => l.BudgetId).OnDelete(DeleteBehavior.Cascade);
@@ -83,7 +85,9 @@ public class BudgetLineConfiguration : IEntityTypeConfiguration<BudgetLine>
         builder.HasKey(e => e.Id);
         builder.HasIndex(e => e.PublicId).IsUnique().HasDatabaseName("UK_ACC_BudgetLines_PublicId");
         builder.Property(e => e.Amount).HasPrecision(18, 2);
+        builder.Property(e => e.Origin).HasConversion<string>().HasMaxLength(12);
         builder.HasIndex(e => new { e.BudgetId, e.AccountId, e.BranchId, e.CostCenterId, e.Month }).IsUnique().HasDatabaseName("UK_ACC_BudgetLines_Key").HasFilter("[IsDeleted] = 0");
+        builder.HasOne(e => e.ScenarioLine).WithMany().HasForeignKey(e => e.ScenarioLineId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(e => e.Account).WithMany().HasForeignKey(e => e.AccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(e => e.Branch).WithMany().HasForeignKey(e => e.BranchId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(e => e.CostCenter).WithMany().HasForeignKey(e => e.CostCenterId).OnDelete(DeleteBehavior.Restrict);

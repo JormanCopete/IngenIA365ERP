@@ -33,6 +33,10 @@ Se combina con dos parámetros que ya existían:
 - **Anular una venta** deja también su costo en espera, con signo contrario, y en el cierre se cancelan entre sí.
 - **Una remisión** (sólo costo, sin parte comercial) sigue llevando su costo con ella.
 
+**En la Conciliación con Contabilidad**, ese costo sale en la columna «Costo al cierre del mes». Antes de cerrar es normal que haya
+diferencia: el saldo contable todavía incluye la mercancía vendida. Lo que hay que revisar es «Sin explicar», que debe quedar en cero
+(2026-12-22; antes todo ese costo salía ahí).
+
 ## Qué pasa al cerrar el mes
 
 En **Inventario › Períodos** (`/inventario/periodos`), cerrar el mes suma todo el costo que espera de ese mes y emite un solo mensaje,
@@ -69,4 +73,4 @@ recalcula si entra una compra con fecha anterior. Al cierre, el total queda muy 
 - Contabilidad desglosa cada parte del mensaje como su tipo original, igual que el espejo de un `DocumentoAnulado`
   (`ConstructorDeLineasDeInventario.Desglosar`).
 - Migración aditiva `CostoDeVentaAlCierre`.
-- Pruebas: `CostoAlCierreTests` y `CostoAlCierreEnLaConfirmacionTests`.
+- Pruebas: `CostoAlCierreTests`, `CostoAlCierreEnLaConfirmacionTests` y, de punta a punta, `CierreMensualDelComercioTests`.

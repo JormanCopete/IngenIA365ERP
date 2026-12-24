@@ -19,7 +19,8 @@ namespace IngenIA365ERP.Application.Inventory.Periods;
 /// <c>CountSnapshotAt</c>; ni cerrados ni descartados).</item>
 /// <item><b>Avisa</b>: borradores y documentos en aprobación con fecha en el mes (los conteos no cuentan como borrador:
 /// son del bloqueo), despachos de traslado sin recepción con fecha en o antes del fin del mes, los recibidos hasta el fin
-/// del mes con faltantes o sobrantes sin resolver (<c>INV_TransferDiscrepancies</c> con <c>ResolvedAt</c> nulo, US10, T377) y
+/// del mes con faltantes o sobrantes sin resolver (<c>INV_TransferDiscrepancies</c> con <c>ResolvedAt</c> nulo, US10, T377), los
+/// conteos cerrados con diferencias sin ajuste (2026-12-22) y
 /// entregas de mensajes de Inventario pendientes, en lote o rechazadas con fecha en el mes.</item>
 /// <item><b>Remisiones sin facturar</b> (I6, T890): las remisiones confirmadas con fecha en el mes que todavía tienen algo por facturar, con
 /// su valor —lo pendiente al precio neto de la línea del pedido del que salió (<c>valueSource = Order</c>) o, sin pedido, al de la propia
@@ -167,6 +168,33 @@ public sealed class RevisionDeCierre(IApplicationDbContext db, IDateTimeService 
             new PendingMessagesDto(
                 entregas.Where(e => e.Estado == DeliveryStatus.Pending).Sum(e => e.Cantidad),
                 entregas.Where(e => e.Estado == DeliveryStatus.InBatch).Sum(e => e.Cantidad),
-                entregas.Where(e => e.Estado == DeliveryStatus.Rejected).Sum(e => e.Cantidad)));
+                entregas.Where(e => e.Estado == DeliveryStatus.Rejected).Sum(e => e.Cantidad)))
+        {
+            UnadjustedCounts = await ConteosSinAjusteAsync(inicio, fin, ct),
+        };
+    }
+
+    /// <summary>
+    /// 2026-12-22: los conteos cerrados con foto en el mes, con diferencias y sin un ajuste en curso ni vigente. Antes el mes cerraba sin
+    /// decirlo y la diferencia quedaba sin corregir. Uno sin diferencias, o con su ajuste en borrador o en aprobación (ya contado en esos
+    /// avisos), no sale.
+    /// </summary>
+    private async Task<IReadOnlyList<UnadjustedCountDto>> ConteosSinAjusteAsync(DateOnly inicio, DateOnly fin, CancellationToken ct)
+    {
+        DocumentStatus[] vivos = [DocumentStatus.Draft, DocumentStatus.PendingApproval, DocumentStatus.Confirmed];
+        var filas = await db.InventoryDocuments.AsNoTracking()
+            .Where(d => d.Class == DocumentClass.PhysicalCount && d.Status == DocumentStatus.Confirmed && d.OperationDate >= inicio && d.OperationDate <= fin)
+            .Where(d => !db.DocumentLinks.Any(l => l.SourceDocumentId == d.Id && l.Kind == DocumentLinkKind.CountAdjustmentOf
+                && db.InventoryDocuments.Any(a => a.Id == l.TargetDocumentId && vivos.Contains(a.Status))))
+            .Join(db.Warehouses.AsNoTracking().IgnoreQueryFilters(), d => d.WarehouseId, w => (int?)w.Id,
+                (d, w) => new
+                {
+                    d.Id, d.PublicId, d.Prefix, d.Number, w.Code, d.OperationDate,
+                    Lineas = db.CountSnapshotLines.Count(s => s.DocumentId == d.Id && s.Difference != null && s.Difference != 0m),
+                })
+            .Where(x => x.Lineas > 0)
+            .OrderBy(x => x.OperationDate).ThenBy(x => x.Id)
+            .ToListAsync(ct);
+        return filas.Select(x => new UnadjustedCountDto(x.PublicId, VistaDeDocumentos.NumeroVisible(x.Prefix, x.Number), x.Code, x.OperationDate, x.Lineas)).ToList();
     }
 }

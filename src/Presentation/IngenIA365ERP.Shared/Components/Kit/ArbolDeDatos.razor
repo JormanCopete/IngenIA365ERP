@@ -1,0 +1,67 @@
+@* Feature 036 (etapa 3, T313): una tabla en árbol (centros de costo, categorías, rubros) sobre SfTreeGrid. Las filas vienen planas y
+   cada una dice cuál es su padre (Id y Padre, los nombres de esas propiedades con nameof); la primera columna lleva el botón de abrir
+   y cerrar. Ordena y filtra como la tabla de datos; no pagina: se abre y se cierra. Mientras espera datos lleva el indicador puesto y
+   el error se dice arriba. Las columnas se declaran con ColumnaDeArbol; sus eventos ya van en TreeGridEvents.
+   Para árboles muy grandes con su propio recorrido de teclado (el plan de cuentas) se consulta antes: ArbolDeCuentas es HTML propio
+   porque el plan completo no cabe en una grilla. *@
+@typeparam TFila
+@attribute [CascadingTypeParameter(nameof(TFila))]
+
+<IndicadorDeCarga Cargando="@Cargando">
+    @if (Error is { Length: > 0 } error)
+    {
+        <div class="aviso aviso-error" role="alert">@error</div>
+    }
+    <div class="kit-arbol-datos">
+        <SfTreeGrid TValue="TFila" DataSource="@Filas" IdMapping="@Id" ParentIdMapping="@Padre" TreeColumnIndex="0"
+                    AllowSorting="true" AllowFiltering="@Filtrar" EnableCollapseAll="@Recogido" AllowSelection="true" EnableHover="true">
+            <TreeGridEvents TValue="TFila" RowSelected="@AlSeleccionarAsync" OnRecordDoubleClick="@AlDobleClicAsync" />
+            <TreeGridTemplates>
+                <EmptyRecordTemplate><span class="kit-sin-filas">@(Cargando ? "" : SinFilas)</span></EmptyRecordTemplate>
+            </TreeGridTemplates>
+            <TreeGridColumns>
+                @ChildContent
+            </TreeGridColumns>
+        </SfTreeGrid>
+    </div>
+</IndicadorDeCarga>
+
+@code {
+    /// <summary>Las filas, planas: cada una dice su padre.</summary>
+    [Parameter, EditorRequired] public IEnumerable<TFila>? Filas { get; set; }
+
+    /// <summary>La propiedad que identifica cada fila: <c>nameof(Fila.Id)</c>.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+    /// <summary>La propiedad con el identificador del padre (nula en las raíces): <c>nameof(Fila.PadreId)</c>.</summary>
+    [Parameter, EditorRequired] public string Padre { get; set; } = "";
+
+    /// <summary>Las columnas: componentes <see cref="ColumnaDeArbol{TFila}"/>. La primera lleva el botón de abrir y cerrar.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public bool Cargando { get; set; }
+
+    /// <summary>Lo que salió mal al traer las filas.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Lo que se dice cuando no hay filas.</summary>
+    [Parameter] public string SinFilas { get; set; } = "No hay nada que mostrar.";
+
+    /// <summary>La fila de filtros bajo los títulos.</summary>
+    [Parameter] public bool Filtrar { get; set; } = true;
+
+    /// <summary>Empieza con todas las ramas cerradas.</summary>
+    [Parameter] public bool Recogido { get; set; }
+
+    /// <summary>La fila elegida, con clic o con las flechas.</summary>
+    [Parameter] public EventCallback<TFila> AlElegir { get; set; }
+
+    /// <summary>Doble clic en una fila: abre su ficha o su detalle.</summary>
+    [Parameter] public EventCallback<TFila> AlAbrir { get; set; }
+
+    private Task AlSeleccionarAsync(RowSelectEventArgs<TFila> e) =>
+        AlElegir.HasDelegate && e.Data is { } fila ? AlElegir.InvokeAsync(fila) : Task.CompletedTask;
+
+    private Task AlDobleClicAsync(RecordDoubleClickEventArgs<TFila> e) =>
+        AlAbrir.HasDelegate && e.RowData is { } fila ? AlAbrir.InvokeAsync(fila) : Task.CompletedTask;
+}

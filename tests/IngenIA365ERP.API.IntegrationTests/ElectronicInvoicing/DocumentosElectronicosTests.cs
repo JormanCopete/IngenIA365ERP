@@ -149,7 +149,14 @@ public class DocumentosElectronicosTests(CentralIdentityApiFixture fx)
         resolucion.GetProperty("resolution").GetProperty("lastIssuedNumber").GetInt64().Should().Be(10, "nunca se numera fuera del rango");
 
         // (4) Mañana la resolución FX está vencida y la nota crédito de su factura sí sale: las notas no numeran con resolución.
+        // La caja abierta ayer ya no recibe ni devuelve pagos (2026-11-26): se descarta la factura que no se
+        // pudo numerar (la caja no cierra con ventas sin terminar), se cierra y se abre la de hoy, con efectivo para el reintegro.
+        await InventarioE2E.ExitoAsync(http, supervisor.Token, HttpMethod.Post, $"{Facturas}/{Id(once)}/discard", new { reason = "Resolución agotada" });
+        var sesionDeAyer = await EscenarioDeVentas.SesionAsync(http, supervisor.Token, esc.CajaElectronica);
         using var manana = fx.Despachador.Adelantar(TimeSpan.FromDays(1));
+        var cierre = await esc.Ventas.CerrarAsync(http, supervisor.Token, sesionDeAyer);
+        cierre.IsSuccessStatusCode.Should().BeTrue($"cerrar la caja de ayer: {await cierre.Content.ReadAsStringAsync()}");
+        await EscenarioDeVentas.AbrirAsync(http, supervisor.Token, esc.CajaElectronica, 200_000m + AmountDue(once)); // las facturas del ensayo son iguales
         var nota = await InventarioE2E.BorradorAsync(http, supervisor.Token, Notas, new
         {
             originDocumentPublicId = Id(deFx), reason = "Anulación de la factura de la resolución vencida", totalVoid = true, withReturn = true,

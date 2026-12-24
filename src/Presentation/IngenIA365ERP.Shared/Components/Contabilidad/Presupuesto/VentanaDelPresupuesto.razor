@@ -1,0 +1,101 @@
+@inject ContabilidadClient Contabilidad
+@inject INotificationService Notification
+@inject NavigationManager Navigation
+@implements IDisposable
+@* Feature 042: la ventana del presupuesto hecha con el kit, detrás del interruptor «presupuesto». Dibuja sobre EstadoDelPresupuesto, el mismo de la
+   versión de hoy. Los permisos deciden qué se ofrece: digitar (Manage), cargar (Import) y aprobar (Approve) son tres cosas distintas. *@
+<div class="pagina ventana-del-kit">
+    <div class="page-header">
+        <h1>Presupuesto</h1>
+        <div class="toolbar">
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Año" Obligatorio="true" Opciones="@Estado.Anios.Select(a => new OpcionDeLista<int>(a, a.ToString())).ToList()"
+                        Valor="@Estado.Anio" ValorChanged="@CambiarAnioAsync" />
+            <PermissionGate Required="Accounting.Budget.Configure">
+                <Boton Texto="Configurar" Icono="e-icons e-settings" AlPulsar="@(() => Navigation.NavigateTo("/contabilidad/presupuesto/configuracion"))" />
+            </PermissionGate>
+        </div>
+    </div>
+
+    <Pestanas Elegida="@_pestana" ElegidaChanged="@(p => _pestana = p)">
+        <Pestana Titulo="Resumen">
+            <ResumenDelPresupuesto Presupuesto="@Estado" AbrirInforme="@AbrirInformeAsync" />
+        </Pestana>
+        <Pestana Titulo="Elaborar" Aviso="@Estado.Sucio">
+            <ZonaDeTrabajo Trabajos="@([Estado.Carga, Estado.Guardado])"><ElaborarPresupuesto Estado="@Estado" AlCambiar="@StateHasChanged" /></ZonaDeTrabajo>
+        </Pestana>
+        <Pestana Titulo="Escenarios" Aviso="@_escenarios.Sucio">
+            <ZonaDeTrabajo Trabajos="@([_escenarios.Carga, _escenarios.Trabajo])"><EscenariosDelPresupuesto Estado="@_escenarios" /></ZonaDeTrabajo>
+        </Pestana>
+        <Pestana Titulo="Informes">
+            <InformesDelPresupuesto Estado="@_informes" Presupuesto="@Estado" Escenarios="@_escenarios" />
+        </Pestana>
+    </Pestanas>
+</div>
+
+<Dialogo @bind-Visible="_preguntar" Titulo="Hay cambios sin guardar" Tamano="TamanoDeDialogo.S">
+    <ChildContent><p>Hay cambios de @Estado.Anio sin guardar@(Estado.Sucio ? $" en {Estado.Cambios} filas del presupuesto" : " en el escenario abierto"). Si pasa a otro año se pierden.</p></ChildContent>
+    <Pie>
+        <Boton Texto="Seguir aquí" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => _preguntar = false)" />
+        <Boton Texto="Cambiar de año sin guardar" Variante="VarianteDeBoton.Peligro" AlPulsar="@(() => IrAlAnioAsync(_anioPedido))" />
+    </Pie>
+</Dialogo>
+
+@code {
+    private EstadoDeLosEscenarios _escenarios = default!;
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDelPresupuesto Estado { get; set; } = default!;
+    [Parameter] public int MesInicial { get; set; }
+    [Parameter] public bool EnInformes { get; set; }
+    /// <summary>El informe con que se entra (el enlace trae <c>vista</c>).</summary>
+    [Parameter] public string? InformeInicial { get; set; }
+
+    private int _pestana, _anioPedido;
+    private bool _preguntar;
+
+    private const int EnLosInformes = 3;
+    private EstadoDeLosInformes _informes = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Se entra por el resumen.
+        _pestana = EnInformes ? EnLosInformes : 0;
+        _escenarios = new(Contabilidad, Notification, Estado);
+        foreach (var trabajo in Trabajos) trabajo.Cambio += Repintar;
+        _informes = new(Contabilidad, Notification) { Anio = Estado.Anio };
+        if (MesInicial is >= 1 and <= 12) _informes.HastaMes = MesInicial;
+        if (!string.IsNullOrWhiteSpace(InformeInicial)) await _informes.CambiarVistaAsync(InformeInicial);
+    }
+
+    /// <summary>Lo que las pestañas hacen sobre el estado que comparten: al empezar y al terminar se repinta la ventana, con sus avisos y sus totales.</summary>
+    private EstadoDeCarga[] Trabajos => [Estado.Carga, Estado.Guardado, _escenarios.Carga, _escenarios.Trabajo];
+
+    private void Repintar() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        foreach (var trabajo in Trabajos) trabajo.Cambio -= Repintar;
+    }
+
+    private async Task AbrirInformeAsync(string vista)
+    {
+        _pestana = EnLosInformes;
+        await _informes.CambiarVistaAsync(vista);
+    }
+
+    private Task CambiarAnioAsync(int anio)
+    {
+        if (anio == Estado.Anio) return Task.CompletedTask;
+        _anioPedido = anio;
+        if (!Estado.Sucio && !_escenarios.Sucio) return IrAlAnioAsync(anio);
+        _preguntar = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task IrAlAnioAsync(int anio)
+    {
+        _preguntar = false;
+        Estado.Anio = _informes.Anio = anio;
+        await Estado.CargarAsync(null);
+        if (_informes.Tabla is not null) await _informes.ConsultarAsync();
+    }
+}

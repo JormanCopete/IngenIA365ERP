@@ -248,6 +248,14 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
     DbSet<BankStatementColumnMap> IApplicationDbContext.BankStatementColumnMaps => throw new NotImplementedException();
     DbSet<BankStatementLine> IApplicationDbContext.BankStatementLines => throw new NotImplementedException();
     public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
+    public DbSet<BudgetHistory> BudgetHistory => Set<BudgetHistory>();
+    public DbSet<BudgetScenario> BudgetScenarios => Set<BudgetScenario>();
+    public DbSet<BudgetScenarioLine> BudgetScenarioLines => Set<BudgetScenarioLine>();
+    public DbSet<BudgetAssumption> BudgetAssumptions => Set<BudgetAssumption>();
+    public DbSet<BudgetRule> BudgetRules => Set<BudgetRule>();
+    public DbSet<BudgetOwner> BudgetOwners => Set<BudgetOwner>();
+    public DbSet<BudgetNote> BudgetNotes => Set<BudgetNote>();
+    public DbSet<ReportView> ReportViews => Set<ReportView>();
     // Feature 009 E4: los satélites (certificados, formularios, exógena y activos) ya tienen handlers.
     public DbSet<WithholdingCertificate> WithholdingCertificates => Set<WithholdingCertificate>();
     public DbSet<WithholdingCertificateLine> WithholdingCertificateLines => Set<WithholdingCertificateLine>();

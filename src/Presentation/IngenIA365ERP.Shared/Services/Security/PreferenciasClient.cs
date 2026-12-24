@@ -36,6 +36,8 @@ public sealed class PreferenciasClient(
     /// <summary>2026-11-23: cómo imprime la caja el recibo al confirmarlo (<c>preguntar</c> | <c>tirilla</c> | <c>carta</c>).</summary>
     public const string ClaveImpresionReciboCaja = "recaudo.caja.impresion";
 
+    /// <summary>Feature 036 (T400): las ventanas que el usuario ve con la versión nueva en la cooperativa activa (JSON con los códigos).</summary>
+    public const string ClaveVentanasNuevas = "ui.ventanas-nuevas";
     /// <summary>Feature 037: las vistas guardadas del auxiliar por usuario y módulo.</summary>
     public const string ClaveVistasAuxiliarPorUsuario = "contabilidad.auxiliar-usuario-modulo.vistas";
 
@@ -238,6 +240,7 @@ public sealed record PreferenciasUsuarioRespuesta(
     string ImpresionReciboCaja = "preguntar",
     string BalanceDePruebaPresentacion = "debito-credito",
     IReadOnlyList<string>? ColumnasComprobantes = null,
+    IReadOnlyList<string>? VentanasNuevas = null,
     IReadOnlyList<VistaGuardadaDto>? VistasAuxiliarPorUsuario = null,
     bool LibroAuxiliarMovimientosPorCuenta = false,
     string LibroAuxiliarTamanoDeLetra = "normal",

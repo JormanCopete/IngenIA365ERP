@@ -1,0 +1,94 @@
+@inject ContabilidadClient Contabilidad
+@inject INotificationService Notification
+@inject NavigationManager Navigation
+@inject DescargaDeArchivos Descargas
+
+@* Feature 009 (US9), llevada al kit en la 042: la ejecución del presupuesto vigente. Va por /api/accounting/budgets/execution, que sólo exige
+   Budget.View. La usan las dos versiones de la ventana. *@
+<FiltrosDeInforme Modelo="@_filtros" Aplicar="@AplicarAsync" Ocupado="@_carga.Activa" MostrarFechas="false" MostrarCuenta="false" MostrarTercero="false"
+                  MostrarDocumentoCruce="false" MostrarComprobante="false" MostrarNivel="true" MostrarIncluirCierre="false">
+    <ControlesFijos>
+        <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Mes" Obligatorio="true" Opciones="@MesesDelPresupuesto.Opciones" @bind-Valor="_mes" />
+    </ControlesFijos>
+</FiltrosDeInforme>
+<div class="page-header">
+    <p class="texto-tenue">Ejecutado del mes y acumulado a @MesesDelPresupuesto.Corto(_mes - 1) de @Anio contra el presupuesto vigente; la última columna es el presupuesto inicial (versión 1). Un clic en la cuenta abre su libro auxiliar del mes.</p>
+    @if (_tabla is not null)
+    {
+        <PermissionGate Required="Accounting.Reports.Export">
+            <div class="toolbar">
+                @foreach (var (formato, nombre) in Formatos)
+                {
+                    <Boton Texto="@nombre" TextoOcupado="Descargando…" Icono="e-icons e-download" Deshabilitado="@_carga.Activa" AlPulsar="@(() => DescargarAsync(formato))" />
+                }
+            </div>
+        </PermissionGate>
+    }
+</div>
+<IndicadorDeCarga Cargando="@_carga.Activa">
+    <TablaDeReporte Tabla="@_tabla" FilasClicables="true" EsClicable="@(f => Nodo(f) is not null)" FilaElegida="@AbrirAuxiliarDelMes"
+                    TextoSinTabla="Elija el mes y pulse «Consultar»." TextoSinFilas="Sin presupuesto ni movimientos para este año." />
+</IndicadorDeCarga>
+
+@code {
+    private static readonly (string Formato, string Nombre)[] Formatos = [("xlsx", "Excel"), ("pdf", "PDF"), ("docx", "Word")];
+
+    [Parameter, EditorRequired] public int Anio { get; set; }
+
+    /// <summary>El mes con que se entra (el enlace trae <c>month</c>).</summary>
+    [Parameter] public int MesInicial { get; set; } = DateTime.Today.Month;
+
+    private readonly EstadoDeCarga _carga = new();
+    private FiltrosDeInformeModelo _filtros = new(), _aplicados = new();
+    private TablaReporteDto? _tabla;
+    private int _mes, _anioLeido;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_mes == 0)
+        {
+            _mes = MesInicial is >= 1 and <= 12 ? MesInicial : DateTime.Today.Month;
+            _filtros = FiltrosDeInformeModelo.DesdeQuery(new Uri(Navigation.Uri).Query);
+            _aplicados = _filtros.Copia();
+        }
+        if (_anioLeido != Anio) await ConsultarAsync();
+    }
+
+    private Task AplicarAsync(FiltrosDeInformeModelo f)
+    {
+        _aplicados = f;
+        return ConsultarAsync();
+    }
+
+    private string Query => FiltrosDeInformeModelo.Unir(_aplicados.ToQuery(), $"year={Anio}&month={_mes}");
+
+    private async Task ConsultarAsync()
+    {
+        _anioLeido = Anio;
+        using var carga = _carga.Iniciar();
+        var r = await Contabilidad.EjecucionPresupuestalAsync(Query);
+        _tabla = r.IsSuccess ? r.Value : null;
+        if (!r.IsSuccess) await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar la ejecución.");
+    }
+
+    private async Task DescargarAsync(string formato)
+    {
+        var r = await Contabilidad.DescargarEjecucionPresupuestalAsync(Query, formato);
+        if (r is { IsSuccess: true, Value: { } archivo }) await Descargas.GuardarAsync(archivo.Nombre, archivo.TipoContenido, archivo.Contenido);
+        else await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo exportar.");
+    }
+
+    private string? Nodo(FilaReporteDto fila) => _tabla is null ? null : TablaDeReporte.Oculto(_tabla, fila, "_nodo");
+
+    /// <summary>El libro auxiliar de la cuenta en el mes consultado, con la sucursal y el centro del filtro.</summary>
+    private void AbrirAuxiliarDelMes(FilaReporteDto fila)
+    {
+        if (Nodo(fila) is not { } nodo) return;
+        var f = new FiltrosDeInformeModelo
+        {
+            From = new DateOnly(Anio, _mes, 1), To = new DateOnly(Anio, _mes, DateTime.DaysInMonth(Anio, _mes)),
+            Branch = _aplicados.Branch, CostCenter = _aplicados.CostCenter,
+        };
+        Navigation.NavigateTo($"/contabilidad/libro-auxiliar?{FiltrosDeInformeModelo.Unir(f.ToQuery(), $"node={Uri.EscapeDataString(nodo)}")}");
+    }
+}
