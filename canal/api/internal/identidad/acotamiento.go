@@ -8,6 +8,7 @@ import (
 
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/contexto"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/db/gen"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/sobre"
 )
 
@@ -17,7 +18,7 @@ var ErrSinCooperativa = sobre.Nuevo(http.StatusConflict, "Canal.Cooperativa.SinE
 // Acotada (T071, FR-026, FR-028) envuelve las rutas de una cooperativa: exige sesión con cooperativa elegida y vuelve a
 // comprobar en el espejo, en cada petición, que la persona siga habilitada y el canal encendido. Si la cooperativa la
 // inhabilitó, la sesión pierde la cooperativa (no se cierra: las demás siguen disponibles) y responde 403. Pone en el
-// contexto la cooperativa y el PublicId de la persona en ella.
+// contexto la cooperativa, el PublicId de la persona en ella y las opciones que la cooperativa ofrece (feature 039).
 func (s *Servicio) Acotada(siguiente http.Handler) http.Handler {
 	return s.ConSesion(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -42,7 +43,12 @@ func (s *Servicio) Acotada(siguiente http.Handler) http.Handler {
 			return
 		}
 		ctx = contexto.ConCooperativa(ctx, contexto.Cooperativa{ID: *activa.CooperativaID, PublicID: h.TenantPublicID})
-		ctx = contexto.ConPersona(ctx, h.PersonPublicID)
+		ofrecidas, err := opciones.Leer(h.Options)
+		if err != nil {
+			s.fallo(w, r, "no se pudieron leer las opciones de la cooperativa", err)
+			return
+		}
+		ctx = contexto.ConOpciones(contexto.ConPersona(ctx, h.PersonPublicID), opciones.Codigos(ofrecidas))
 		siguiente.ServeHTTP(w, r.WithContext(ctx))
 	}))
 }

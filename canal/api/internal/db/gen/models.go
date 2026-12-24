@@ -193,6 +193,12 @@ type PendingConcept struct {
 	AttemptID  uuid.UUID
 }
 
+type PlatformOption struct {
+	Zone      string
+	Options   json.RawMessage
+	UpdatedAt time.Time
+}
+
 type PushSubscription struct {
 	ID         uuid.UUID
 	AccountID  uuid.UUID
@@ -245,6 +251,15 @@ type Tenant struct {
 	PaymentSessionMinutes int32
 	RequireOtpToPay       bool
 	DueReminderDays       int32
+	Options               []byte
+}
+
+type TenantLogo struct {
+	TenantID    uuid.UUID
+	Version     uuid.UUID
+	ContentType string
+	Bytes       []byte
+	UpdatedAt   time.Time
 }
 
 type WebauthnCeremony struct {

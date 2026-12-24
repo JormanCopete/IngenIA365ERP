@@ -22,6 +22,7 @@ public sealed class AuditoriaDelCanal(IServiceProvider servicios, ILogger<Audito
     public const string EventoReciboDescargado = "Channel.Receipt.Downloaded";
     public const string EventoHabilitacionCambiada = "Channel.Enablement.Changed";
     public const string EventoCredencialesEnviadas = "Channel.Destination.CredentialsSent";
+    public const string EventoOpcionesCambiadas = "Channel.Options.Changed";
     public const string EventoNovedadDeContactoLeida = "Channel.ContactUpdate.Read";
 
     /// <summary>Lecturas de datos de una persona que deben quedar registradas aunque no cambien nada.</summary>

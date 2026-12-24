@@ -12,17 +12,22 @@ ORDER BY e.enabled_at, e.tenant_id
 LIMIT 1;
 
 -- name: EnabledTenantsForDocument :many
--- Las cooperativas donde el documento está habilitado y el canal encendido (FR-025), por nombre.
-SELECT t.id, t.tenant_public_id, t.display_name, t.brand, t.support, t.inactivity_minutes, t.sms_enabled, e.person_public_id
+-- Las cooperativas donde el documento está habilitado y el canal encendido (FR-025): la última que usó, primero (feature 039, FR-006); las
+-- demás, por nombre.
+SELECT t.id, t.tenant_public_id, t.display_name, t.brand, t.support, t.inactivity_minutes, t.sms_enabled, t.options, l.version AS logo_version, e.person_public_id
 FROM enablements e
 JOIN tenants t ON t.id = e.tenant_id
+LEFT JOIN tenant_logos l ON l.tenant_id = t.id
 WHERE e.document_type = @document_type AND e.document_number = @document_number
   AND e.status = 'enabled' AND t.is_enabled
-ORDER BY t.display_name, t.id;
+ORDER BY (
+    SELECT max(s.last_activity_at) FROM sessions s JOIN accounts a ON a.id = s.account_id
+    WHERE s.tenant_id = t.id AND a.document_type = @document_type AND a.document_number = @document_number
+) DESC NULLS LAST, t.display_name, t.id;
 
 -- name: EnablementForSession :one
 -- La habilitación vigente de la cuenta en la cooperativa de la sesión (acotamiento, FR-026).
-SELECT e.person_public_id, t.tenant_public_id, t.inactivity_minutes
+SELECT e.person_public_id, t.tenant_public_id, t.inactivity_minutes, t.options
 FROM enablements e
 JOIN tenants t ON t.id = e.tenant_id
 WHERE e.tenant_id = @tenant_id AND e.document_type = @document_type AND e.document_number = @document_number

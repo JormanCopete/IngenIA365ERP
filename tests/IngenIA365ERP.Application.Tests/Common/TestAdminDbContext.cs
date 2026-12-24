@@ -40,6 +40,10 @@ public sealed class TestAdminDbContext : Microsoft.EntityFrameworkCore.DbContext
     public DbSet<IntegrationClient> IntegrationClients => Set<IntegrationClient>();
     public DbSet<IntegrationClientSecret> IntegrationClientSecrets => Set<IntegrationClientSecret>();
 
+    // --- Opciones de Cuenta365 (feature 039) ---
+    public DbSet<ChannelOptionAvailability> ChannelOptionAvailability => Set<ChannelOptionAvailability>();
+    public DbSet<ChannelPlatformOption> ChannelPlatformOptions => Set<ChannelPlatformOption>();
+
     public void DescartarCambios() => ChangeTracker.Clear();
 
     /// <summary>Como <c>AdminDbContext</c> (C68): los hechos de la central sólo se insertan.</summary>
@@ -82,6 +86,8 @@ public sealed class TestAdminDbContext : Microsoft.EntityFrameworkCore.DbContext
         modelBuilder.Entity<PlatformConnector>(b => b.Ignore("RowVersion"));
         modelBuilder.Entity<PlatformConnectorVersion>(b => b.Ignore("RowVersion"));
         modelBuilder.Entity<TenantConnector>(b => b.Ignore("RowVersion"));
+        modelBuilder.Entity<ChannelOptionAvailability>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<ChannelPlatformOption>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IntegrationClient>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IntegrationClientSecret>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
     }

@@ -346,6 +346,9 @@ public class CentralIdentityApiFixture : IAsyncLifetime
     /// <summary>Secreto TOTP del maestro, una vez inscrito. Lo usa <see cref="IniciarSesionMaestroAsync"/>.</summary>
     private string? _secretoMaestro;
 
+    /// <summary>El mismo secreto para los recorridos de navegador, que entran como el maestro por la pantalla. Nulo antes de su primer ingreso.</summary>
+    public string? SecretoDelMaestro => _secretoMaestro;
+
     /// <summary>
     /// Inicia sesión como maestro y devuelve su access token, recorriendo el
     /// segundo factor de verdad.

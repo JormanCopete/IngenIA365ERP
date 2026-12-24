@@ -160,7 +160,7 @@ var (
 	ErrCanalNoDisponible = sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Codigo.CanalNoDisponible",
 		"Ese medio no está disponible ahora. Elige el correo.")
 	ErrERPNoDisponible = sobre.Nuevo(http.StatusServiceUnavailable, "Canal.ERP.NoDisponible",
-		"Tu cooperativa no responde en este momento. Inténtalo de nuevo en unos minutos.")
+		"Tu entidad no responde en este momento. Inténtalo de nuevo en unos minutos.")
 	ErrEnvioFallido = sobre.Nuevo(http.StatusServiceUnavailable, "Canal.Codigo.EnvioFallido",
 		"No pudimos enviar el código. Inténtalo de nuevo en unos minutos.")
 	ErrPermisoVencido = sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Permiso.Vencido",

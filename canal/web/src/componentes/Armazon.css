@@ -4,9 +4,16 @@
   min-height: 100dvh;
 }
 
+/* En el teléfono la barra va fija abajo: el pie deja ver todo su texto por encima de ella. */
+.armazon--con-barra {
+  padding-bottom: calc(var(--alto-barra) + env(safe-area-inset-bottom));
+}
+
 .armazon__encabezado {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
   min-height: calc(var(--alto-control) + var(--espacio-4));
   padding: var(--espacio-2) var(--espacio-4);
   padding-top: max(var(--espacio-2), env(safe-area-inset-top));
@@ -24,10 +31,41 @@
   text-decoration: none;
 }
 
+/* El logo va sobre blanco: los de las entidades suelen venir para papel y se perderían en su propio color. */
 .marca__logo {
-  max-height: calc(var(--alto-control) - var(--espacio-2));
-  max-width: 9rem;
+  max-height: calc(var(--alto-control) - var(--espacio-1));
+  max-width: 7rem;
+  padding: var(--espacio-1);
+  border-radius: var(--radio-s);
+  background: var(--color-fondo-de-logo);
   object-fit: contain;
+}
+
+.simbolo__persona {
+  fill: var(--color-acento);
+}
+
+.armazon__cambiar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  min-height: var(--alto-control);
+  color: inherit;
+  font-size: var(--texto-s);
+}
+
+.armazon__sin-conexion {
+  padding: var(--espacio-2) var(--espacio-4);
+  background: var(--color-advertencia-fondo);
+  color: var(--color-advertencia);
+  font-weight: var(--peso-medio);
+  text-align: center;
+}
+
+.armazon__lema {
+  margin: var(--espacio-2) 0 0;
+  color: var(--color-texto-suave);
+  text-align: center;
 }
 
 .marca__nombre {
@@ -65,4 +103,26 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--alto-control);
+}
+
+@media (max-width: 30rem) {
+  .armazon__cambiar > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .armazon__cambiar {
+    justify-content: center;
+    min-width: var(--alto-control);
+  }
+}
+
+@media (min-width: 48rem) {
+  .armazon--con-barra {
+    padding-bottom: 0;
+  }
 }

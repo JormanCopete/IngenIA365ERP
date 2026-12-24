@@ -39,6 +39,7 @@ func TestIdentidad(t *testing.T) {
 	t.Run("vencimiento e intentos de los códigos", func(t *testing.T) { vencimientoDeCodigos(t, pool) })
 	t.Run("inactividad y máximo de 8 horas", func(t *testing.T) { inactividadYMaximo(t, pool) })
 	t.Run("selector con 0, 1 y 2 cooperativas y acotamiento", func(t *testing.T) { selectorYAcotamiento(t, pool) })
+	t.Run("la última entidad usada sale primero, con sus opciones y su logotipo", func(t *testing.T) { entidadesConOpciones(t, pool) })
 	t.Run("dispositivo nuevo y de confianza", func(t *testing.T) { dispositivoNuevo(t, pool) })
 	t.Run("recuperación de clave", func(t *testing.T) { recuperacion(t, pool) })
 	t.Run("cambio de contacto", func(t *testing.T) { cambioDeContacto(t, pool) })
@@ -148,7 +149,13 @@ func nuevoBanco(t *testing.T, pool *pgxpool.Pool, minimo time.Duration) *banco {
 	m.Manejar("GET /api/v1/prueba/acotada", s.Acotada(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		coop, _ := contexto.CooperativaDe(r.Context())
 		persona, _ := contexto.Persona(r.Context())
-		_ = json.NewEncoder(w).Encode(map[string]any{"tenant": coop.PublicID, "person": persona})
+		ofrece := []string{}
+		for _, o := range []string{"pay", "payments"} {
+			if contexto.TieneOpcion(r.Context(), o) {
+				ofrece = append(ofrece, o)
+			}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"tenant": coop.PublicID, "person": persona, "options": ofrece})
 	})))
 	ip := fmt.Sprintf("203.0.113.%d", numeroDePrueba.Add(1)%250)
 	b.h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -582,6 +589,97 @@ func selectorYAcotamiento(t *testing.T, pool *pgxpool.Pool) {
 	}
 	if r := b.pedir("GET", "/api/v1/me", nil); r.estado != 200 {
 		t.Errorf("la inhabilitación no impide el ingreso: %d", r.estado)
+	}
+}
+
+// Feature 039 (FR-005, FR-006, FR-013, FR-015): el orden, las opciones y el logotipo de cada entidad, y lo que la ruta ve de ellas.
+func entidadesConOpciones(t *testing.T, pool *pgxpool.Pool) {
+	b := nuevoBanco(t, pool, time.Millisecond)
+	alfa, beta, gama := b.cooperativa("Alfa Entidad"), b.cooperativa("Beta Entidad"), b.cooperativa("Gama Entidad")
+	doc, p := documentoNuevo(), uuid.New()
+	b.habilitar(alfa, doc, p, time.Now().Add(-3*time.Hour), "enabled")
+	b.habilitar(beta, doc, uuid.New(), time.Now().Add(-2*time.Hour), "enabled")
+	b.habilitar(gama, doc, uuid.New(), time.Now().Add(-time.Hour), "enabled")
+	b.erp.poner(p, "opciones@correo.test", "")
+	b.activar(doc, "opciones@correo.test", "Cafetal2026x")
+	poner := func(c gen.Tenant, opciones string) {
+		if _, err := pool.Exec(context.Background(), "UPDATE tenants SET options = $2 WHERE id = $1", c.ID, opciones); err != nil {
+			t.Fatal(err)
+		}
+	}
+	poner(beta, `[{"code":"payments","kind":"System","name":"Historial","icon":"receipt","quick":true},{"code":"c-1","kind":"Page","name":"Horarios","icon":"clock","quick":false,"content":"De 8 a 5"}]`)
+	poner(gama, `[]`)
+	version := uuid.New()
+	if err := b.q.UpsertTenantLogo(context.Background(), gen.UpsertTenantLogoParams{TenantID: beta.ID, Version: version, ContentType: "image/png", Bytes: []byte("x")}); err != nil {
+		t.Fatal(err)
+	}
+
+	entidades := func() []map[string]any {
+		r := []map[string]any{}
+		for _, e := range b.pedir("GET", "/api/v1/me", nil).cuerpo["tenants"].([]any) {
+			r = append(r, e.(map[string]any))
+		}
+		return r
+	}
+	nombres := func() string {
+		r := []string{}
+		for _, e := range entidades() {
+			r = append(r, e["displayName"].(string))
+		}
+		return strings.Join(r, ",")
+	}
+	if n := nombres(); n != "Alfa Entidad,Beta Entidad,Gama Entidad" {
+		t.Errorf("sin haber usado ninguna, por nombre: %s", n)
+	}
+	lista := entidades()
+	if o := lista[0]["options"].([]any); len(o) != 6 {
+		t.Errorf("un ERP anterior deja las seis de siempre: %v", o)
+	}
+	if o := lista[2]["options"].([]any); len(o) != 0 {
+		t.Errorf("todo apagado es una lista vacía: %v", o)
+	}
+	if marca := lista[0]["brand"].(map[string]any); marca["logoUrl"] != nil || marca["primary"] != "#123456" {
+		t.Errorf("marca sin logotipo: %v", marca)
+	}
+
+	// Sin beta elegida, sus opciones no abren nada: el contexto las lleva sólo de la entidad de la sesión.
+	r := b.pedir("POST", "/api/v1/session/tenant", map[string]any{"tenantPublicId": beta.TenantPublicID})
+	if r.estado != 200 {
+		t.Fatalf("elegir: %s", r.crudo)
+	}
+	elegida := r.cuerpo["tenant"].(map[string]any)
+	if u := elegida["brand"].(map[string]any)["logoUrl"]; u != "/api/v1/brand/"+beta.TenantPublicID.String()+"/logo?v="+version.String() {
+		t.Errorf("logotipo: %v", u)
+	}
+	opciones := elegida["options"].([]any)
+	if len(opciones) != 2 || opciones[0].(map[string]any)["name"] != "Historial" || opciones[1].(map[string]any)["content"] != nil {
+		t.Errorf("opciones de la elegida, sin el texto de las páginas: %v", opciones)
+	}
+	if n := nombres(); n != "Beta Entidad,Alfa Entidad,Gama Entidad" {
+		t.Errorf("la última usada, primero: %s", n)
+	}
+	ofrece := func() []any {
+		v, _ := b.pedir("GET", "/api/v1/prueba/acotada", nil).cuerpo["options"].([]any)
+		return v
+	}
+	if o := ofrece(); len(o) != 1 || o[0] != "payments" {
+		t.Errorf("la ruta ve las opciones de la entidad elegida: %v", o)
+	}
+	if r := b.pedir("POST", "/api/v1/payments/otp", map[string]any{}); r.codigo() != "Canal.Opcion.NoDisponible" {
+		t.Errorf("el código de pago exige poder pagar: %d %s", r.estado, r.crudo)
+	}
+
+	// Un cambio de la entidad vale en la siguiente petición, sin volver a ingresar.
+	poner(beta, `[]`)
+	if o := ofrece(); len(o) != 0 {
+		t.Errorf("apagadas en caliente: %v", o)
+	}
+	b.reloj.avanzar(time.Minute)
+	if r := b.pedir("POST", "/api/v1/session/tenant", map[string]any{"tenantPublicId": gama.TenantPublicID}); r.estado != 200 {
+		t.Fatalf("elegir otra: %s", r.crudo)
+	}
+	if n := nombres(); !strings.HasPrefix(n, "Gama Entidad,") {
+		t.Errorf("al cambiar de entidad, la nueva queda primero: %s", n)
 	}
 }
 

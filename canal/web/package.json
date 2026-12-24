@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "PWA del canal digital del asociado (feature 021). El mismo build se embebe en el servicio Go y se empaqueta en la app MAUI.",
+  "description": "PWA de Cuenta365, el canal digital del asociado (features 021 y 039). El mismo build se embebe en el servicio Go y se empaqueta en la app MAUI.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

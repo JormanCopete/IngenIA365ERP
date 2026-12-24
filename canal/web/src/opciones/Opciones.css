@@ -1,0 +1,186 @@
+.icono {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------------------------------------- cuadros -- */
+
+.cuadros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cuadros > li {
+  display: flex;
+}
+
+.cuadro {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espacio-3);
+  padding: var(--espacio-4);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color var(--duracion-corta), box-shadow var(--duracion-corta);
+}
+
+.cuadro:hover {
+  border-color: var(--color-enlace);
+  box-shadow: var(--sombra-1);
+}
+
+/* El ícono va sobre el color de la entidad con el texto de contraste que calcula aplicarMarca: se ve con cualquier marca. */
+.cuadro__icono {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radio-m);
+  background: var(--color-primario);
+  color: var(--color-sobre-primario);
+}
+
+.cuadro__nombre {
+  font-weight: var(--peso-medio);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* -------------------------------------------------------------------------------------------- renglones -- */
+
+.renglones {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-l);
+  background: var(--color-superficie);
+  list-style: none;
+  overflow: hidden;
+}
+
+.renglones > li + li {
+  border-top: 1px solid var(--color-borde);
+}
+
+.renglon {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  width: 100%;
+  min-height: calc(var(--alto-control) + var(--espacio-2));
+  padding: var(--espacio-2) var(--espacio-4);
+  border: 0;
+  background: transparent;
+  color: var(--color-texto);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.renglon:hover {
+  background: var(--color-superficie-alterna);
+}
+
+.renglon:focus-visible {
+  outline-offset: -3px;
+}
+
+.renglon__nombre {
+  flex: 1;
+}
+
+.renglon__nota {
+  color: var(--color-texto-suave);
+  font-size: var(--texto-s);
+}
+
+/* ------------------------------------------------------------------------------------------------ barra -- */
+
+.barra {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--capa-barra);
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--color-borde);
+  background: var(--color-superficie);
+}
+
+.barra__opcion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-1);
+  min-height: var(--alto-barra);
+  padding: var(--espacio-1);
+  border: 0;
+  border-top: 3px solid transparent;
+  background: transparent;
+  color: var(--color-texto-suave);
+  font: inherit;
+  font-size: var(--texto-xs);
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.barra__opcion > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.barra__opcion:focus-visible {
+  outline-offset: -3px;
+}
+
+.barra__opcion[aria-current='page'] {
+  border-top-color: var(--color-primario);
+  color: var(--color-texto);
+  font-weight: var(--peso-fuerte);
+}
+
+@media (min-width: 48rem) {
+  .barra {
+    position: static;
+    display: flex;
+    justify-content: center;
+    gap: var(--espacio-2);
+    padding: 0 var(--espacio-4);
+    border-top: 0;
+    border-bottom: 1px solid var(--color-borde);
+  }
+
+  .barra__opcion {
+    flex-direction: row;
+    gap: var(--espacio-2);
+    min-height: calc(var(--alto-control) + var(--espacio-1));
+    padding: 0 var(--espacio-3);
+    border-top: 0;
+    border-bottom: 3px solid transparent;
+    font-size: var(--texto-s);
+  }
+
+  .barra__opcion[aria-current='page'] {
+    border-bottom-color: var(--color-primario);
+  }
+}

@@ -89,8 +89,8 @@ public sealed class ClienteDelCanal : ICanalSatelite, IDisposable
     public Task<Result<MetricasDelCanalDto>> MetricasAsync(Guid cooperativa, DateOnly desde, DateOnly hasta, CancellationToken ct) =>
         EnviarAsync<MetricasDelCanalDto>(cooperativa, HttpMethod.Get, $"/internal/v1/tenants/{cooperativa}/metrics?from={desde:yyyy-MM-dd}&to={hasta:yyyy-MM-dd}", null, ct);
 
-    public async Task<Result> SincronizarAsync(Guid cooperativa, CancellationToken ct) =>
-        await EnviarAsync<object?>(cooperativa, HttpMethod.Post, $"/internal/v1/tenants/{cooperativa}/sync", new { }, ct);
+    public async Task<Result> SincronizarAsync(Guid cooperativa, CancellationToken ct, bool configuracion = false) =>
+        await EnviarAsync<object?>(cooperativa, HttpMethod.Post, $"/internal/v1/tenants/{cooperativa}/sync", new { directory = configuracion }, ct);
 
     private async Task<Result<T>> EnviarAsync<T>(Guid cooperativa, HttpMethod metodo, string ruta, object? cuerpo, CancellationToken ct)
     {

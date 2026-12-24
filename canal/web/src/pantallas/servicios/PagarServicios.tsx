@@ -71,7 +71,7 @@ export function PagarServicios() {
   return (
     <section className="pagina">
       <p>
-        <Link to="/cooperativa">← Mis productos</Link>
+        <Link to="/cooperativa">← Inicio</Link>
       </p>
       <h1>{paso === 'armar' ? 'Pagar servicios del vehículo' : 'Confirma tu pago'}</h1>
       <IndicadorDeCarga cargando={consulta.isFetching} texto="Consultando los servicios…">
@@ -79,7 +79,7 @@ export function PagarServicios() {
           <NoDisponible error={consulta.error} reintentar={() => void consulta.refetch()} />
         ) : !catalogo ? null : ofrecidos.length === 0 || !catalogo.destino ? (
           <div className="tarjeta">
-            <p>{elegida?.displayName ?? 'Tu cooperativa'} no tiene servicios del vehículo para pagar en línea.</p>
+            <p>{elegida?.displayName ?? 'Tu entidad'} no tiene servicios del vehículo para pagar en línea.</p>
           </div>
         ) : paso === 'armar' ? (
           <>
@@ -107,7 +107,7 @@ export function PagarServicios() {
               </Campo>
               <Campo
                 etiqueta={elegido?.tipo === 'Recaudo' ? 'Vehículo (opcional)' : 'Vehículo'}
-                ayuda={vehiculos.length === 0 ? 'No tienes vehículos a tu nombre en la cooperativa.' : undefined}
+                ayuda={vehiculos.length === 0 ? 'No tienes vehículos a tu nombre en la entidad.' : undefined}
               >
                 {(p) => (
                   <select className="campo__entrada" {...p} value={vehiculo} onChange={(e) => setVehiculo(e.target.value)}>

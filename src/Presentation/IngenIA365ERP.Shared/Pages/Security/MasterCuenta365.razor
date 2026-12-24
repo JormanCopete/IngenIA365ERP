@@ -1,0 +1,31 @@
+@page "/saas/cuenta365"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Canal
+@using IngenIA365ERP.Shared.Services.Security
+@inject PermisosDelUsuario Permisos
+
+@* Feature 039 (T026; FR-014, FR-018, FR-078): lo que decide la plataforma de Cuenta365. La API lo exige del maestro con segundo factor; aquí
+   sólo se evita mostrar una pantalla que no va a responder. *@
+<PageTitle>Cuenta365 por cooperativa</PageTitle>
+
+<div class="pagina">
+    <div class="page-header"><h1>Cuenta365</h1></div>
+    @if (_esMaestro == true)
+    {
+        <Pestanas @bind-Elegida="_pestana">
+            <Pestana Titulo="Opciones por cooperativa"><DisponibilidadDeOpciones /></Pestana>
+            <Pestana Titulo="Zonas pública y personal"><ZonasDeLaPlataforma /></Pestana>
+        </Pestanas>
+    }
+    else if (_esMaestro == false)
+    {
+        <p class="texto-tenue">Sólo el administrador de la plataforma decide qué opciones de Cuenta365 tiene cada cooperativa.</p>
+    }
+</div>
+
+@code {
+    private bool? _esMaestro;
+    private int _pestana;
+
+    protected override async Task OnInitializedAsync() => _esMaestro = (await Permisos.ObtenerAsync()).EsMaestro;
+}

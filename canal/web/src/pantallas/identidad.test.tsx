@@ -48,7 +48,7 @@ describe('identidad del asociado (US2)', () => {
     fireEvent.click(screen.getByLabelText(/acepto política de tratamiento de datos/i))
     fireEvent.click(activar)
 
-    expect(await screen.findByRole('heading', { name: '¿Con qué cooperativa quieres continuar?' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '¿Con qué entidad quieres continuar?' })).toBeInTheDocument()
     const completar = api.llamadas.find((l) => l.ruta === '/activation/complete')
     expect(completar?.cuerpo).toEqual({
       activationToken: 'permiso', password: 'Cafetal2026x',
@@ -86,7 +86,7 @@ describe('identidad del asociado (US2)', () => {
     escribir('Código', '654321')
     fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }))
 
-    await screen.findByRole('heading', { name: '¿Con qué cooperativa quieres continuar?' })
+    await screen.findByRole('heading', { name: '¿Con qué entidad quieres continuar?' })
     expect(api.llamadas.find((l) => l.ruta === '/auth/login/verify')?.cuerpo).toEqual({ challengeId: 'd2', code: '654321', trustDevice: true })
   })
 

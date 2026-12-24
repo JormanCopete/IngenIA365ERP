@@ -225,7 +225,7 @@ export function ContactoDeSoporte({ soporte }: { soporte: Soporte | undefined })
   if (!soporte?.phone && !soporte?.email) return null
   return (
     <p>
-      Si tienes dudas, comunícate con tu cooperativa
+      Si tienes dudas, comunícate con tu entidad
       {soporte.phone ? ` al ${soporte.phone}` : ''}
       {soporte.phone && soporte.email ? ' o' : ''}
       {soporte.email ? ` a ${soporte.email}` : ''}

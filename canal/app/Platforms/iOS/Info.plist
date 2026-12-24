@@ -20,7 +20,7 @@
 	<key>XSAppIconAssets</key>
 	<string>Assets.xcassets/appicon.appiconset</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Usamos Face ID para que entres al canal sin escribir tu clave en este teléfono.</string>
+	<string>Usamos Face ID para que entres a Cuenta365 sin escribir tu clave en este teléfono.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

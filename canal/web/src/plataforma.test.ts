@@ -157,6 +157,8 @@ describe('plataforma app', () => {
       resultado: 'returned',
       url: 'https://canal.example/pagos/1/retorno',
     })
+    await app.abrirEnlace('https://entidad.example/inicio')
+    await expect(app.abrirEnlace('http://entidad.example')).rejects.toThrow(/no es segura/)
     await expect(app.tokenPush()).resolves.toBe('token-fcm')
     await app.abrirDocumento('JVBERi0=', 'comprobante.pdf', 'application/pdf')
 
@@ -167,6 +169,7 @@ describe('plataforma app', () => {
       ['BorrarCredencial', []],
       ['BiometriaDisponible', []],
       ['AbrirPasarela', ['https://pasarela.example/1', 'https://canal.example/pagos/1/retorno']],
+      ['AbrirEnlace', ['https://entidad.example/inicio']],
       ['TokenPush', []],
       ['AbrirDocumento', ['JVBERi0=', 'comprobante.pdf', 'application/pdf']],
     ])

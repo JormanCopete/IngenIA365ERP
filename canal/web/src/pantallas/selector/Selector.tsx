@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { AvisoDeError } from '../../componentes/Formulario'
 import { IndicadorDeCarga } from '../../componentes/IndicadorDeCarga'
 import { sesion, type CooperativaDelAsociado } from '../../servicios/identidad'
-import { esColorValido } from '../../marca/aplicarMarca'
-import { CLAVE_PERFIL, rutaDeRegreso, usePerfil, useSalir } from '../../sesion/sesion'
+import { esColorValido, logoValido } from '../../marca/aplicarMarca'
+import { CLAVE_PERFIL, rutaDeRegreso, usePerfil } from '../../sesion/sesion'
 import './Selector.css'
 
 /**
- * T075 (FR-025): con qué cooperativa continuar. Con una sola entra directo; sin ninguna, lo dice y deja salir o ver el
- * perfil. Se puede volver aquí para cambiar de cooperativa sin volver a ingresar.
+ * T075 (FR-025; 039 US1): con qué entidad continuar, la última que usó de primera. Con una sola entra directo; sin ninguna, sigue a la zona
+ * personal. Se puede volver aquí para cambiar de entidad sin volver a ingresar.
  */
 export function Selector() {
   const { data } = usePerfil()
@@ -18,7 +18,6 @@ export function Selector() {
   const volver = rutaDeRegreso(parametros.get('volver'))
   const navegar = useNavigate()
   const clienteDeConsultas = useQueryClient()
-  const salir = useSalir()
   const [eligiendo, setEligiendo] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
   const automatico = useRef(false)
@@ -51,27 +50,17 @@ export function Selector() {
   }, [unica, data?.tenant])
 
   if (cooperativas.length === 0) {
-    return (
-      <section className="pagina">
-        <h1>No tienes entidades activas</h1>
-        <p className="pagina__texto-suave">
-          Ninguna cooperativa te tiene habilitado en el canal en este momento. Si crees que es un error, comunícate con tu
-          cooperativa.
-        </p>
-        <p className="fila-de-botones">
-          <Link to="/perfil">Ver mi perfil</Link>
-          <button type="button" className="boton boton--secundario" onClick={() => void salir('salida')}>Salir</button>
-        </p>
-      </section>
-    )
+    return <Navigate to="/personal" replace />
   }
 
   return (
     <section className="pagina">
-      <h1>¿Con qué cooperativa quieres continuar?</h1>
+      <h1>¿Con qué entidad quieres continuar?</h1>
       <IndicadorDeCarga cargando={eligiendo !== null} texto="Entrando…">
         <ul className="lista-simple selector">
-          {cooperativas.map((c) => (
+          {cooperativas.map((c) => {
+            const logo = logoValido(c.brand.logoUrl)
+            return (
             <li key={c.tenantPublicId}>
               <button
                 type="button"
@@ -81,12 +70,13 @@ export function Selector() {
                 disabled={eligiendo !== null}
                 onClick={() => void elegir(c)}
               >
-                {c.brand.logoUrl?.startsWith('https://') && <img className="selector__logo" src={c.brand.logoUrl} alt="" />}
+                {logo && <img className="selector__logo" src={logo} alt="" />}
                 <span className="selector__nombre">{c.displayName}</span>
                 {data?.tenant === c.tenantPublicId && <span className="selector__actual">Actual</span>}
               </button>
             </li>
-          ))}
+            )
+          })}
         </ul>
       </IndicadorDeCarga>
       <AvisoDeError error={error} />

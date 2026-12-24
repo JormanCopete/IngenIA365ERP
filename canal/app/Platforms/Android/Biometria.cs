@@ -29,7 +29,7 @@ public sealed partial class Biometria
         if (!OperatingSystem.IsAndroidVersionAtLeast(29) || Platform.CurrentActivity is not { } actividad) return Task.FromResult(false);
         var resultado = new TaskCompletionSource<bool>();
         var dialogo = new BiometricPrompt.Builder(actividad)
-            .SetTitle("Canal del asociado")
+            .SetTitle("Cuenta365")
             .SetSubtitle(motivo)
             .SetNegativeButton("Usar mi clave", actividad.MainExecutor!, new Cancelar(resultado))
             .Build();

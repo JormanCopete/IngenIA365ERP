@@ -53,8 +53,8 @@ export function AvisoDeActualizacion() {
     <div className="aviso-de-actualizacion" role="status" aria-live="polite">
       <p className="aviso-de-actualizacion__texto">
         {falloAlActualizar
-          ? 'No pudimos actualizar. Cierra el canal, ábrelo de nuevo y tendrás la versión nueva.'
-          : 'Hay una versión nueva del canal.'}
+          ? 'No pudimos actualizar. Cierra Cuenta365, ábrela de nuevo y tendrás la versión nueva.'
+          : 'Hay una versión nueva de Cuenta365.'}
       </p>
       <div className="aviso-de-actualizacion__acciones">
         <button type="button" className="boton boton--primario" onClick={actualizar} disabled={actualizando}>
