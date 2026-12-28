@@ -66,6 +66,7 @@
                         </tbody>
                     </table>
                 </div>
+                <RolesSugeridosDeCartera Requisitos="@e.Requirements" AlCrear="@CargarAsync" />
                 @if (e.Warnings.Count > 0)
                 {
                     <h4>Avisos que no bloquean</h4>
