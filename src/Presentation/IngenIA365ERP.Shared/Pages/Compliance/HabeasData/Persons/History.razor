@@ -37,7 +37,7 @@
                 <p class="muted">
                     Estado actual:
                     <strong>@(_items[0].Action == "Accepted" ? "Consentimiento vigente" : "Revocado")</strong>
-                    (desde @_items[0].ActionAt.ToString("yyyy-MM-dd HH:mm"))
+                    (desde @FechaDeAutorizacion.ConHora(_items[0].ActionAt))
                 </p>
 
                 <table class="data-grid">
@@ -48,7 +48,7 @@
                         @foreach (var h in _items)
                         {
                             <tr>
-                                <td>@h.ActionAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@FechaDeAutorizacion.ConHora(h.ActionAt)</td>
                                 <td>
                                     <span style="color: @(h.Action == "Accepted" ? "var(--exito-texto)" : "var(--peligro-texto)");">
                                         @h.Action
