@@ -37,10 +37,17 @@
 
     public async Task ActualizarAsync()
     {
+        // Se pinta solo al terminar, por cualquier salida y con el indicador ya apagado: el inicio lo llama por referencia y no lo vuelve a
+        // pintar (036, 2026-12-16: los pendientes quedaban bajo «Cargando…»).
+        try { await LeerAsync(); }
+        finally { StateHasChanged(); }
+    }
+
+    private async Task LeerAsync()
+    {
         using var carga = _carga.Iniciar();
         var r = await Tablero.PendientesAsync();
         _pendientes = r.IsSuccess ? r.Value ?? [] : [];
         _error = r.IsSuccess ? null : "No se pudieron leer los pendientes.";
-        StateHasChanged();
     }
 }
