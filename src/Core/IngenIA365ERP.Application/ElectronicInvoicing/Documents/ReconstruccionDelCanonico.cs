@@ -39,7 +39,11 @@ public sealed class ReconstruccionDelCanonico(
             ? await db.ElectronicDocuments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == c, ct)
             : null);
 
-        return await constructor.ConstruirAsync(entrada.Value, NumeracionDe(configuracion, resolucion, documento.Prefix, documento.Consecutive,
+        // La fecha fiscal que puso una corrección es de la versión vigente; las anteriores salieron con la de la operación.
+        var vigente = documento.CurrentVersionId is null || documento.CurrentVersionId == version.Id;
+        var aLaFecha = vigente ? FechaFiscalDelDocumento.Aplicar(entrada.Value, documento) : entrada.Value;
+
+        return await constructor.ConstruirAsync(aLaFecha, NumeracionDe(configuracion, resolucion, documento.Prefix, documento.Consecutive,
             documento.ContingencyType == ContingencyType.Issuer03, corregido), ct);
     }
 
