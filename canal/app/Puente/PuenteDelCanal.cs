@@ -11,14 +11,13 @@ public sealed class PuenteDelCanal(IBiometria biometria)
     /// <summary>La clave de la credencial del dispositivo de confianza en el almacén seguro.</summary>
     public const string ClaveDeCredencial = "canal.credencial-del-dispositivo";
 
+    /// <summary>Feature 039: la sesión que la persona pidió dejar abierta en este teléfono.</summary>
+    public const string ClaveDeSesion = "canal.sesion-abierta";
+
     public InfoDeLaPlataforma Plataforma() =>
         new(DeviceInfo.Platform == DevicePlatform.iOS ? "ios" : "android", DeviceInfo.VersionString, AppInfo.VersionString);
 
-    public async Task GuardarCredencial(string valor)
-    {
-        if (string.IsNullOrWhiteSpace(valor) || valor.Length > 512) throw new ArgumentException("La credencial no tiene la forma esperada.", nameof(valor));
-        await SecureStorage.Default.SetAsync(ClaveDeCredencial, valor);
-    }
+    public Task GuardarCredencial(string valor) => GuardarSecreto(ClaveDeCredencial, valor);
 
     /// <summary>Pide la biometría y, si pasa, devuelve la credencial guardada; nulo si se cancela, falla o no hay.</summary>
     public async Task<string?> LeerCredencialConBiometria(string motivo)
@@ -31,6 +30,26 @@ public sealed class PuenteDelCanal(IBiometria biometria)
     public Task BorrarCredencial()
     {
         SecureStorage.Default.Remove(ClaveDeCredencial);
+        return Task.CompletedTask;
+    }
+
+    public Task GuardarSesion(string valor) => GuardarSecreto(ClaveDeSesion, valor);
+
+    /// <summary>
+    /// La sesión guardada, para abrir la app sin escribir la clave. Si el teléfono tiene huella o rostro los pide antes; si no, la devuelve:
+    /// pasados los minutos de inactividad esa sesión sólo abre lo personal, y el servicio pide la clave para ver una entidad o pagar. Nulo si no
+    /// hay o si la persona cancela.
+    /// </summary>
+    public async Task<string?> LeerSesion(string motivo)
+    {
+        var guardada = await SecureStorage.Default.GetAsync(ClaveDeSesion);
+        if (guardada is null || !(await biometria.DisponibleAsync()).Disponible) return guardada;
+        return await biometria.AutenticarAsync(string.IsNullOrWhiteSpace(motivo) ? "Confirma que eres tú" : motivo) ? guardada : null;
+    }
+
+    public Task BorrarSesion()
+    {
+        SecureStorage.Default.Remove(ClaveDeSesion);
         return Task.CompletedTask;
     }
 
@@ -72,13 +91,19 @@ public sealed class PuenteDelCanal(IBiometria biometria)
     /// <summary>El token de FCM del teléfono para <c>POST /devices/push-token</c>; nulo sin Firebase o sin permiso.</summary>
     public Task<string?> TokenPush() => Notificaciones.TokenAsync();
 
-    /// <summary>Guarda o comparte un documento (el comprobante o un extracto en PDF) con la hoja del sistema.</summary>
+    /// <summary>Guarda o comparte un documento (el comprobante o un extracto en PDF, las finanzas en Excel) con la hoja del sistema.</summary>
     public async Task AbrirDocumento(string bytesBase64, string nombre, string tipo)
     {
         var bytes = Convert.FromBase64String(bytesBase64);
         var archivo = Path.Combine(FileSystem.CacheDirectory, Path.GetFileName(string.IsNullOrWhiteSpace(nombre) ? "documento.pdf" : nombre));
         await File.WriteAllBytesAsync(archivo, bytes);
         await Share.Default.RequestAsync(new ShareFileRequest { Title = Path.GetFileName(archivo), File = new ShareFile(archivo, tipo) });
+    }
+
+    private static async Task GuardarSecreto(string clave, string valor)
+    {
+        if (string.IsNullOrWhiteSpace(valor) || valor.Length > 512) throw new ArgumentException("Lo que se guarda no tiene la forma esperada.", nameof(valor));
+        await SecureStorage.Default.SetAsync(clave, valor);
     }
 }
 

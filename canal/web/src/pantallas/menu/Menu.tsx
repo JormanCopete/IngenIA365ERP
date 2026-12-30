@@ -35,6 +35,14 @@ export function Menu() {
       )}
       <h2>Tu cuenta</h2>
       <ul className="renglones">
+        {!entidad && (data?.tenants.length ?? 0) > 0 && (
+          <li>
+            <Link to="/cooperativa" className="renglon">
+              <Icono nombre="building" />
+              <span className="renglon__nombre">Ir a mi entidad</span>
+            </Link>
+          </li>
+        )}
         <li>
           <Link to="/perfil" className="renglon">
             <Icono nombre="person" />

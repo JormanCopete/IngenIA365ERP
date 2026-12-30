@@ -1,24 +1,26 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from 'react-router'
-import { AvisoDeError, Campo, CamposDeDocumento, PasosDeCodigo } from '../../componentes/Formulario'
+import { AvisoDeError, Campo, CamposDeIdentificacion, PasosDeCodigo } from '../../componentes/Formulario'
 import { IndicadorDeCarga } from '../../componentes/IndicadorDeCarga'
 import { recuperacion, type RespuestaDeInicio } from '../../servicios/identidad'
-import { esquemaClaveNueva, esquemaDocumento, type DatosDeClaveNueva, type DatosDeDocumento } from '../../servicios/validaciones'
+import {
+  esquemaClaveNueva, esquemaIdentificacion, IDENTIFICACION_VACIA, identificacionDe, type DatosDeClaveNueva, type DatosDeIdentificacion,
+} from '../../servicios/validaciones'
 
-type Paso = { tipo: 'documento' } | { tipo: 'codigo'; inicio: RespuestaDeInicio } | { tipo: 'clave'; permiso: string } | { tipo: 'listo' }
+type Paso = { tipo: 'cuenta' } | { tipo: 'codigo'; inicio: RespuestaDeInicio } | { tipo: 'clave'; permiso: string } | { tipo: 'listo' }
 
 /**
  * T074 (FR-023): recuperar la clave con un código a los datos de contacto de la cuenta del canal. No abre sesión: al
  * terminar, la persona ingresa con la clave nueva y todas sus sesiones abiertas se cierran.
  */
 export function Recuperar() {
-  const [paso, setPaso] = useState<Paso>({ tipo: 'documento' })
+  const [paso, setPaso] = useState<Paso>({ tipo: 'cuenta' })
   return (
     <section className="pagina">
       <h1>Recupera tu clave</h1>
-      {paso.tipo === 'documento' && <PasoDocumento alIniciar={(inicio) => setPaso({ tipo: 'codigo', inicio })} />}
+      {paso.tipo === 'cuenta' && <PasoCuenta alIniciar={(inicio) => setPaso({ tipo: 'codigo', inicio })} />}
       {paso.tipo === 'codigo' && (
         <PasosDeCodigo
           canales={paso.inicio.channels}
@@ -47,16 +49,17 @@ export function Recuperar() {
   )
 }
 
-function PasoDocumento({ alIniciar }: { alIniciar: (r: RespuestaDeInicio) => void }) {
+function PasoCuenta({ alIniciar }: { alIniciar: (r: RespuestaDeInicio) => void }) {
   const [error, setError] = useState<unknown>(null)
-  const { register, handleSubmit, formState } = useForm<DatosDeDocumento>({
-    resolver: zodResolver(esquemaDocumento),
-    defaultValues: { documentType: 'CC', documentNumber: '' },
+  const { register, handleSubmit, control, formState } = useForm<DatosDeIdentificacion>({
+    resolver: zodResolver(esquemaIdentificacion),
+    defaultValues: IDENTIFICACION_VACIA,
   })
+  const con = useWatch({ control, name: 'con' })
   const enviar = handleSubmit(async (datos) => {
     setError(null)
     try {
-      alIniciar(await recuperacion.iniciar(datos))
+      alIniciar(await recuperacion.iniciar(identificacionDe(datos)))
     } catch (e) {
       setError(e)
     }
@@ -65,7 +68,11 @@ function PasoDocumento({ alIniciar }: { alIniciar: (r: RespuestaDeInicio) => voi
     <IndicadorDeCarga cargando={formState.isSubmitting} texto="Un momento…">
       <form className="formulario" onSubmit={(e) => void enviar(e)} noValidate>
         <p className="pagina__texto-suave">Te enviaremos un código al correo o celular de tu cuenta de Cuenta365.</p>
-        <CamposDeDocumento tipo={register('documentType')} numero={register('documentNumber')} errores={formState.errors} />
+        <CamposDeIdentificacion
+          con={con}
+          campos={{ con: register('con'), documentType: register('documentType'), documentNumber: register('documentNumber'), email: register('email') }}
+          errores={formState.errors}
+        />
         <AvisoDeError error={error} />
         <div className="fila-de-botones">
           <button type="submit" className="boton boton--primario" disabled={formState.isSubmitting}>Continuar</button>

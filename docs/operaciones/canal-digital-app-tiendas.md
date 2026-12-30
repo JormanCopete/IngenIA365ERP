@@ -32,6 +32,11 @@ un almacén de secretos privado) y la publicación es **manual**.
 5. Comprobar que el canal publica `https://<host>/.well-known/assetlinks.json` y `/.well-known/apple-app-site-association` (sin las
    variables responden 404).
 
+6. **Eliminación de la cuenta** (la exigen las dos tiendas a toda app con registro): la dirección que se declara es
+   `https://<host>/cuenta/eliminar`; en la app está en «Mi perfil › Eliminar mi cuenta».
+7. **Declaración de datos** de cada tienda: nombre, correo, celular, documento, datos financieros que la persona registra, identificador del
+   dispositivo y token de avisos. No se comparten con terceros ni se usan para publicidad.
+
 ## Construir y publicar (manual)
 
 ```bash
@@ -54,7 +59,8 @@ publicación); sin él la app compila y funciona, sin avisos en el teléfono (ll
 - Ingreso con documento y clave; activar «entrar con huella / rostro» y volver a entrar con la biometría.
 - Un pago: la pasarela abre en Custom Tabs / la hoja de Safari y, al volver, la app muestra el resultado (si abre el navegador, falta
   la verificación del App Link: revisar las huellas o el App ID).
-- Descargar un comprobante y un extracto: se comparten o guardan con la hoja del sistema.
+- Descargar un comprobante, un extracto y «Mis finanzas» en Excel: se comparten o guardan con la hoja del sistema.
+- «Mi perfil › Mantener abiertas»: cerrar la app, abrirla y ver que pide huella o rostro y entra a «Mis finanzas»; al cancelar, pide la clave.
 - «Mi perfil › Avisos › Activar notificaciones»: llega un aviso de prueba y tocarlo abre la pantalla que trae.
 
 ## Revocar

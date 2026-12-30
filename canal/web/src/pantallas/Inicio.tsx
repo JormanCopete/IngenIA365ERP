@@ -6,11 +6,11 @@ import { visibles } from '../opciones/opciones'
 import { useZonas } from '../servicios/opciones'
 import { usePerfil } from '../sesion/sesion'
 
-/** La zona pública (US3.1): cómo entrar y lo que la plataforma ofrece sin ingresar. Con la sesión abierta, sigue a la entidad. */
+/** La zona pública (US3.1): cómo entrar y lo que la plataforma ofrece sin ingresar. Con la sesión abierta, sigue a la entidad o a lo personal. */
 export function Inicio() {
   const { data: perfil } = usePerfil()
   const zonas = useZonas()
-  if (perfil) return <Navigate to="/cooperativa" replace />
+  if (perfil) return <Navigate to={perfil.session.level === 'personal' ? '/personal' : '/cooperativa'} replace />
   const opciones = visibles(zonas.data?.public ?? [], 'plataforma')
 
   return (
@@ -20,12 +20,21 @@ export function Inicio() {
       <p className="pagina__texto-suave">Consulta tus productos en las entidades donde eres asociado y paga en línea, con una sola cuenta.</p>
       <p className="fila-de-botones">
         <Link to="/ingreso" className="boton boton--primario">
-          Ingresa con tu documento
+          Ingresar
         </Link>
         <Link to="/activar" className="boton boton--secundario">
           Activa tu cuenta
         </Link>
       </p>
+      {zonas.data?.registrationOpen && (
+        <div className="tarjeta">
+          <h2>¿No eres asociado?</h2>
+          <p>Lleva tus ingresos, tus gastos y tu presupuesto con una cuenta gratuita.</p>
+          <p>
+            <Link to="/registro" className="boton boton--secundario">Crea tu cuenta gratis</Link>
+          </p>
+        </div>
+      )}
       <AvisoDeError error={zonas.error} />
       {opciones.length > 0 && (
         <>

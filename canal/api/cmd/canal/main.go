@@ -29,6 +29,7 @@ import (
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/db/gen"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/entidades"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/finanzas"
 	httpapi "github.com/jormancopete/ingenia365erp/canal/api/internal/http"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/identidad"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/mensajeria"
@@ -130,6 +131,11 @@ func correr() error {
 	river.AddWorker(workers, &avisos.TrabajadorDeAvisos{Avisos: servicioDeAvisos})
 	trabajadorDeRecordatorios := &avisos.TrabajadorDeRecordatorios{Q: q, ERP: clienteERP, Publico: esquemaDe(cfg.HostPublico) + "://" + cfg.HostPublico}
 	river.AddWorker(workers, trabajadorDeRecordatorios)
+	// Cuenta personal y Mis finanzas (feature 039).
+	trabajadorDeSupresion := &identidad.TrabajadorDeSupresion{}
+	trabajadorDeRecurrentes := &finanzas.TrabajadorDeRecurrentes{}
+	river.AddWorker(workers, trabajadorDeSupresion)
+	river.AddWorker(workers, trabajadorDeRecurrentes)
 	clienteTrabajos, err := trabajos.NuevoCliente(pool, trabajos.Opciones{
 		Logger:  logger,
 		Workers: workers,
@@ -143,12 +149,38 @@ func correr() error {
 			{ID: "probe_pending_attempts", Intervalo: cfg.Frecuencias.Pendientes, Args: func() river.JobArgs { return pagos.ArgsSondearPendientes{} }},
 			// Aviso de cuota próxima (FR-012): una vez al día, 07:00 hora de Colombia.
 			{ID: "due_reminders", Horario: trabajos.Diario(7, 0, trabajos.HoraDeColombia), Args: func() river.JobArgs { return avisos.ArgsRecordarCuotas{} }},
+			// Las cuentas con el plazo para arrepentirse vencido (feature 039, FR-011): 02:00 hora de Colombia.
+			{ID: "delete_accounts", Horario: trabajos.Diario(2, 0, trabajos.HoraDeColombia), Args: func() river.JobArgs { return identidad.ArgsSuprimirCuentas{} }},
+			// Los movimientos que se repiten: cada hora, y el trabajo sabe cuáles tocan.
+			{ID: "run_finance_recurrences", Intervalo: time.Hour, Args: func() river.JobArgs { return finanzas.ArgsRegistrarRecurrentes{} }},
 		},
 	})
 	if err != nil {
 		return err
 	}
 	trabajadorDeRecordatorios.Encolador = clienteTrabajos
+	servicioDeOpciones := opciones.Nuevo(q, logger)
+	servicioDeFinanzas := finanzas.Nuevo(finanzas.Opciones{Pool: pool, Encolador: clienteTrabajos, Encendida: servicioDeOpciones.Finanzas, Logger: logger,
+		Publico: esquemaDe(cfg.HostPublico) + "://" + cfg.HostPublico})
+	ident, err := identidad.Nuevo(identidad.Opciones{
+		Pool:                 pool,
+		ERP:                  clienteERP,
+		Mensajero:            mensajero,
+		Auditoria:            registro,
+		Encolador:            clienteTrabajos,
+		Logger:               logger,
+		ClaveDeSenuelos:      identidad.ClaveDeSenuelosDe(cfg.KEKs[cfg.KEKActiva]),
+		CookiesSeguras:       true,
+		RPID:                 hostSinPuerto(cfg.HostPublico),
+		Origenes:             append([]string{"https://" + cfg.HostPublico}, cfg.OrigenesExtra...),
+		DiasDeSesionPersonal: cfg.DiasDeSesionPersonal,
+		DiasParaArrepentirse: cfg.DiasDeEliminacion,
+	})
+	if err != nil {
+		return err
+	}
+	// Los trabajos necesitan sus servicios antes de arrancar: una réplica nueva puede recibir uno encolado apenas empieza.
+	trabajadorDeSupresion.Identidad, trabajadorDeRecurrentes.Finanzas = ident, servicioDeFinanzas
 	if err := clienteTrabajos.Start(ctx); err != nil {
 		return fmt.Errorf("arrancar los trabajos: %w", err)
 	}
@@ -174,27 +206,13 @@ func correr() error {
 	}
 	servidor.RegistrarInternasDeCooperativas(rutasInternas)
 	servidor.RegistrarEnlacesDeLaApp(httpapi.EnlacesDeLaApp{PaqueteAndroid: cfg.AndroidPaquete, HuellasAndroid: cfg.AndroidHuellas, AppIDiOS: cfg.IOSAppID})
-	ident, err := identidad.Nuevo(identidad.Opciones{
-		Pool:            pool,
-		ERP:             clienteERP,
-		Mensajero:       mensajero,
-		Auditoria:       registro,
-		Encolador:       clienteTrabajos,
-		Logger:          logger,
-		ClaveDeSenuelos: identidad.ClaveDeSenuelosDe(cfg.KEKs[cfg.KEKActiva]),
-		CookiesSeguras:  true,
-		RPID:            hostSinPuerto(cfg.HostPublico),
-		Origenes:        append([]string{"https://" + cfg.HostPublico}, cfg.OrigenesExtra...),
-	})
-	if err != nil {
-		return err
-	}
 	ident.Registrar(servidor)
 	servicioDeAvisos.Registrar(servidor, ident.ConSesion)
 	conceptos.Nuevo(clienteERP, logger).Registrar(servidor, ident.Acotada)
 	conceptos.NuevosDocumentos(clienteERP, logger).Registrar(servidor, ident.Acotada)
 	conceptos.NuevoCredito(clienteERP, logger).Registrar(servidor, ident.Acotada)
-	opciones.Nuevo(q, logger).Registrar(servidor, ident.Acotada)
+	servicioDeOpciones.Registrar(servidor, ident.Acotada)
+	servicioDeFinanzas.Registrar(servidor, ident.ParaUsarLoPersonal, ident.ParaLlevarseLoPropio)
 	servicioDePagos, err := pagos.Nuevo(pagos.Opciones{
 		Pool:              pool,
 		ERP:               clienteERP,

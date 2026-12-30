@@ -2,7 +2,7 @@ import { api } from './api'
 import { obtenerPlataforma } from '../plataforma'
 
 /** T134 (US10, FR-056): las preferencias de aviso de la cuenta y el registro del dispositivo para notificaciones. */
-export type ClaseDeAviso = 'due_reminder' | 'payment_applied' | 'payment_rejected' | 'pending_resolved' | 'security'
+export type ClaseDeAviso = 'due_reminder' | 'payment_applied' | 'payment_rejected' | 'pending_resolved' | 'security' | 'budget_alert' | 'recurrence_due'
 
 export interface PreferenciaDeAviso {
   kind: ClaseDeAviso
@@ -16,6 +16,8 @@ export const NOMBRE_DEL_AVISO: Record<ClaseDeAviso, string> = {
   payment_applied: 'Pago registrado por la entidad',
   payment_rejected: 'Pago no aprobado',
   pending_resolved: 'Pago pendiente resuelto',
+  budget_alert: 'Presupuesto cerca del límite (Mis finanzas)',
+  recurrence_due: 'Movimiento por registrar (Mis finanzas)',
   security: 'Seguridad de tu cuenta (no se puede apagar)',
 }
 

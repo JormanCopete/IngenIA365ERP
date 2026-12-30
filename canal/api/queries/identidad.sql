@@ -39,23 +39,30 @@ SELECT * FROM tenants WHERE id = @id;
 -- name: GetAccountByDocument :one
 SELECT * FROM accounts WHERE document_type = @document_type AND document_number = @document_number;
 
+-- name: GetAccountByLoginEmail :one
+SELECT * FROM accounts WHERE login_email = @login_email;
+
 -- name: GetAccount :one
 SELECT * FROM accounts WHERE id = @id;
 
 -- name: InsertAccount :exec
 INSERT INTO accounts (
     id, document_type, document_number, first_names, last_names, email, mobile, password_hash, status, activated_at,
-    validating_tenant_id, password_changed_at
+    validating_tenant_id, password_changed_at, login_email, adult_declared_at
 ) VALUES (
     @id, @document_type, @document_number, @first_names, @last_names, @email, @mobile, @password_hash, 'active', @activated_at,
-    @validating_tenant_id, @activated_at
+    @validating_tenant_id, @activated_at, @login_email, @adult_declared_at
 );
 
 -- name: UpdateAccountPassword :exec
 UPDATE accounts SET password_hash = @password_hash, password_changed_at = @changed_at, updated_at = now() WHERE id = @id;
 
 -- name: UpdateAccountEmail :exec
-UPDATE accounts SET email = @email, updated_at = now() WHERE id = @id;
+-- El de contacto y el de ingreso. El de ingreso va nulo si ya es de otra cuenta (LoginEmailTaken): esa persona sigue entrando con su documento.
+UPDATE accounts SET email = @email, login_email = @login_email, updated_at = now() WHERE id = @id;
+
+-- name: LoginEmailTaken :one
+SELECT EXISTS (SELECT 1 FROM accounts WHERE login_email = @login_email AND id <> @id);
 
 -- name: UpdateAccountMobile :exec
 UPDATE accounts SET mobile = @mobile, updated_at = now() WHERE id = @id;
@@ -93,8 +100,27 @@ UPDATE devices SET webauthn_credential = @webauthn_credential, last_seen_at = @a
 UPDATE devices SET revoked_at = @at::timestamptz WHERE id = @id AND account_id = @account_id AND revoked_at IS NULL;
 
 -- name: InsertSession :exec
-INSERT INTO sessions (id, account_id, device_id, token_hash, tenant_id, inactivity_minutes, created_at, last_activity_at, expires_at, ip, user_agent)
-VALUES (@id, @account_id, @device_id, @token_hash, NULL, @inactivity_minutes, @created_at, @created_at, @expires_at, @ip, @user_agent);
+INSERT INTO sessions (id, account_id, device_id, token_hash, tenant_id, inactivity_minutes, created_at, last_activity_at, expires_at,
+    personal_expires_at, ip, user_agent)
+VALUES (@id, @account_id, @device_id, @token_hash, NULL, @inactivity_minutes, @created_at, @created_at, @expires_at,
+    @personal_expires_at, @ip, @user_agent);
+
+-- name: OpenSessionByToken :one
+-- La que trae la petición que abre otra: se cierra, para que no quede una vieja por cada ingreso.
+SELECT id, account_id, personal_expires_at FROM sessions WHERE token_hash = @token_hash AND ended_at IS NULL;
+
+-- name: ReduceSession :execrows
+-- Venció la completa: queda sólo la zona personal. No hay consulta que la devuelva a completa.
+UPDATE sessions SET reduced_at = @at::timestamptz WHERE id = @id AND ended_at IS NULL AND reduced_at IS NULL;
+
+-- name: SetSessionPersonal :exec
+UPDATE sessions SET personal_expires_at = @personal_expires_at WHERE id = @id AND ended_at IS NULL AND reduced_at IS NULL;
+
+-- name: SetDeviceKeepPersonal :exec
+UPDATE devices SET keep_personal = @keep_personal WHERE id = @id AND account_id = @account_id AND revoked_at IS NULL;
+
+-- name: GetDevice :one
+SELECT * FROM devices WHERE id = @id;
 
 -- name: SessionByToken :one
 SELECT s.*, a.document_type, a.document_number, a.status AS account_status
@@ -128,16 +154,16 @@ WHERE account_id = @account_id AND device_id = @device_id AND ended_at IS NULL;
 
 -- name: ListOpenSessions :many
 SELECT * FROM sessions
-WHERE account_id = @account_id AND ended_at IS NULL AND expires_at > @at::timestamptz
+WHERE account_id = @account_id AND ended_at IS NULL AND (expires_at > @at::timestamptz OR personal_expires_at > @at::timestamptz)
 ORDER BY last_activity_at DESC;
 
 -- name: InsertChallenge :exec
 INSERT INTO otp_challenges (
     id, purpose, account_id, document_key, document_type, document_number, tenant_id, person_public_id, decoy,
-    contact_field, contact_value, created_at, expires_at, ip
+    contact_field, contact_value, created_at, expires_at, ip, requester_account_id
 ) VALUES (
     @id, @purpose, @account_id, @document_key, @document_type, @document_number, @tenant_id, @person_public_id, @decoy,
-    @contact_field, @contact_value, @created_at, @expires_at, @ip
+    @contact_field, @contact_value, @created_at, @expires_at, @ip, @requester_account_id
 );
 
 -- name: GetChallenge :one

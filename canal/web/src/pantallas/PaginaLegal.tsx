@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { IndicadorDeCarga } from '../componentes/IndicadorDeCarga'
 import { AvisoDeError } from '../componentes/Formulario'
+import { nombreDelTexto } from '../componentes/TextosLegales'
 import { fechaLarga } from '../servicios/conceptos'
+import { textosDeCuenta365 } from '../servicios/identidad'
 import { pagos } from '../servicios/pagos'
 import { usePerfil } from '../sesion/sesion'
 
@@ -32,6 +34,21 @@ const TEXTOS: Record<TipoDeTextoLegal, { titulo: string; descripcion: string; ru
 const SUBTITULOS: Record<string, string> = {
   Faq: 'Sobre Cuenta365 y tu entidad',
   GatewayFaq: 'Sobre los pagos en línea',
+}
+
+/** El texto de Cuenta365 misma, para lo que no es de ninguna entidad (cuenta gratuita y Mis finanzas). Si no se ha publicado, no se dice nada. */
+function TextoDeCuenta365({ clase }: { clase: string }) {
+  const { data, error } = useQuery({ queryKey: ['plataforma', 'textos'], queryFn: textosDeCuenta365.vigentes, staleTime: 5 * 60_000 })
+  const texto = data?.legalTexts.find((t) => t.kind === clase)
+  if (error) return <AvisoDeError error={error} />
+  if (!texto) return null
+  return (
+    <article className="campo">
+      <h2>De Cuenta365</h2>
+      <p className="pagina__texto-suave">Para tu cuenta y «Mis finanzas». Versión {texto.version}.</p>
+      <div className="texto-legal" tabIndex={0} aria-label={`${nombreDelTexto(clase)} de Cuenta365`}>{texto.content}</div>
+    </article>
+  )
 }
 
 /**
@@ -77,6 +94,7 @@ export function PaginaLegal({ tipo }: { tipo: TipoDeTextoLegal }) {
           )}
         </IndicadorDeCarga>
       )}
+      {(tipo === 'terminos' || tipo === 'politica') && <TextoDeCuenta365 clase={tipo === 'terminos' ? 'Terms' : 'DataPolicy'} />}
       <p>
         <Link to={tenant ? '/cooperativa' : '/'}>Volver al inicio</Link>
       </p>

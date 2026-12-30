@@ -96,5 +96,11 @@ export function fechaLarga(iso: string): string {
   return formatoFechaLarga.format(new Date(a, m - 1, d))
 }
 
+/** El día, en letras y en la hora de quien mira, de un instante con hora («2026-12-05T15:00:00Z»). */
+export function fechaLargaDelInstante(iso: string): string {
+  const fecha = new Date(iso)
+  return Number.isNaN(fecha.getTime()) ? iso : formatoFechaLarga.format(fecha)
+}
+
 /** El segmento de ruta del detalle de un concepto. */
 export const rutaDelConcepto = (c: Pick<Concepto, 'conceptKey'>) => `/cooperativa/conceptos/${encodeURIComponent(c.conceptKey)}`

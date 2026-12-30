@@ -103,7 +103,7 @@ func (s *Servicio) BuscarCuenta(ctx context.Context, cooperativa uuid.UUID, tipo
 	if err != nil {
 		return nil, err
 	}
-	a, err := s.q.GetAccountByDocument(ctx, gen.GetAccountByDocumentParams{DocumentType: doc.Tipo, DocumentNumber: doc.Numero})
+	a, err := s.q.GetAccountByDocument(ctx, gen.GetAccountByDocumentParams{DocumentType: &doc.Tipo, DocumentNumber: &doc.Numero})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -126,10 +126,22 @@ func (s *Servicio) cuenta(ctx context.Context, a gen.Account, doc identidad.Docu
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	if freno, err := s.q.GetThrottle(ctx, doc.Llave()); err == nil && freno.LockedUntil != nil && ahora.Before(*freno.LockedUntil) {
-		c.BloqueadaHasta = freno.LockedUntil
-	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
+	// El documento y el correo se frenan aparte: se muestra el que más dure.
+	llaves := [][]byte{doc.Llave()}
+	if a.LoginEmail != nil {
+		llaves = append(llaves, identidad.LlaveDeCorreo(*a.LoginEmail))
+	}
+	for _, llave := range llaves {
+		freno, err := s.q.GetThrottle(ctx, llave)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if freno.LockedUntil != nil && ahora.Before(*freno.LockedUntil) && (c.BloqueadaHasta == nil || freno.LockedUntil.After(*c.BloqueadaHasta)) {
+			c.BloqueadaHasta = freno.LockedUntil
+		}
 	}
 	if a.Email != nil {
 		c.Correo = ptr(identidad.EnmascararCorreo(*a.Email))
@@ -160,7 +172,11 @@ func (s *Servicio) cuentaDeLaCooperativa(ctx context.Context, cooperativa, id uu
 	if err != nil {
 		return a, identidad.Documento{}, err
 	}
-	doc := identidad.Documento{Tipo: a.DocumentType, Numero: a.DocumentNumber}
+	if a.DocumentType == nil || a.DocumentNumber == nil {
+		// Una cuenta sin documento no es de ninguna empresa (feature 039).
+		return a, identidad.Documento{}, ErrCuentaNoExiste
+	}
+	doc := identidad.Documento{Tipo: *a.DocumentType, Numero: *a.DocumentNumber}
 	if _, err := s.q.EnablementOfTenantForDocument(ctx, gen.EnablementOfTenantForDocumentParams{TenantID: cooperativa, DocumentType: doc.Tipo,
 		DocumentNumber: doc.Numero}); errors.Is(err, pgx.ErrNoRows) {
 		return a, doc, ErrCuentaNoExiste
@@ -178,6 +194,11 @@ func (s *Servicio) Desbloquear(ctx context.Context, cooperativa, id uuid.UUID) e
 	}
 	if err := s.q.ClearThrottle(ctx, doc.Llave()); err != nil {
 		return err
+	}
+	if a.LoginEmail != nil {
+		if err := s.q.ClearThrottle(ctx, identidad.LlaveDeCorreo(*a.LoginEmail)); err != nil {
+			return err
+		}
 	}
 	s.auditar(ctx, AccionCuentaDesbloqueda, a.ID.String(), nil)
 	return nil

@@ -6,6 +6,8 @@ import { api } from './api'
 export interface ZonasDeLaPlataforma {
   public: Opcion[]
   personal: Opcion[]
+  /** Se puede crear una cuenta gratuita: la plataforma ofrece lo personal y publicó sus textos. */
+  registrationOpen: boolean
 }
 
 export interface PaginaInformativa {

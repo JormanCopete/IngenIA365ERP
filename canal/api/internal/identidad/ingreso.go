@@ -17,21 +17,20 @@ import (
 )
 
 var (
-	ErrIngresoInvalido  = sobre.Nuevo(http.StatusUnauthorized, "Canal.Ingreso.Invalido", "El documento o la clave no son correctos.")
+	ErrIngresoInvalido  = sobre.Nuevo(http.StatusUnauthorized, "Canal.Ingreso.Invalido", "Los datos para ingresar o la clave no son correctos.")
 	ErrIngresoBloqueado = sobre.Nuevo(http.StatusTooManyRequests, "Canal.Ingreso.Bloqueado",
 		"Hubo demasiados intentos fallidos. Espera unos minutos e inténtalo de nuevo, o recupera tu clave.")
 	ErrCuentaBloqueada = sobre.Nuevo(http.StatusForbidden, "Canal.Cuenta.Bloqueada",
 		"Tu cuenta está bloqueada. Comunícate con tu entidad.")
 )
 
-// ingresar atiende POST /api/v1/auth/login (FR-021, FR-022). La respuesta y el tiempo son los mismos exista o no la
-// cuenta; el bloqueo por fallos se cuenta por documento, también para los que no existen.
+// ingresar atiende POST /api/v1/auth/login (FR-021, FR-022) con el documento o con el correo confirmado (feature 039). La respuesta y el
+// tiempo son los mismos exista o no la cuenta; el bloqueo por fallos se cuenta por lo que se escribió, también para lo que no existe.
 func (s *Servicio) ingresar(w http.ResponseWriter, r *http.Request) {
 	inicio := time.Now()
 	ctx := r.Context()
 	var cuerpo struct {
-		DocumentType     string `json:"documentType"`
-		DocumentNumber   string `json:"documentNumber"`
+		Identificacion
 		Password         string `json:"password"`
 		DeviceCredential string `json:"deviceCredential"`
 	}
@@ -41,47 +40,19 @@ func (s *Servicio) ingresar(w http.ResponseWriter, r *http.Request) {
 	}
 	defer s.igualar(ctx, inicio)
 
-	doc, valido := NormalizarDocumento(cuerpo.DocumentType, cuerpo.DocumentNumber)
-	llave := LlaveDeTexto(cuerpo.DocumentType, cuerpo.DocumentNumber)
-	if valido {
-		llave = doc.Llave()
-	}
-	ahora := s.ahora()
-	if freno, err := s.q.GetThrottle(ctx, llave); err == nil && freno.LockedUntil != nil && ahora.Before(*freno.LockedUntil) {
-		_ = CompararClave("", cuerpo.Password)
-		sobre.Escribir(w, ErrIngresoBloqueado.ConDatos(map[string]any{"hasta": freno.LockedUntil}))
-		return
-	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		s.fallo(w, r, "no se pudo leer el freno de ingresos", err)
+	quien := cuerpo.leer()
+	llave := quien.llave
+	cuenta, existe, err := s.cuentaDe(ctx, quien)
+	if err != nil {
+		s.fallo(w, r, "no se pudo leer la cuenta", err)
 		return
 	}
-
-	var cuenta gen.Account
-	existe := false
-	if valido {
-		c, err := s.q.GetAccountByDocument(ctx, gen.GetAccountByDocumentParams{DocumentType: doc.Tipo, DocumentNumber: doc.Numero})
-		switch {
-		case err == nil:
-			cuenta, existe = c, true
-		case !errors.Is(err, pgx.ErrNoRows):
-			s.fallo(w, r, "no se pudo leer la cuenta", err)
-			return
-		}
-	}
-	hash := ""
-	if existe {
-		hash = cuenta.PasswordHash
-	}
-	if len(cuerpo.Password) > LargoMaximoDeClave*4 || !CompararClave(hash, cuerpo.Password) {
-		s.registrarFallo(ctx, llave, existe, cuenta)
-		sobre.Escribir(w, ErrIngresoInvalido)
+	if err := s.comprobarClave(ctx, llave, cuenta, existe, cuerpo.Password, ErrIngresoInvalido); err != nil {
+		escribirError(w, s, r, err)
 		return
-	}
-	if err := s.q.ClearThrottle(ctx, llave); err != nil {
-		s.o.Logger.WarnContext(ctx, "no se pudo limpiar el freno de ingresos", "error", err)
 	}
 	ctx = contexto.ConActor(contexto.ConCuenta(ctx, cuenta.ID), contexto.ActorAsociado)
-	if cuenta.Status != "active" {
+	if !puedeIngresar(cuenta) {
 		sobre.Escribir(w, ErrCuentaBloqueada)
 		return
 	}
@@ -119,6 +90,36 @@ func (s *Servicio) ingresar(w http.ResponseWriter, r *http.Request) {
 	}
 	_, sms := s.cooperativaDeLaCuenta(ctx, &cuenta.ID)
 	sobre.JSON(w, http.StatusOK, RespuestaDeInicio{ChallengeID: id, Channels: s.canalesDeContacto(cuenta.Email, cuenta.Mobile, sms)})
+}
+
+// puedeIngresar: una cuenta en eliminación también, para recuperarla o salir; lo demás se lo niega cada ruta.
+func puedeIngresar(c gen.Account) bool {
+	return c.Status == cuentaActiva || c.Status == cuentaEnEliminacion
+}
+
+// comprobarClave compara la clave con el freno por intentos: con él bloqueado no la mira, y un fallo cuenta. Sin cuenta tarda lo mismo.
+// errado es la respuesta de una clave que no es.
+func (s *Servicio) comprobarClave(ctx context.Context, llave []byte, cuenta gen.Account, existe bool, clave string, errado *sobre.Error) error {
+	freno, err := s.q.GetThrottle(ctx, llave)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if err == nil && freno.LockedUntil != nil && s.ahora().Before(*freno.LockedUntil) {
+		_ = CompararClave("", clave)
+		return ErrIngresoBloqueado.ConDatos(map[string]any{"hasta": freno.LockedUntil})
+	}
+	hash := ""
+	if existe {
+		hash = cuenta.PasswordHash
+	}
+	if len(clave) > LargoMaximoDeClave*4 || !CompararClave(hash, clave) {
+		s.registrarFallo(ctx, llave, existe, cuenta)
+		return errado
+	}
+	if err := s.q.ClearThrottle(ctx, llave); err != nil {
+		s.o.Logger.WarnContext(ctx, "no se pudo limpiar el freno de ingresos", "error", err)
+	}
+	return nil
 }
 
 // registrarFallo suma el fallo del documento y, al quinto, bloquea 15 minutos y avisa a la cuenta si existe.
@@ -176,17 +177,15 @@ func (s *Servicio) verificarIngreso(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return err
 			}
-			if cuenta.Status != "active" {
+			if !puedeIngresar(cuenta) {
 				return ErrCuentaBloqueada
 			}
 			cctx := contexto.ConActor(contexto.ConCuenta(ctx, cuenta.ID), contexto.ActorAsociado)
-			plataforma := PlataformaDe(r)
-			dispositivo := nuevoID()
-			if err := q.InsertDevice(cctx, gen.InsertDeviceParams{ID: dispositivo, AccountID: cuenta.ID, Kind: string(plataforma),
-				Label: etiquetaDeDispositivo(plataforma, contexto.Agente(ctx)), CredentialHash: hashCredencial, LastSeenAt: s.ahora()}); err != nil {
+			dispositivo, err := s.nuevoDispositivo(cctx, q, r, cuenta.ID, hashCredencial, s.ahora())
+			if err != nil {
 				return err
 			}
-			resp, err = s.abrirSesion(cctx, q, w, r, cuenta, &dispositivo)
+			resp, err = s.abrirSesion(cctx, q, w, r, cuenta, dispositivo)
 			if err != nil {
 				return err
 			}

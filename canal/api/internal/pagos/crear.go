@@ -160,8 +160,13 @@ func (s *Servicio) crear(w http.ResponseWriter, r *http.Request) {
 		s.fallo(w, r, "no se pudo leer la cuenta", err)
 		return
 	}
+	if cuentaCanal.DocumentType == nil || cuentaCanal.DocumentNumber == nil {
+		// No se llega sin documento: la empresa de la sesión sale de él.
+		s.fallo(w, r, "una cuenta sin documento llegó a pagar", errors.New("cuenta sin documento"))
+		return
+	}
 	comprador := pasarela.Comprador{
-		TipoDeDocumento: cuentaCanal.DocumentType, NumeroDeDocumento: cuentaCanal.DocumentNumber,
+		TipoDeDocumento: *cuentaCanal.DocumentType, NumeroDeDocumento: *cuentaCanal.DocumentNumber,
 		Nombres: cuentaCanal.FirstNames, Apellidos: cuentaCanal.LastNames,
 	}
 	if cuentaCanal.Email != nil {
@@ -239,7 +244,7 @@ func (s *Servicio) crear(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		for _, t := range pendientesDeAceptar {
-			if err := q.InsertLegalAcceptance(ctx, gen.InsertLegalAcceptanceParams{ID: nuevoID(), AccountID: cuenta, TenantID: coop.ID,
+			if err := q.InsertLegalAcceptance(ctx, gen.InsertLegalAcceptanceParams{ID: nuevoID(), AccountID: cuenta, TenantID: &coop.ID,
 				Kind: t.Tipo, Version: int32(t.Version), AcceptedAt: ahora, Ip: textoONulo(contexto.IP(ctx), 64),
 				UserAgent: textoONulo(contexto.Agente(ctx), 512)}); err != nil {
 				return err
@@ -435,7 +440,7 @@ func (s *Servicio) textosPorAceptar(ctx context.Context, coop contexto.Cooperati
 		s.o.Logger.WarnContext(ctx, "el ERP no dio los textos legales para el pago", "error", err)
 		return nil, ErrEntidadNoDisp
 	}
-	aceptadas, err := s.q.LatestLegalAcceptances(ctx, gen.LatestLegalAcceptancesParams{AccountID: cuenta, TenantID: coop.ID})
+	aceptadas, err := s.q.LatestLegalAcceptances(ctx, gen.LatestLegalAcceptancesParams{AccountID: cuenta, TenantID: &coop.ID})
 	if err != nil {
 		s.o.Logger.ErrorContext(ctx, "no se pudieron leer las aceptaciones", "error", err)
 		return nil, sobre.ErrInesperado

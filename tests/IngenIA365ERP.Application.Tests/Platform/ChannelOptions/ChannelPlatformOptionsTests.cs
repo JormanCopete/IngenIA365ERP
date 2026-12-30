@@ -121,6 +121,51 @@ public class ChannelPlatformOptionsTests
     }
 
     [Fact]
+    public async Task Una_funcion_va_una_vez_por_zona_y_viaja_con_su_codigo()
+    {
+        var id = Guid.NewGuid();
+        var finanzas = new SaveChannelPlatformOptionCommand(id, ChannelOptionZone.Personal, ChannelOptionKind.System, "Mis cuentas", "chart", null, null, 1, true,
+            OpcionesDeLaPlataforma.Finanzas);
+        (await Guardar().Handle(finanzas, default)).IsSuccess.Should().BeTrue();
+        (await Guardar().Handle(finanzas with { Name = "Mis finanzas" }, default)).IsSuccess.Should().BeTrue("cambiarla no la repite");
+        (await Guardar().Handle(finanzas with { PublicId = Guid.NewGuid() }, default)).Error.Code.Should().Be(ErroresDeOpciones.Repetida);
+        (await Guardar().Handle(finanzas with { PublicId = Guid.NewGuid(), Zone = ChannelOptionZone.Public }, default)).IsSuccess.Should().BeTrue();
+
+        var zonas = (await new GetChannelPlatformQueryHandler(_admin).Handle(new GetChannelPlatformQuery(), default)).Value;
+        zonas.Personal.Single().Should().BeEquivalentTo(new { Code = "finances", Kind = "System", Name = "Mis finanzas" });
+
+        await new DeleteChannelPlatformOptionCommandHandler(_admin, _usuario, _reloj, _auditoria).Handle(new DeleteChannelPlatformOptionCommand(id), default);
+        (await Guardar().Handle(finanzas with { PublicId = Guid.NewGuid() }, default)).IsSuccess.Should().BeTrue("retirada, se puede volver a poner");
+    }
+
+    private PublishChannelPlatformLegalTextCommandHandler Publicar() => new(_admin, _usuario, _reloj, _auditoria);
+
+    [Fact]
+    public async Task Cada_version_se_publica_una_vez_y_el_canal_recibe_la_vigente()
+    {
+        var terminos = new PublishChannelPlatformLegalTextCommand(LegalTextKind.Terms, 1, " Términos uno ");
+        (await Publicar().Handle(terminos, default)).IsSuccess.Should().BeTrue();
+        (await Publicar().Handle(terminos, default)).IsSuccess.Should().BeTrue("repetir el envío no publica otra");
+        (await Publicar().Handle(terminos with { Content = "Otro texto" }, default)).Error.Code.Should().Be(PublishChannelPlatformLegalTextCommandHandler.VersionOcupada);
+        (await Publicar().Handle(terminos with { Version = 3, Content = "Salto" }, default)).Error.Code.Should().Be(PublishChannelPlatformLegalTextCommandHandler.VersionOcupada);
+        (await Publicar().Handle(terminos with { Version = 2, Content = "Términos dos" }, default)).IsSuccess.Should().BeTrue();
+        (await Publicar().Handle(new PublishChannelPlatformLegalTextCommand(LegalTextKind.DataPolicy, 1, "Datos"), default)).IsSuccess.Should().BeTrue();
+        await _auditoria.Received(3).AppendAsync(Arg.Is<AuditEventDocument>(e => e.Action == AuditoriaDePlataforma.TextoLegalDeCuenta365), Arg.Any<CancellationToken>());
+
+        var todas = (await new ListChannelPlatformLegalTextsQueryHandler(_admin, _usuario).Handle(new ListChannelPlatformLegalTextsQuery(), default)).Value;
+        todas.Select(t => (t.Kind, t.Version, t.Content)).Should().Equal(
+            (LegalTextKind.Terms, 2, "Términos dos"), (LegalTextKind.Terms, 1, "Términos uno"), (LegalTextKind.DataPolicy, 1, "Datos"));
+        todas.Should().OnlyContain(t => t.PublishedBy == "maestro@plataforma.test");
+
+        var canal = (await new GetChannelPlatformQueryHandler(_admin).Handle(new GetChannelPlatformQuery(), default)).Value;
+        canal.LegalTexts.Select(t => (t.Kind, t.Version)).Should().Equal(("Terms", 2), ("DataPolicy", 1));
+
+        _usuario.IsGlobalMasterAdmin.Returns(false);
+        (await Publicar().Handle(terminos with { Version = 3 }, default)).Error.Code.Should().Be("Saas.MasterOnly");
+        (await new ListChannelPlatformLegalTextsQueryHandler(_admin, _usuario).Handle(new ListChannelPlatformLegalTextsQuery(), default)).Error.Code.Should().Be("Saas.MasterOnly");
+    }
+
+    [Fact]
     public void Los_validadores_exigen_motivo_enlace_limpio_e_icono_de_la_lista()
     {
         var poner = new SetTenantChannelOptionCommandValidator();
@@ -134,5 +179,16 @@ public class ChannelPlatformOptionsTests
         guardar.Validate(Enlace(Guid.NewGuid()) with { Icon = "otro" }).IsValid.Should().BeFalse();
         guardar.Validate(Enlace(Guid.NewGuid()) with { Kind = ChannelOptionKind.System }).IsValid.Should().BeFalse();
         guardar.Validate(Enlace(Guid.Empty)).IsValid.Should().BeFalse();
+        guardar.Validate(Enlace(Guid.NewGuid()) with { Code = "finances" }).IsValid.Should().BeFalse("un enlace no lleva código");
+        var funcion = Enlace(Guid.NewGuid()) with { Kind = ChannelOptionKind.System, Url = null, Code = "finances" };
+        guardar.Validate(funcion).IsValid.Should().BeTrue();
+        guardar.Validate(funcion with { Code = "pay" }).IsValid.Should().BeFalse("esa es de las empresas");
+        guardar.Validate(funcion with { Name = "" }).IsValid.Should().BeFalse();
+
+        var publicar = new PublishChannelPlatformLegalTextCommandValidator();
+        publicar.Validate(new PublishChannelPlatformLegalTextCommand(LegalTextKind.Terms, 1, "x")).IsValid.Should().BeTrue();
+        publicar.Validate(new PublishChannelPlatformLegalTextCommand(LegalTextKind.Faq, 1, "x")).IsValid.Should().BeFalse();
+        publicar.Validate(new PublishChannelPlatformLegalTextCommand(LegalTextKind.Terms, 0, "x")).IsValid.Should().BeFalse();
+        publicar.Validate(new PublishChannelPlatformLegalTextCommand(LegalTextKind.Terms, 1, " ")).IsValid.Should().BeFalse();
     }
 }

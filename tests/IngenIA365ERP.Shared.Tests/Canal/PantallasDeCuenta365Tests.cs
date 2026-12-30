@@ -132,6 +132,41 @@ public sealed class PantallasDeCuenta365Tests : PruebaDelKit
     }
 
     [Fact]
+    public void El_maestro_agrega_una_funcion_a_la_zona_personal()
+    {
+        var c = Render<ZonasDeLaPlataforma>();
+        c.WaitForAssertion(() => c.FindAll("tbody tr.clicable").Should().ContainSingle());
+
+        Boton(c, "Agregar función").Click();
+        c.WaitForAssertion(() => c.Markup.Should().Contain("Ninguna empresa los ve."));
+        Boton(c, "Guardar").Click();
+
+        c.WaitForAssertion(() => _escrituras.Should().ContainSingle());
+        using var json = JsonDocument.Parse(_escrituras.Single().Cuerpo);
+        json.RootElement.GetProperty("zone").GetString().Should().Be("Personal");
+        json.RootElement.GetProperty("kind").GetString().Should().Be("System");
+        json.RootElement.GetProperty("code").GetString().Should().Be("finances");
+        json.RootElement.GetProperty("name").GetString().Should().Be("Mis finanzas");
+    }
+
+    [Fact]
+    public void El_maestro_publica_la_version_que_sigue_y_se_le_dice_lo_que_falta()
+    {
+        var c = Render<TextosLegalesDeLaPlataforma>();
+        c.WaitForAssertion(() => c.FindAll("tbody tr.clicable").Should().ContainSingle());
+        c.Markup.Should().Contain("El registro gratuito está cerrado.").And.Contain("Falta publicar: política de tratamiento de datos.");
+
+        Boton(c, "Publicar términos y condiciones").Click();
+        c.WaitForAssertion(() => c.Markup.Should().Contain("Publicar términos y condiciones, versión 3"));
+        Boton(c, "Publicar").Click();
+
+        c.WaitForAssertion(() => _escrituras.Should().ContainSingle());
+        _escrituras.Single().Ruta.Should().Be("/api/saas/channel-platform-legal-texts/Terms/3");
+        using var json = JsonDocument.Parse(_escrituras.Single().Cuerpo);
+        json.RootElement.GetProperty("content").GetString().Should().Be("Texto dos", "parte del vigente");
+    }
+
+    [Fact]
     public void Quien_no_es_el_maestro_no_ve_la_pantalla_de_la_plataforma()
     {
         _maestro = false;
@@ -158,6 +193,10 @@ public sealed class PantallasDeCuenta365Tests : PruebaDelKit
             "/api/saas/channel-platform-options" or "/api/saas/channel-platform-options/" => ServidorDeCartera.Json(HttpStatusCode.OK, new[]
             {
                 new { publicId = DePlataforma, zone = 1, kind = 2, name = "Conózcanos", icon = "info", url = "https://cuenta.example", content = (string?)null, sortOrder = 4, isActive = true },
+            }),
+            "/api/saas/channel-platform-legal-texts" => ServidorDeCartera.Json(HttpStatusCode.OK, new[]
+            {
+                new { kind = 1, version = 2, content = "Texto dos", publishedAt = new DateTime(2026, 12, 20, 15, 0, 0, DateTimeKind.Utc), publishedBy = "maestro@plataforma.test" },
             }),
             _ when ruta.EndsWith("/channel-options", StringComparison.Ordinal) => ServidorDeCartera.Json(HttpStatusCode.OK, new[]
             {

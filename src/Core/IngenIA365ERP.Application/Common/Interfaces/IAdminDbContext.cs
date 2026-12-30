@@ -76,6 +76,7 @@ public interface IAdminDbContext
     // --- Opciones de Cuenta365 (feature 039): disponibilidad por empresa y zonas pública y personal ---
     DbSet<ChannelOptionAvailability> ChannelOptionAvailability { get; }
     DbSet<ChannelPlatformOption> ChannelPlatformOptions { get; }
+    DbSet<ChannelPlatformLegalText> ChannelPlatformLegalTexts { get; }
 
     // --- Asistente integrado (feature 041) ---
     DbSet<AssistantModelRate> AssistantModelRates { get; }

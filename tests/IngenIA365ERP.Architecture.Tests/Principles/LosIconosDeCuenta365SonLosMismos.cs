@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using IngenIA365ERP.Application.Channel.Settings;
 using IngenIA365ERP.Architecture.Tests.Helpers;
 using IngenIA365ERP.Domain.Platform;
 
@@ -38,6 +39,26 @@ public class LosIconosDeCuenta365SonLosMismos
         Assert.True(sinDibujo.Count == 0, $"Falta el dibujo en TRAZOS (canal/web/src/opciones/Icono.tsx) de: {string.Join(", ", sinDibujo)}.");
     }
 
+    [Fact]
+    public void Las_pantallas_ofrecen_las_funciones_de_la_plataforma()
+    {
+        var ofrecidas = Regex.Matches(DeLasPantallas(), "new\\(\"([a-z-]+)\", \"([^\"]+)\", \"([a-z-]+)\", \"([^\"]+)\"\\)")
+            .Select(m => new OpcionDeLaPlataforma(m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value)).ToList();
+
+        // FuncionesDeLaPlataforma.Todas copia a OpcionesDeLaPlataforma.Todas, en el mismo orden: si falla, se corrige la copia.
+        Assert.NotEmpty(ofrecidas);
+        Assert.Equal(OpcionesDeLaPlataforma.Todas, ofrecidas);
+    }
+
+    [Fact]
+    public void El_editor_de_textos_legales_dice_el_tope_de_la_API()
+    {
+        var clase = DeLasPantallas();
+        clase = clase[clase.IndexOf("class TextosDeLaPlataforma", StringComparison.Ordinal)..];
+        var escrito = Regex.Match(clase, "const int MaximoDelContenido = ([0-9_]+);");
+        Assert.Equal(PublishChannelLegalTextCommandValidator.LargoMaximo, int.Parse(escrito.Groups[1].Value.Replace("_", "", StringComparison.Ordinal)));
+    }
+
     [Theory]
     [InlineData("MaximoDeAccesosRapidos", CatalogoDeOpciones.MaximoDeAccesosRapidos)]
     [InlineData("MaximoDelNombre", OpcionPropia.MaximoDelNombre)]
@@ -46,7 +67,9 @@ public class LosIconosDeCuenta365SonLosMismos
     [InlineData("MaximoDePropias", OpcionPropia.MaximoPorLista)]
     public void Las_pantallas_dicen_los_topes_de_la_API(string nombre, int valor)
     {
-        var escrito = Regex.Match(DeLasPantallas(), $"public const int {nombre} = ([0-9_]+);");
+        var reglas = DeLasPantallas();
+        reglas = reglas[reglas.IndexOf("class ReglasDeOpciones", StringComparison.Ordinal)..];
+        var escrito = Regex.Match(reglas, $"public const int {nombre} = ([0-9_]+);");
         Assert.True(escrito.Success, $"ReglasDeOpciones.{nombre} tiene que existir.");
         Assert.Equal(valor, int.Parse(escrito.Groups[1].Value.Replace("_", "", StringComparison.Ordinal)));
     }

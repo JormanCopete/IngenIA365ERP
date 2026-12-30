@@ -1,4 +1,37 @@
 <!--
+SYNC IMPACT REPORT — v2.2.0
+===========================
+Version change: 2.1.0 → 2.2.0
+Fecha: 2026-12-22
+Bump rationale: MINOR — las reglas 4 y 6 de «Sistemas satélite» ganan cada una un
+párrafo que permite, con condiciones, algo que antes no estaba previsto. No se retira
+ninguna obligación y no cambia nada de lo que rige al ERP.
+
+Motivo: la entrega M2 de la feature 039 (Cuenta365). El dueño decidió el 2026-12-21
+que «Mis finanzas» funcione con un registro gratuito, sin empresa. Eso trae dos cosas
+que la v2.1.0 no contemplaba: el canal guarda anotaciones de dinero que son de la
+persona y no de una cooperativa (regla 4 prohibía «saldos, movimientos»), y quien se
+registra tiene que poder irse y que sus datos se supriman (regla 6 prohibía borrar en
+flujo de usuario). La ley de datos personales y las dos tiendas de aplicaciones exigen
+lo segundo.
+
+Principios modificados: ninguno.
+Secciones modificadas: «Sistemas satélite» — reglas 4 y 6.
+Secciones añadidas: ninguna.  Secciones retiradas: ninguna.
+
+Plantillas y documentos:
+  ✅ .specify/templates/plan-template.md — sin cambios: la fila «Satélite» remite a las
+     reglas 1–9.
+  ✅ specs/039-cuenta365-multiempresa/plan.md — Complexity Tracking cita esta enmienda.
+
+Revisión: PENDIENTE del visto bueno del dueño del producto y líder técnico (Jorman
+Copete), que la recibe en el PR de la entrega M2. Mientras no la apruebe, M2 no se
+integra. Governance pide issue [Constitution] y dos revisores; hoy hay uno solo.
+
+Follow-up TODOs: cambiar «PENDIENTE» por la fecha de aprobación al integrar M2.
+-->
+
+<!--
 SYNC IMPACT REPORT — v2.1.0
 ===========================
 Version change: 2.0.2 → 2.1.0
@@ -608,6 +641,11 @@ Reglas vinculantes para todo satélite:
    —identificador público de la persona, documento, estado de habilitación— y
    **NEVER** saldos, movimientos ni datos contables. Lo que guarda de una persona en
    una cooperativa no se le muestra a otra.
+   Lo que una persona **anota por su cuenta** sobre su propio dinero (feature 039,
+   «Mis finanzas») no es dato de ninguna cooperativa: puede guardarse en el satélite,
+   ligado sólo a su cuenta. **NEVER** se le muestra a una cooperativa, ni se envía al
+   ERP, ni se cruza con lo que una cooperativa tiene de esa persona, ni se usa para
+   dirigirle publicidad, ni se escribe en logs o en la auditoría.
 5. Hacia afuera viaja sólo el `PublicId` del ERP (Principio VI). Los identificadores
    propios del satélite también son opacos (UUID).
 6. El satélite cumple, con sus propios medios, la **intención** de los Principios
@@ -618,6 +656,14 @@ Reglas vinculantes para todo satélite:
    versionadas, reversibles o declaradas irreversibles. Las acciones de seguridad y
    de dinero quedan en su propia auditoría, sólo de anexar, con retención mínima de
    5 años.
+   Hay dos excepciones a «nada se borra físicamente», y sólo sobre datos que la
+   persona puso y que son suyos: (a) lo que anotó en «Mis finanzas» se borra cuando
+   ella lo borra; (b) al pedir que se **elimine su cuenta**, sus datos personales y sus
+   finanzas se suprimen en el plazo publicado, de máximo 30 días. La supresión **MUST**
+   conservar los pagos, sus soportes, la auditoría de seguridad y de dinero y la
+   constancia de los textos aceptados, ligados a una cuenta ya sin nombre, documento
+   ni contacto, **MUST** quedar auditada sin decir qué contenía lo suprimido, y
+   **NEVER** la puede pedir otra persona ni una cooperativa.
 7. Credenciales y secretos de terceros (pasarelas, proveedores) se guardan
    **cifrados** con llave fuera de la base, nunca en el repositorio, nunca en logs,
    nunca devueltos completos por una API.
@@ -680,4 +726,4 @@ API de servicio que el ERP expone al satélite es código del ERP y cumple los d
   constitución, **gana esta constitución** hasta que sea formalmente
   enmendada por el procedimiento descrito arriba.
 
-**Version**: 2.1.0 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-11-08
+**Version**: 2.2.0 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-12-22

@@ -39,6 +39,29 @@ public static class CatalogoDeOpciones
         string.IsNullOrWhiteSpace(codigo) ? null : PorCodigo.GetValueOrDefault(codigo.Trim());
 }
 
+/// <summary>
+/// Las funciones de Cuenta365 que son de la plataforma y no de una empresa (feature 039, M2; research R17). El maestro las agrega a una zona
+/// como agrega un enlace: en la personal quedan encendidas para todos y en la pública se anuncian. Sin la fila de la zona personal el canal
+/// niega sus rutas.
+/// </summary>
+public static class OpcionesDeLaPlataforma
+{
+    public const string Finanzas = "finances";
+
+    public static IReadOnlyList<OpcionDeLaPlataforma> Todas { get; } =
+    [
+        new(Finanzas, "Mis finanzas", "chart", "Ingresos, gastos, presupuestos y pagos que se repiten, que la persona anota por su cuenta. Ninguna empresa los ve."),
+    ];
+
+    public static OpcionDeLaPlataforma? Buscar(string? codigo) => Todas.FirstOrDefault(o => string.Equals(o.Codigo, codigo, StringComparison.Ordinal));
+}
+
+/// <param name="Codigo">El que viaja a la app; no cambia nunca.</param>
+/// <param name="Nombre">El que se propone al agregarla; el maestro puede poner otro.</param>
+/// <param name="Icono">Uno de <see cref="IconosDeOpciones"/>.</param>
+/// <param name="Descripcion">Lo que lee el maestro.</param>
+public sealed record OpcionDeLaPlataforma(string Codigo, string Nombre, string Icono, string Descripcion);
+
 /// <param name="Codigo">El que viaja a la app y se guarda; no cambia nunca.</param>
 /// <param name="Nombre">El que se ve mientras la empresa no ponga otro.</param>
 /// <param name="Icono">Uno de <see cref="IconosDeOpciones"/>.</param>

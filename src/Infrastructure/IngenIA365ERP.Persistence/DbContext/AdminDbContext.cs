@@ -126,6 +126,7 @@ public class AdminDbContext
     // --- Opciones de Cuenta365 (feature 039) ---
     public DbSet<ChannelOptionAvailability> ChannelOptionAvailability => Set<ChannelOptionAvailability>();
     public DbSet<ChannelPlatformOption> ChannelPlatformOptions => Set<ChannelPlatformOption>();
+    public DbSet<ChannelPlatformLegalText> ChannelPlatformLegalTexts => Set<ChannelPlatformLegalText>();
 
     // --- Asistente integrado (feature 041) ---
     public DbSet<AssistantModelRate> AssistantModelRates => Set<AssistantModelRate>();
@@ -212,9 +213,10 @@ public class AdminDbContext
         modelBuilder.ApplyConfiguration(new IntegrationClientConfiguration());
         modelBuilder.ApplyConfiguration(new IntegrationClientSecretConfiguration());
 
-        // Feature 039: opciones de Cuenta365.
+        // Feature 039: opciones de Cuenta365 y textos legales de la plataforma.
         modelBuilder.ApplyConfiguration(new ChannelOptionAvailabilityConfiguration());
         modelBuilder.ApplyConfiguration(new ChannelPlatformOptionConfiguration());
+        modelBuilder.ApplyConfiguration(new ChannelPlatformLegalTextConfiguration());
 
         // Feature 041: el asistente integrado.
         modelBuilder.ApplyConfiguration(new AssistantModelRateConfiguration());

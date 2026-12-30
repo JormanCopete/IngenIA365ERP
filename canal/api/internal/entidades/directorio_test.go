@@ -3,8 +3,10 @@ package entidades
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -153,6 +155,17 @@ func TestDirectorioConOpciones(t *testing.T) {
 	}
 	if z, err := q.GetPlatformOptions(ctx, "personal"); err != nil || string(z) != "[]" {
 		t.Errorf("zona personal: %s %v", z, err)
+	}
+
+	// Los textos legales de la plataforma (M2): queda el más nuevo, y uno que el ERP deja de mandar no se quita.
+	for _, version := range []int{2, 1} {
+		fuente.plataforma.LegalTexts = []erp.TextoDeLaPlataforma{{Kind: "Terms", Version: version, Content: fmt.Sprint("Términos ", version), PublishedAt: time.Now()}}
+		sincronizar()
+	}
+	fuente.plataforma.LegalTexts = nil
+	sincronizar()
+	if l, err := q.ListPlatformLegalTexts(ctx); err != nil || len(l) != 1 || l[0].Version != 2 || l[0].Content != "Términos 2" {
+		t.Errorf("textos de la plataforma: %+v %v", l, err)
 	}
 
 	// La misma versión no se vuelve a bajar. Una nueva que no sirve, o que no baja, deja la anterior.

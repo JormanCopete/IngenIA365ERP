@@ -43,6 +43,17 @@
   --color-info: #1d5d96;
   --color-info-fondo: #e7f0f9;
 
+  /* Mis finanzas: el color que la persona le pone a cada categoría. Nunca va solo: el nombre y el valor están al lado. */
+  --categoria-blue: #257de0;
+  --categoria-aqua: #00b894;
+  --categoria-green: #008a17;
+  --categoria-yellow: #f2a600;
+  --categoria-orange: #f47230;
+  --categoria-red: #ec4647;
+  --categoria-magenta: #ee7fac;
+  --categoria-violet: #6a4ce2;
+  --categoria-gray: #6f7d8e;
+
   /* Densidad y escala: multiplican espacios y tamaños de letra. */
   --densidad: 1;
   --escala: 1;
@@ -111,6 +122,16 @@
     --color-error-fondo: #3d1b18;
     --color-info: #8cc2f5;
     --color-info-fondo: #172a3d;
+
+    --categoria-blue: #338ced;
+    --categoria-aqua: #00a888;
+    --categoria-green: #0aac23;
+    --categoria-yellow: #d28e05;
+    --categoria-orange: #e76624;
+    --categoria-red: #eb6263;
+    --categoria-magenta: #e24d8b;
+    --categoria-violet: #9887ef;
+    --categoria-gray: #8b98a7;
   }
 }
 

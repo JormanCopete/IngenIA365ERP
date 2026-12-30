@@ -25,9 +25,17 @@ const CABECERA_PLATAFORMA = 'X-Canal-Plataforma'
 /** Código con el que el servicio dice que no hay sesión (o que terminó). */
 export const CODIGO_SESION_REQUERIDA = 'Canal.Sesion.Requerida'
 
+/** El servicio ve la cuenta distinto a como la ve la pantalla: hay que volver a pedir el perfil (feature 039). */
+const CODIGOS_DE_CAMBIO = new Set([
+  'Canal.Sesion.PideClave', // la sesión bajó: sólo queda abierto lo personal
+  'Canal.Cuenta.EnEliminacion',
+  'Canal.Textos.PorAceptar',
+])
+
 // ---------------------------------------------------------------------------------------------------------------
 // Sesión en la app. En la PWA la sesión viaja en una cookie HttpOnly que este código no ve; la app, que llama desde
-// archivos locales, recibe el token en el cuerpo y lo manda en `Authorization`. Sólo vive en memoria.
+// archivos locales, recibe el token en el cuerpo y lo manda en `Authorization`. Vive en memoria, y en el almacén seguro del teléfono sólo si la
+// persona pidió dejar abierto lo personal (feature 039).
 
 let tokenDeSesion: string | null = null
 let plataformaDeLaApi: 'android' | 'ios' | null = null
@@ -37,24 +45,28 @@ export function establecerTokenDeSesion(token: string | null): void {
   tokenDeSesion = token
 }
 
+export const leerTokenDeSesion = (): string | null => tokenDeSesion
+
 /** En la app, «android» o «ios»: el servicio entrega entonces el token y la credencial en el cuerpo. */
 export function establecerPlataformaDeLaApi(plataforma: 'android' | 'ios' | null): void {
   plataformaDeLaApi = plataforma
 }
 
-type OyenteDeSesion = (evento: 'actividad' | 'vencida') => void
+type EventoDeSesion = 'actividad' | 'vencida' | 'cambio'
+type OyenteDeSesion = (evento: EventoDeSesion) => void
 const oyentesDeSesion = new Set<OyenteDeSesion>()
 
 /**
  * Avisos para el reloj de la sesión: «actividad» tras cada respuesta del servidor que cuenta como uso, «vencida»
- * cuando el servidor dice que la sesión terminó. Devuelve la función para dejar de escuchar.
+ * cuando el servidor dice que la sesión terminó y «cambio» cuando la rechaza por algo que el perfil dice (CODIGOS_DE_CAMBIO). Devuelve la
+ * función para dejar de escuchar.
  */
 export function escucharSesion(oyente: OyenteDeSesion): () => void {
   oyentesDeSesion.add(oyente)
   return () => oyentesDeSesion.delete(oyente)
 }
 
-function avisarSesion(evento: 'actividad' | 'vencida'): void {
+function avisarSesion(evento: EventoDeSesion): void {
   for (const oyente of oyentesDeSesion) {
     try {
       oyente(evento)
@@ -254,6 +266,7 @@ export async function pedir<T>(ruta: string, opciones: OpcionesDePeticion = {}):
   if (!respuesta.ok) {
     const sobre = await leerSobre(respuesta)
     if (respuesta.status === 401 && sobre?.code === CODIGO_SESION_REQUERIDA) avisarSesion('vencida')
+    if (respuesta.status === 403 && sobre && CODIGOS_DE_CAMBIO.has(sobre.code)) avisarSesion('cambio')
     if (sobre) {
       throw new ErrorDelCanal({
         code: sobre.code,

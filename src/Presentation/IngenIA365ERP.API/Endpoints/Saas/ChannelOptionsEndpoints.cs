@@ -10,7 +10,7 @@ namespace IngenIA365ERP.API.Endpoints.Saas;
 
 /// <summary>
 /// Lo que la plataforma decide de Cuenta365 (feature 039, FR-014, FR-018, FR-078; contracts/opciones.md §C): qué opciones tiene disponibles
-/// cada cooperativa y qué enlaces y páginas van en las zonas pública y personal. Sólo del maestro con segundo factor
+/// cada cooperativa, qué funciones, enlaces y páginas van en las zonas pública y personal, y sus textos legales. Sólo del maestro con segundo factor
 /// (<see cref="RequireMasterAdminAttribute.Check"/>, sin código de permiso). No escribe en la base de ninguna cooperativa.
 /// </summary>
 public sealed class ChannelOptionsEndpoints : ICarterModule
@@ -29,11 +29,19 @@ public sealed class ChannelOptionsEndpoints : ICarterModule
             .WithName("Saas_ChannelPlatformOptions_List");
         plataforma.MapPut("/{id:guid}", async (Guid id, OpcionDePlataformaRequest body, ISender s, CancellationToken ct) =>
                 SinContenido(await s.Send(new SaveChannelPlatformOptionCommand(id, body.Zone, body.Kind, body.Name ?? string.Empty, body.Icon ?? string.Empty,
-                    body.Url, body.Content, body.SortOrder, body.IsActive), ct)))
+                    body.Url, body.Content, body.SortOrder, body.IsActive, string.IsNullOrWhiteSpace(body.Code) ? null : body.Code.Trim()), ct)))
             .WithName("Saas_ChannelPlatformOptions_Save");
         plataforma.MapDelete("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) =>
                 SinContenido(await s.Send(new DeleteChannelPlatformOptionCommand(id), ct)))
             .WithName("Saas_ChannelPlatformOptions_Delete");
+
+        // M2: los textos legales de la plataforma. La versión va en la ruta: publicar dos veces lo mismo no crea dos versiones.
+        var textos = Grupo(app, "/api/saas/channel-platform-legal-texts");
+        textos.MapGet("/", async (ISender s, CancellationToken ct) => await s.Send(new ListChannelPlatformLegalTextsQuery(), ct))
+            .WithName("Saas_ChannelPlatformLegalTexts_List");
+        textos.MapPut("/{kind}/{version:int}", async (LegalTextKind kind, int version, TextoLegalDePlataformaRequest body, ISender s, CancellationToken ct) =>
+                SinContenido(await s.Send(new PublishChannelPlatformLegalTextCommand(kind, version, body.Content ?? string.Empty), ct)))
+            .WithName("Saas_ChannelPlatformLegalTexts_Publish");
     }
 
     private static object SinContenido(Result r) => r.IsSuccess ? Results.NoContent() : r;
@@ -52,5 +60,7 @@ public sealed class ChannelOptionsEndpoints : ICarterModule
     public sealed record DisponibilidadRequest(bool Available, string? Reason);
 
     public sealed record OpcionDePlataformaRequest(ChannelOptionZone Zone, ChannelOptionKind Kind, string? Name, string? Icon, string? Url, string? Content,
-        int SortOrder, bool IsActive);
+        int SortOrder, bool IsActive, string? Code = null);
+
+    public sealed record TextoLegalDePlataformaRequest(string? Content);
 }

@@ -122,6 +122,12 @@
   background: var(--color-superficie);
 }
 
+/* Nombres que se conocen de antemano: cada columna mide lo que su palabra. Con la letra del teléfono muy grande, la barra se corre. */
+.barra--a-la-medida {
+  grid-auto-columns: minmax(min-content, 1fr);
+  overflow-x: auto;
+}
+
 .barra__opcion {
   display: flex;
   flex-direction: column;
@@ -129,7 +135,7 @@
   justify-content: center;
   gap: var(--espacio-1);
   min-height: var(--alto-barra);
-  padding: var(--espacio-1);
+  padding: var(--espacio-1) 2px;
   border: 0;
   border-top: 3px solid transparent;
   background: transparent;

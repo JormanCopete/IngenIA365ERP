@@ -62,6 +62,11 @@ type Config struct {
 	Pasarela       string
 	NivelLog       slog.Level
 
+	// DiasDeSesionPersonal: cuánto queda abierta la zona personal en un equipo donde la persona lo pidió (feature 039). 0 = nunca.
+	DiasDeSesionPersonal int
+	// DiasDeEliminacion: el plazo para arrepentirse antes de suprimir una cuenta.
+	DiasDeEliminacion int
+
 	Frecuencias Frecuencias
 	Limite      Limite
 }
@@ -292,6 +297,8 @@ func CargarDe(f Fuente) (*Config, error) {
 		Pendientes:     c.duracion("CANAL_FRECUENCIA_PENDIENTES", 15*time.Minute),
 		PurgaDeTokens:  c.duracion("CANAL_FRECUENCIA_PURGA_TOKENS", 10*time.Minute),
 	}
+	cfg.DiasDeSesionPersonal = c.entero("CANAL_SESION_PERSONAL_DIAS", 30, 0, 90)
+	cfg.DiasDeEliminacion = c.entero("CANAL_ELIMINACION_DIAS", 30, 1, 30)
 	cfg.Limite = Limite{
 		PorMinuto: c.entero("CANAL_LIMITE_IP_POR_MINUTO", 300, 1, 100000),
 		Rafaga:    c.entero("CANAL_LIMITE_IP_RAFAGA", 60, 1, 100000),

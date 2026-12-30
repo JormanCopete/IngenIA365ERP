@@ -10,8 +10,12 @@ namespace IngenIA365ERP.Application.Channel.Service;
 
 // Feature 039 (M1; contracts/opciones.md §A): lo que el canal lee además de las cooperativas: las zonas de la plataforma y el logo.
 
-/// <summary>Los enlaces y páginas de la plataforma, por zona y en su orden.</summary>
-public sealed record ChannelPlatformDto(IReadOnlyList<ChannelTenantOptionDto> Public, IReadOnlyList<ChannelTenantOptionDto> Personal);
+/// <summary>Los enlaces, páginas y funciones de la plataforma, por zona y en su orden, y la versión vigente de cada texto legal (M2).</summary>
+public sealed record ChannelPlatformDto(IReadOnlyList<ChannelTenantOptionDto> Public, IReadOnlyList<ChannelTenantOptionDto> Personal,
+    IReadOnlyList<ChannelPlatformLegalTextServiceDto> LegalTexts);
+
+/// <summary><c>Kind</c> viaja por nombre (<c>Terms</c>, <c>DataPolicy</c>), como en los textos de cada cooperativa.</summary>
+public sealed record ChannelPlatformLegalTextServiceDto(string Kind, int Version, string Content, DateTime PublishedAt);
 
 /// <summary><c>GET /api/canal/v1/platform</c>.</summary>
 public sealed record GetChannelPlatformQuery : IRequest<Result<ChannelPlatformDto>>;
@@ -21,10 +25,13 @@ public sealed class GetChannelPlatformQueryHandler(IAdminDbContext admin) : IReq
     public async Task<Result<ChannelPlatformDto>> Handle(GetChannelPlatformQuery request, CancellationToken ct)
     {
         var activas = await admin.ChannelPlatformOptions.AsNoTracking().Where(o => o.IsActive).OrderBy(o => o.SortOrder).ThenBy(o => o.Id).ToListAsync(ct);
-        return Result.Success(new ChannelPlatformDto(De(ChannelOptionZone.Public), De(ChannelOptionZone.Personal)));
+        var textos = await admin.ChannelPlatformLegalTexts.AsNoTracking()
+            .Where(t => !admin.ChannelPlatformLegalTexts.Any(u => u.Kind == t.Kind && u.Version > t.Version)).OrderBy(t => t.Kind).ToListAsync(ct);
+        return Result.Success(new ChannelPlatformDto(De(ChannelOptionZone.Public), De(ChannelOptionZone.Personal),
+            textos.Select(t => new ChannelPlatformLegalTextServiceDto(t.Kind.ToString(), t.Version, t.Content, t.PublishedAt)).ToList()));
 
         List<ChannelTenantOptionDto> De(ChannelOptionZone zona) => activas.Where(o => o.Zone == zona)
-            .Select(o => new ChannelTenantOptionDto(OpcionPropia.Codigo(o.PublicId), o.Kind.ToString(), o.Name, o.Icon, false, o.Url, o.Content)).ToList();
+            .Select(o => new ChannelTenantOptionDto(o.Code ?? OpcionPropia.Codigo(o.PublicId), o.Kind.ToString(), o.Name, o.Icon, false, o.Url, o.Content)).ToList();
     }
 }
 

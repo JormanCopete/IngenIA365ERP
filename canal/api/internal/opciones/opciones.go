@@ -22,6 +22,8 @@ const (
 	Documentos           = "documents"
 	Credito              = "credit"
 	ServiciosDelVehiculo = "vehicle-services"
+	// MisFinanzas es de la plataforma, no de una entidad (feature 039).
+	MisFinanzas = "finances"
 )
 
 // Tipos de opción.

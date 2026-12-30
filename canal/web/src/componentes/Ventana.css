@@ -1,5 +1,6 @@
-.aviso-de-salida {
+.ventana {
   width: min(calc(100% - var(--espacio-5)), 28rem);
+  max-height: calc(100dvh - var(--espacio-5));
   padding: var(--espacio-5);
   border: 0;
   border-radius: var(--radio-l);
@@ -8,10 +9,10 @@
   box-shadow: var(--sombra-2);
 }
 
-.aviso-de-salida::backdrop {
+.ventana::backdrop {
   background: var(--color-velo);
 }
 
-.aviso-de-salida__dominio {
-  overflow-wrap: anywhere;
+.ventana > h2 {
+  margin-top: 0;
 }

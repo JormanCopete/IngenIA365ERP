@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test'
+import { FinanzasFalsas } from '../src/pruebas/finanzasFalsas'
 
 // Un canal de prueba en el navegador (T155): responde `/api/v1/*` con el contrato de contracts/canal-api.md §A y
 // guarda el estado de una asociada (activación, sesión, cooperativa elegida, intentos). La pasarela es una página
@@ -24,8 +25,14 @@ const OPCIONES = [
 ]
 const PLATAFORMA = {
   public: [{ code: 'quienes-somos', kind: 'Page', name: 'Quiénes somos', icon: 'people', quick: false }],
-  personal: [{ code: 'educacion', kind: 'Page', name: 'Educación financiera', icon: 'school', quick: false }],
+  personal: [
+    { code: 'finances', kind: 'System', name: 'Mis finanzas', icon: 'chart', quick: true },
+    { code: 'educacion', kind: 'Page', name: 'Educación financiera', icon: 'school', quick: false },
+  ],
+  registrationOpen: true,
 }
+const CLAVE = 'Cafetal2026x'
+const EN_DIAS = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
 
 export interface Intento {
   attemptId: string
@@ -38,6 +45,9 @@ export interface Intento {
 
 export interface CanalFalso {
   intentos: Intento[]
+  finanzas: FinanzasFalsas
+  /** Pasó el tiempo sin usar la entidad: el servicio deja abierto sólo lo personal. */
+  bajarALoPersonal: () => void
   /** Peticiones que el canal falso no conoce (para que la prueba lo diga en vez de colgarse). */
   desconocidas: string[]
 }
@@ -54,10 +64,21 @@ function concepto(conceptKey: string, description: string, dueToday: number) {
 const CONCEPTOS = [concepto('LOAN:1', 'Crédito CR-1 · Consumo', 332_500), concepto('ACCOUNT:2', 'Aportes sociales', 50_000)]
 
 export async function instalarCanalFalso(page: Page, { variasEntidades = false } = {}): Promise<CanalFalso> {
-  const estado: CanalFalso = { intentos: [], desconocidas: [] }
+  const estado: CanalFalso = {
+    intentos: [], desconocidas: [], finanzas: new FinanzasFalsas(),
+    bajarALoPersonal: () => {
+      personal = true
+      elegida = null
+    },
+  }
   let activa = false
   let conSesion = false
   let elegida: string | null = null
+  let gratuita = false
+  let personal = false
+  let mantener = false
+  let textosAceptados = false
+  let eliminacion: { requestedAt: string; dueAt: string } | null = null
   let secuencia = 0
 
   const sesion = () => {
@@ -65,6 +86,7 @@ export async function instalarCanalFalso(page: Page, { variasEntidades = false }
     return {
       inactivityMinutes: 5, idleExpiresAt: new Date(ahora + 5 * 60_000).toISOString(),
       expiresAt: new Date(ahora + 12 * 3_600_000).toISOString(), tenantSelected: elegida !== null,
+      level: personal ? 'personal' : 'full', ...(mantener ? { personalExpiresAt: EN_DIAS(30) } : {}),
     }
   }
   const cooperativa = { tenantPublicId: COOPERATIVA, displayName: 'Entidad de Pruebas', brand: {}, support: SOPORTE, inactivityMinutes: 5, options: OPCIONES }
@@ -74,8 +96,12 @@ export async function instalarCanalFalso(page: Page, { variasEntidades = false }
   }
   const entidades = variasEntidades ? [cooperativa, otra] : [cooperativa]
   const perfil = () => ({
-    account: { firstNames: 'Ana', lastNames: 'Prueba', documentType: 'CC', documentNumberMasked: '••••••1010', emailMasked: 'a•••@c•••.test', mobileMasked: null },
-    tenants: entidades, tenant: elegida, session: sesion(), passkeysAvailable: false,
+    account: {
+      firstNames: 'Ana', lastNames: 'Prueba', hasDocument: !gratuita, documentType: gratuita ? null : 'CC', documentNumberMasked: gratuita ? null : '••••••1010',
+      emailMasked: 'a•••@c•••.test', mobileMasked: null, loginEmailMasked: 'a•••@c•••.test',
+    },
+    tenants: gratuita ? [] : entidades, tenant: elegida, session: sesion(), passkeysAvailable: false, platformLegalPending: !textosAceptados,
+    personal: { canKeep: true, kept: mantener, days: 30 }, deletion: eliminacion,
   })
   const vista = (i: Intento) => ({
     ...i, currency: 'COP', updatedAt: i.createdAt, expiresAt: new Date(Date.parse(i.createdAt) + 15 * 60_000).toISOString(),
@@ -125,6 +151,15 @@ export async function instalarCanalFalso(page: Page, { variasEntidades = false }
       return route.fulfill({ status: 204 })
     }
 
+    if (llave === 'POST /register/start') return json(route, { challengeId: 'reg-1', sentTo: 'a•••@c•••.test', expiresAt: EN_DIAS(1) })
+    if (llave === 'POST /register/verify') return json(route, { registrationToken: 'permiso-2', legalTexts: TEXTOS, hasDocumentAccount: false })
+    if (llave === 'POST /register/complete') {
+      gratuita = true
+      conSesion = true
+      textosAceptados = true
+      return json(route, { session: sesion() }, 201)
+    }
+    if (llave === 'GET /platform/legal') return json(route, { legalTexts: TEXTOS })
     if (llave === 'GET /platform') return json(route, PLATAFORMA)
     if (llave === 'GET /platform/pages/quienes-somos')
       return json(route, { code: 'quienes-somos', name: 'Quiénes somos', content: 'Cuenta365 reúne a tus **entidades**.' })
@@ -137,6 +172,39 @@ export async function instalarCanalFalso(page: Page, { variasEntidades = false }
       return json(route, { tenant: entidades.find((e) => e.tenantPublicId === elegida), session: sesion() })
     }
     if (llave === 'GET /me') return json(route, perfil())
+    if (llave === 'PUT /session/personal') {
+      mantener = (peticion.postDataJSON() as { keep: boolean }).keep
+      return json(route, sesion())
+    }
+    if (llave === 'POST /session/unlock' || llave === 'POST /me/deletion') {
+      if ((peticion.postDataJSON() as { password: string }).password !== CLAVE) return error(route, 422, 'Canal.Clave.Incorrecta', 'La clave no es correcta.')
+      if (llave === 'POST /session/unlock') {
+        personal = false
+        return json(route, { session: sesion() })
+      }
+      eliminacion = { requestedAt: new Date().toISOString(), dueAt: EN_DIAS(15) }
+      conSesion = false
+      return json(route, { dueAt: eliminacion.dueAt })
+    }
+    if (llave === 'POST /me/deletion/cancel') {
+      eliminacion = null
+      return route.fulfill({ status: 204 })
+    }
+    if (llave === 'GET /me/legal') return json(route, { pending: textosAceptados ? [] : TEXTOS, adultDeclared: textosAceptados })
+    if (llave === 'POST /me/legal') {
+      textosAceptados = true
+      return json(route, { pending: [], adultDeclared: true })
+    }
+    if (ruta.startsWith('/finances/')) {
+      if (!textosAceptados) return error(route, 403, 'Canal.Textos.PorAceptar', 'Acepta los textos de Cuenta365.')
+      const cuerpo = metodo === 'PUT' ? (peticion.postDataJSON() as Record<string, unknown>) : null
+      const respuesta = estado.finanzas.atender(metodo, ruta, url.searchParams, cuerpo)
+      if (respuesta === undefined) return route.fulfill({ status: 204 })
+      if (respuesta !== null) return json(route, respuesta)
+    }
+    if (llave === 'GET /me/devices') return json(route, { devices: [], sessions: [] })
+    if (llave === 'GET /notifications/preferences') return json(route, { preferences: [], webPush: false })
+    if (personal) return error(route, 403, 'Canal.Sesion.PideClave', 'Escribe tu clave para seguir.')
 
     if (elegida === null) return error(route, 409, 'Canal.Cooperativa.Requerida', 'Elige una entidad.')
 

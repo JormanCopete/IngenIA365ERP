@@ -28,11 +28,13 @@ const (
 	PagoAplicado      = "payment_applied"
 	PagoRechazado     = "payment_rejected"
 	PendienteResuelto = "pending_resolved"
+	Presupuesto       = "budget_alert"
+	Recurrente        = "recurrence_due"
 	Seguridad         = "security"
 )
 
 // Configurables son las clases que la persona puede apagar, en el orden en que se muestran.
-var Configurables = []string{CuotaProxima, PagoAplicado, PagoRechazado, PendienteResuelto}
+var Configurables = []string{CuotaProxima, PagoAplicado, PagoRechazado, PendienteResuelto, Presupuesto, Recurrente}
 
 // EsConfigurable dice si la clase admite preferencia.
 func EsConfigurable(clase string) bool {
@@ -42,6 +44,10 @@ func EsConfigurable(clase string) bool {
 		}
 	}
 	return false
+}
+
+func esRecordatorio(clase string) bool {
+	return clase == CuotaProxima || clase == Presupuesto || clase == Recurrente
 }
 
 // Preferencia de una clase: por correo y por notificación (sin fila, las dos encendidas).
@@ -151,6 +157,9 @@ func (s *Servicio) Enviar(ctx context.Context, a ArgsEnviarAviso) error {
 	}
 	if err != nil {
 		return err
+	}
+	if cuenta.Status == "deleting" && esRecordatorio(a.Clase) {
+		return nil // pidió eliminar la cuenta: no se le recuerda nada
 	}
 	porCorreo, porPush := true, true
 	if EsConfigurable(a.Clase) {

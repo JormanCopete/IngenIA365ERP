@@ -159,6 +159,13 @@ func (d *Directorio) sincronizarPlataforma(ctx context.Context) {
 			d.logger.ErrorContext(ctx, "no se pudieron guardar las opciones de la plataforma", "zona", zona, "error", err)
 		}
 	}
+	// Uno que el ERP dejara de mandar no se quita: la gente lo aceptó.
+	for _, t := range p.LegalTexts {
+		if err := d.q.UpsertPlatformLegalText(ctx, gen.UpsertPlatformLegalTextParams{Kind: t.Kind, Version: int32(t.Version), Content: t.Content,
+			PublishedAt: t.PublishedAt}); err != nil {
+			d.logger.ErrorContext(ctx, "no se pudo guardar un texto legal de la plataforma", "tipo", t.Kind, "version", t.Version, "error", err)
+		}
+	}
 }
 
 // sincronizarLogo baja el logotipo sólo cuando cambia de versión. Uno que no se puede bajar o no sirve deja el anterior: la app muestra el

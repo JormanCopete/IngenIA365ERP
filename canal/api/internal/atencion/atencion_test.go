@@ -47,8 +47,8 @@ func TestAtencionAcotadaALaCooperativa(t *testing.T) {
 	}
 	cuenta := uuid.Must(uuid.NewV7())
 	correo, celular := "ana@ejemplo.test", "3001234567"
-	if err := q.InsertAccount(ctx, gen.InsertAccountParams{ID: cuenta, DocumentType: doc.Tipo, DocumentNumber: doc.Numero, FirstNames: "Ana",
-		LastNames: "Núñez", Email: &correo, Mobile: &celular, PasswordHash: strings.Repeat("x", 60), ActivatedAt: ahora, ValidatingTenantID: a.ID}); err != nil {
+	if err := q.InsertAccount(ctx, gen.InsertAccountParams{ID: cuenta, DocumentType: &doc.Tipo, DocumentNumber: &doc.Numero, FirstNames: "Ana",
+		LastNames: "Núñez", Email: &correo, Mobile: &celular, PasswordHash: strings.Repeat("x", 60), ActivatedAt: ahora, ValidatingTenantID: &a.ID}); err != nil {
 		t.Fatal(err)
 	}
 	sesion := uuid.New()

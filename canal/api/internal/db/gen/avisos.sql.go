@@ -12,7 +12,7 @@ import (
 )
 
 const accountOfTenantPerson = `-- name: AccountOfTenantPerson :one
-SELECT a.id, a.document_type, a.document_number, a.first_names, a.last_names, a.email, a.mobile, a.password_hash, a.status, a.activated_at, a.validating_tenant_id, a.password_changed_at, a.created_at, a.updated_at FROM enablements e
+SELECT a.id, a.document_type, a.document_number, a.first_names, a.last_names, a.email, a.mobile, a.password_hash, a.status, a.activated_at, a.validating_tenant_id, a.password_changed_at, a.created_at, a.updated_at, a.login_email, a.adult_declared_at, a.merged_into FROM enablements e
 JOIN accounts a ON a.document_type = e.document_type AND a.document_number = e.document_number
 WHERE e.tenant_id = $1 AND e.person_public_id = $2 AND e.status = 'enabled'
 `
@@ -41,6 +41,9 @@ func (q *Queries) AccountOfTenantPerson(ctx context.Context, arg AccountOfTenant
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LoginEmail,
+		&i.AdultDeclaredAt,
+		&i.MergedInto,
 	)
 	return i, err
 }

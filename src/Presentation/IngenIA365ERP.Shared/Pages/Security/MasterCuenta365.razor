@@ -4,7 +4,7 @@
 @using IngenIA365ERP.Shared.Services.Security
 @inject PermisosDelUsuario Permisos
 
-@* Feature 039 (T026; FR-014, FR-018, FR-078): lo que decide la plataforma de Cuenta365. La API lo exige del maestro con segundo factor; aquí
+@* Feature 039 (T026, T036; FR-014, FR-018, FR-078): lo que decide la plataforma de Cuenta365. La API lo exige del maestro con segundo factor; aquí
    sólo se evita mostrar una pantalla que no va a responder. *@
 <PageTitle>Cuenta365 por cooperativa</PageTitle>
 
@@ -15,6 +15,7 @@
         <Pestanas @bind-Elegida="_pestana">
             <Pestana Titulo="Opciones por cooperativa"><DisponibilidadDeOpciones /></Pestana>
             <Pestana Titulo="Zonas pública y personal"><ZonasDeLaPlataforma /></Pestana>
+            <Pestana Titulo="Textos legales"><TextosLegalesDeLaPlataforma /></Pestana>
         </Pestanas>
     }
     else if (_esMaestro == false)

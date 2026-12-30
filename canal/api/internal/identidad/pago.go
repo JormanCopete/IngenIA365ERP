@@ -34,7 +34,7 @@ func (s *Servicio) iniciarCodigoDePago(w http.ResponseWriter, r *http.Request) {
 		s.fallo(w, r, "no se pudo leer la cuenta", err)
 		return
 	}
-	llave := Documento{Tipo: cuenta.DocumentType, Numero: cuenta.DocumentNumber}.Llave()
+	llave := llaveDe(cuenta)
 	if e := s.limitarDesafios(ctx, llave); e != nil {
 		sobre.Escribir(w, e)
 		return
@@ -61,7 +61,6 @@ func (s *Servicio) iniciarCodigoDePago(w http.ResponseWriter, r *http.Request) {
 // verificarCodigoDePago atiende POST /api/v1/payments/otp/verify. El desafío queda consumido; el pago lo toma.
 func (s *Servicio) verificarCodigoDePago(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	activa, _ := SesionDe(ctx)
 	var cuerpo struct {
 		ChallengeID uuid.UUID `json:"challengeId"`
 		Code        string    `json:"code"`
@@ -70,7 +69,7 @@ func (s *Servicio) verificarCodigoDePago(w http.ResponseWriter, r *http.Request)
 		sobre.Escribir(w, e)
 		return
 	}
-	if d, err := s.q.GetChallenge(ctx, cuerpo.ChallengeID); err != nil || d.AccountID == nil || *d.AccountID != activa.CuentaID {
+	if !s.esDeLaSesion(ctx, cuerpo.ChallengeID) {
 		sobre.Escribir(w, ErrDesafioVencido)
 		return
 	}

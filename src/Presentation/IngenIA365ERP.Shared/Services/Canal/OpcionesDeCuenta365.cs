@@ -16,12 +16,41 @@ public sealed record OpcionDeEmpresaRequest(string? Code, Guid? PublicId, string
 /// <summary>Una opción del catálogo y si la plataforma se la da a una cooperativa.</summary>
 public sealed record DisponibilidadDeOpcionDto(string Code, string Name, string Description, bool IsAvailable, DateTime? ChangedAt, string? ChangedBy, string? Reason);
 
-/// <summary>Un enlace o una página de la plataforma en la zona pública o en la personal.</summary>
-public sealed record OpcionDePlataformaDto(Guid PublicId, int Zone, int Kind, string Name, string Icon, string? Url, string? Content, int SortOrder, bool IsActive);
+/// <summary>Un enlace, una página o una función de la plataforma en la zona pública o en la personal. Sólo la función lleva <see cref="Code"/>.</summary>
+public sealed record OpcionDePlataformaDto(Guid PublicId, int Zone, int Kind, string Name, string Icon, string? Url, string? Content, int SortOrder, bool IsActive,
+    string? Code = null);
 
-public sealed record OpcionDePlataformaRequest(string Zone, string Kind, string Name, string Icon, string? Url, string? Content, int SortOrder, bool IsActive);
+public sealed record OpcionDePlataformaRequest(string Zone, string Kind, string Name, string Icon, string? Url, string? Content, int SortOrder, bool IsActive,
+    string? Code = null);
 
-/// <summary>De dónde sale una opción: del catálogo de la app, o un enlace o una página que alguien agregó.</summary>
+/// <summary>Una versión publicada de un texto legal de la plataforma. No se edita: se publica otra.</summary>
+public sealed record TextoLegalDePlataformaDto(int Kind, int Version, string Content, DateTime PublishedAt, string PublishedBy);
+
+/// <summary>Los dos textos que acepta quien se registra gratis en Cuenta365. Mientras falte uno, el registro está cerrado.</summary>
+public static class TextosDeLaPlataforma
+{
+    public const int MaximoDelContenido = 60_000;
+
+    public static readonly IReadOnlyList<ValorDelCanal> Tipos = [.. EnumsDelCanal.TiposDeTextoLegal.Where(t => t.Nombre is "Terms" or "DataPolicy")];
+}
+
+/// <summary>
+/// Las funciones de Cuenta365 que son de la plataforma y no de una empresa. La fuente es <c>OpcionesDeLaPlataforma</c> del dominio, que esta
+/// biblioteca no puede referenciar; <c>LosIconosDeCuenta365SonLosMismos</c> compara las dos listas.
+/// </summary>
+public static class FuncionesDeLaPlataforma
+{
+    public static readonly IReadOnlyList<FuncionDeLaPlataforma> Todas =
+    [
+        new("finances", "Mis finanzas", "chart", "Ingresos, gastos, presupuestos y pagos que se repiten, que la persona anota por su cuenta. Ninguna empresa los ve."),
+    ];
+
+    public static FuncionDeLaPlataforma? Buscar(string? codigo) => Todas.FirstOrDefault(f => f.Codigo == codigo);
+}
+
+public sealed record FuncionDeLaPlataforma(string Codigo, string Nombre, string Icono, string Descripcion);
+
+/// <summary>De dónde sale una opción: una función que trae la app, o un enlace o una página que alguien agregó.</summary>
 public static class TiposDeOpcion
 {
     public const int DelCatalogo = 1;

@@ -30,6 +30,22 @@ const (
 
 	// CabeceraPlataforma la manda la app («android», «ios»); sin ella es el navegador.
 	CabeceraPlataforma = "X-Canal-Plataforma"
+
+	// Los dos niveles de una sesión (feature 039, FR-010, research R10): la completa abre todo; la personal, sólo lo propio de la persona.
+	NivelCompleto = "full"
+	NivelPersonal = "personal"
+)
+
+// Estados de una cuenta que puede tener sesión (accounts.status).
+const (
+	cuentaActiva        = "active"
+	cuentaEnEliminacion = "deleting"
+)
+
+var (
+	ErrPideClave     = sobre.Nuevo(http.StatusForbidden, "Canal.Sesion.PideClave", "Escribe tu clave para continuar.")
+	ErrEnEliminacion = sobre.Nuevo(http.StatusForbidden, "Canal.Cuenta.EnEliminacion",
+		"Pediste eliminar tu cuenta. Para volver a usarla, recupérala primero.")
 )
 
 // Plataforma desde donde llega la petición.
@@ -65,10 +81,17 @@ type SesionActiva struct {
 	UltimaActividad time.Time
 	Creada          time.Time
 	Vence           time.Time
+	// Nivel de hoy y hasta cuándo queda abierta la zona personal (nil = la sesión termina con la completa).
+	Nivel         string
+	VencePersonal *time.Time
+	EstadoCuenta  string
 }
 
-// VenceSinActividad es el momento en que la sesión se corta si no hay otra petición.
+// VenceSinActividad es el momento en que la sesión completa se corta si no hay otra petición. La personal no tiene ese reloj.
 func (s SesionActiva) VenceSinActividad() time.Time {
+	if s.Nivel == NivelPersonal {
+		return *s.VencePersonal
+	}
 	limite := s.UltimaActividad.Add(s.Inactividad)
 	if limite.After(s.Vence) {
 		return s.Vence
@@ -92,26 +115,66 @@ type RespuestaDeSesion struct {
 	DeviceCredential string         `json:"deviceCredential,omitempty"`
 }
 
-// EstadoDeSesion: los dos relojes de la sesión.
+// EstadoDeSesion: los relojes de la sesión y su nivel. En el nivel personal los dos primeros son el mismo.
 type EstadoDeSesion struct {
 	InactivityMinutes int       `json:"inactivityMinutes"`
 	IdleExpiresAt     time.Time `json:"idleExpiresAt"`
 	ExpiresAt         time.Time `json:"expiresAt"`
 	TenantSelected    bool      `json:"tenantSelected"`
+	Level             string    `json:"level"`
+	// PersonalExpiresAt: hasta cuándo queda abierta la zona personal en este equipo, si la persona lo pidió.
+	PersonalExpiresAt *time.Time `json:"personalExpiresAt,omitempty"`
 }
 
 func estadoDe(s SesionActiva) EstadoDeSesion {
-	return EstadoDeSesion{
+	e := EstadoDeSesion{
 		InactivityMinutes: int(s.Inactividad / time.Minute),
 		IdleExpiresAt:     s.VenceSinActividad(),
 		ExpiresAt:         s.Vence,
 		TenantSelected:    s.CooperativaID != nil,
+		Level:             s.Nivel,
+		PersonalExpiresAt: s.VencePersonal,
 	}
+	if s.Nivel == NivelPersonal {
+		e.ExpiresAt = *s.VencePersonal
+	}
+	return e
 }
 
-// abrirSesion crea la sesión en la transacción y responde el token: cookie en la PWA, cuerpo en la app.
+// abrirSesion crea la sesión en la transacción y responde el token: cookie en la PWA, cuerpo en la app. La que traía la petición se cierra:
+// así no queda una vieja viva por cada ingreso. La zona personal queda abierta si la persona ya lo había pedido en este equipo.
 func (s *Servicio) abrirSesion(ctx context.Context, q *gen.Queries, w http.ResponseWriter, r *http.Request, cuenta gen.Account,
 	dispositivo *uuid.UUID) (RespuestaDeSesion, error) {
+	ahora := s.ahora()
+	conservar := false
+	if anterior := tokenDe(r); anterior != "" && len(anterior) <= 200 {
+		previa, err := q.OpenSessionByToken(ctx, HashDeSecreto(anterior))
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return RespuestaDeSesion{}, err
+		}
+		if err == nil {
+			conservar = previa.AccountID == cuenta.ID && previa.PersonalExpiresAt != nil && ahora.Before(*previa.PersonalExpiresAt)
+			motivo := "logout"
+			if previa.AccountID == cuenta.ID {
+				motivo = "unlocked"
+			}
+			if _, err := q.EndSession(ctx, gen.EndSessionParams{ID: previa.ID, At: ahora, EndReason: &motivo}); err != nil {
+				return RespuestaDeSesion{}, err
+			}
+		}
+	}
+	if dispositivo != nil && !conservar {
+		d, err := q.GetDevice(ctx, *dispositivo)
+		if err != nil {
+			return RespuestaDeSesion{}, err
+		}
+		conservar = d.KeepPersonal && d.CredentialHash != nil
+	}
+	return s.nuevaSesion(ctx, q, w, r, cuenta, dispositivo, conservar)
+}
+
+func (s *Servicio) nuevaSesion(ctx context.Context, q *gen.Queries, w http.ResponseWriter, r *http.Request, cuenta gen.Account,
+	dispositivo *uuid.UUID, conservarPersonal bool) (RespuestaDeSesion, error) {
 	token, hash, err := NuevoSecreto()
 	if err != nil {
 		return RespuestaDeSesion{}, err
@@ -119,22 +182,43 @@ func (s *Servicio) abrirSesion(ctx context.Context, q *gen.Queries, w http.Respo
 	ahora := s.ahora()
 	id := nuevoID()
 	vence := ahora.Add(DuracionMaxima)
+	var vencePersonal *time.Time
+	if conservarPersonal && cuenta.Status == cuentaActiva {
+		vencePersonal = s.vencePersonal(ahora)
+	}
 	ip, agente := contexto.IP(ctx), contexto.Agente(ctx)
 	if err := q.InsertSession(ctx, gen.InsertSessionParams{
 		ID: id, AccountID: cuenta.ID, DeviceID: dispositivo, TokenHash: hash, InactivityMinutes: InactividadPorDefecto,
-		CreatedAt: ahora, ExpiresAt: vence, Ip: recortar(ip, 64), UserAgent: recortar(agente, 512),
+		CreatedAt: ahora, ExpiresAt: vence, PersonalExpiresAt: vencePersonal, Ip: recortar(ip, 64), UserAgent: recortar(agente, 512),
 	}); err != nil {
 		return RespuestaDeSesion{}, err
 	}
 	activa := SesionActiva{ID: id, CuentaID: cuenta.ID, DispositivoID: dispositivo, Inactividad: InactividadPorDefecto * time.Minute,
-		UltimaActividad: ahora, Creada: ahora, Vence: vence}
+		UltimaActividad: ahora, Creada: ahora, Vence: vence, Nivel: NivelCompleto, VencePersonal: vencePersonal, EstadoCuenta: cuenta.Status}
 	resp := RespuestaDeSesion{Session: estadoDe(activa)}
 	if PlataformaDe(r).esApp() {
 		resp.Token = token
 	} else {
-		http.SetCookie(w, s.cookie(CookieDeSesion, token, "/api/", vence))
+		s.ponerCookieDeSesion(w, token, activa)
 	}
 	return resp, nil
+}
+
+// vencePersonal es cuánto queda abierta la zona personal desde el ingreso; nil si la plataforma apagó ese nivel.
+func (s *Servicio) vencePersonal(desde time.Time) *time.Time {
+	if s.o.DiasDeSesionPersonal <= 0 {
+		return nil
+	}
+	return ptr(desde.AddDate(0, 0, s.o.DiasDeSesionPersonal))
+}
+
+// ponerCookieDeSesion: la cookie vive lo que la sesión puede vivir.
+func (s *Servicio) ponerCookieDeSesion(w http.ResponseWriter, token string, activa SesionActiva) {
+	vence := activa.Vence
+	if activa.VencePersonal != nil && activa.VencePersonal.After(vence) {
+		vence = *activa.VencePersonal
+	}
+	http.SetCookie(w, s.cookie(CookieDeSesion, token, "/api/", vence))
 }
 
 // entregarCredencialDeDispositivo: cookie larga en la PWA, cuerpo en la app.
@@ -183,7 +267,8 @@ func credencialDeDispositivoDe(r *http.Request, delCuerpo string) string {
 	return ""
 }
 
-// autenticar valida el token y anota la actividad si anotar es true. Una sesión vencida queda terminada con su motivo.
+// autenticar valida el token y anota la actividad si anotar es true. Al vencer la completa, la sesión baja a personal si la persona la dejó
+// abierta en este equipo, y no vuelve a subir: para lo demás hay que ingresar otra vez. Sin eso, termina con su motivo.
 func (s *Servicio) autenticar(ctx context.Context, r *http.Request, anotar bool) (SesionActiva, *sobre.Error) {
 	token := tokenDe(r)
 	if token == "" || len(token) > 200 {
@@ -199,22 +284,38 @@ func (s *Servicio) autenticar(ctx context.Context, r *http.Request, anotar bool)
 	}
 	activa := SesionActiva{
 		ID: fila.ID, CuentaID: fila.AccountID, DispositivoID: fila.DeviceID,
-		Documento:     Documento{Tipo: fila.DocumentType, Numero: fila.DocumentNumber},
+		Documento:     documentoDe(fila.DocumentType, fila.DocumentNumber),
 		CooperativaID: fila.TenantID, Inactividad: time.Duration(fila.InactivityMinutes) * time.Minute,
 		UltimaActividad: fila.LastActivityAt, Creada: fila.CreatedAt, Vence: fila.ExpiresAt,
+		Nivel: NivelCompleto, VencePersonal: fila.PersonalExpiresAt, EstadoCuenta: fila.AccountStatus,
 	}
 	if fila.EndedAt != nil {
 		return SesionActiva{}, ErrSesionRequerida
 	}
 	ahora := s.ahora()
+	if s.o.DiasDeSesionPersonal <= 0 || activa.EstadoCuenta != cuentaActiva {
+		activa.VencePersonal = nil
+	}
 	motivo := ""
 	switch {
+	case activa.EstadoCuenta != cuentaActiva && activa.EstadoCuenta != cuentaEnEliminacion:
+		motivo = "revoked"
+	case fila.ReducedAt != nil:
+		motivo = "expired"
 	case !ahora.Before(activa.Vence):
 		motivo = "expired"
 	case !ahora.Before(activa.UltimaActividad.Add(activa.Inactividad)):
 		motivo = "inactivity"
-	case fila.AccountStatus != "active":
-		motivo = "revoked"
+	}
+	if motivo != "" && motivo != "revoked" && activa.VencePersonal != nil && ahora.Before(*activa.VencePersonal) {
+		if fila.ReducedAt == nil {
+			if _, err := s.q.ReduceSession(ctx, gen.ReduceSessionParams{ID: activa.ID, At: ahora}); err != nil {
+				s.o.Logger.ErrorContext(ctx, "no se pudo bajar la sesión a personal", "error", err)
+				return SesionActiva{}, sobre.ErrInesperado
+			}
+		}
+		activa.Nivel, activa.CooperativaID = NivelPersonal, nil
+		return activa, nil
 	}
 	if motivo != "" {
 		if _, err := s.q.EndSession(ctx, gen.EndSessionParams{ID: activa.ID, At: ahora, EndReason: &motivo}); err != nil {
@@ -232,19 +333,58 @@ func (s *Servicio) autenticar(ctx context.Context, r *http.Request, anotar bool)
 	return activa, nil
 }
 
-// ConSesion exige una sesión vigente, anota la actividad y pone la cuenta en el contexto (actor «member»).
-func (s *Servicio) ConSesion(siguiente http.Handler) http.Handler {
-	return s.conSesion(siguiente, true)
+// exigencia de una ruta con sesión. Sin nada: sesión completa de una cuenta activa, que es lo que pide lo de la empresa y lo de seguridad.
+type exigencia struct {
+	sinAnotar     bool // no cuenta como actividad
+	personal      bool // sirve también con la sesión reducida
+	enEliminacion bool // sirve también mientras corre el plazo para arrepentirse de eliminar la cuenta
 }
 
-func (s *Servicio) conSesion(siguiente http.Handler, anotar bool) http.Handler {
+// ConSesion exige una sesión completa, anota la actividad y pone la cuenta en el contexto (actor «member»).
+func (s *Servicio) ConSesion(siguiente http.Handler) http.Handler {
+	return s.exigir(exigencia{}, siguiente)
+}
+
+// ParaUsarLoPersonal envuelve lo que es sólo de la persona (feature 039, FR-010): sirve con cualquiera de los dos niveles, y exige haber
+// aceptado los textos vigentes de la plataforma y dicho que es mayor de edad.
+func (s *Servicio) ParaUsarLoPersonal(siguiente http.Handler) http.Handler {
+	return s.exigir(exigencia{personal: true}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		activa, _ := SesionDe(r.Context())
+		pendiente, err := s.q.PlatformLegalPending(r.Context(), activa.CuentaID)
+		if err != nil {
+			s.fallo(w, r, "no se pudo saber si aceptó los textos de la plataforma", err)
+			return
+		}
+		if pendiente {
+			sobre.Escribir(w, ErrTextosPorAceptar)
+			return
+		}
+		siguiente.ServeHTTP(w, r)
+	}))
+}
+
+// ParaLlevarseLoPropio exige sólo la sesión: la persona saca lo suyo aunque no haya aceptado la versión nueva de los textos o esté eliminando
+// su cuenta.
+func (s *Servicio) ParaLlevarseLoPropio(siguiente http.Handler) http.Handler {
+	return s.exigir(exigencia{personal: true, enEliminacion: true}, siguiente)
+}
+
+func (s *Servicio) exigir(x exigencia, siguiente http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		activa, e := s.autenticar(r.Context(), r, anotar)
+		activa, e := s.autenticar(r.Context(), r, !x.sinAnotar)
 		if e != nil {
 			if e == ErrSesionRequerida && !PlataformaDe(r).esApp() {
 				s.borrarCookieDeSesion(w)
 			}
 			sobre.Escribir(w, e)
+			return
+		}
+		if activa.Nivel == NivelPersonal && !x.personal {
+			sobre.Escribir(w, ErrPideClave)
+			return
+		}
+		if activa.EstadoCuenta == cuentaEnEliminacion && !x.enEliminacion {
+			sobre.Escribir(w, ErrEnEliminacion)
 			return
 		}
 		ctx := context.WithValue(r.Context(), claveSesion{}, activa)

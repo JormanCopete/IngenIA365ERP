@@ -43,8 +43,14 @@ func (s *Servicio) iniciarActivacion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer s.igualar(ctx, inicio)
+	s.empezarConDocumento(w, r, cuerpo.DocumentType, cuerpo.DocumentNumber, propositoActivacion, nil)
+}
 
-	doc, valido := NormalizarDocumento(cuerpo.DocumentType, cuerpo.DocumentNumber)
+// empezarConDocumento abre el desafío de un documento: el de activar una cuenta y el de ligarlo a una que ya existe (feature 039, FR-007).
+// Responde igual haya o no una persona con ese documento.
+func (s *Servicio) empezarConDocumento(w http.ResponseWriter, r *http.Request, tipo, numero, proposito string, cuenta *uuid.UUID) {
+	ctx := r.Context()
+	doc, valido := NormalizarDocumento(tipo, numero)
 	if !valido {
 		sobre.Escribir(w, ErrDocumentoInvalido)
 		return
@@ -60,7 +66,7 @@ func (s *Servicio) iniciarActivacion(w http.ResponseWriter, r *http.Request) {
 		s.fallo(w, r, "no se pudo buscar la entidad validadora", err)
 		return
 	}
-	param := gen.InsertChallengeParams{Purpose: propositoActivacion, DocumentKey: llave, Decoy: true}
+	param := gen.InsertChallengeParams{Purpose: proposito, AccountID: cuenta, DocumentKey: llave, Decoy: true}
 	var respuesta RespuestaDeInicio
 	if v != nil {
 		contacto, err := s.o.ERP.ContactoDeActivacion(ctx, v.CooperativaPublicID, v.PersonaPublicID)
@@ -132,7 +138,13 @@ func (s *Servicio) verificarActivacion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = s.q.GetAccountByDocument(ctx, gen.GetAccountByDocumentParams{DocumentType: *desafio.DocumentType, DocumentNumber: *desafio.DocumentNumber})
+	s.responderDocumentoVerificado(w, r, desafio, "activationToken", permiso)
+}
+
+// responderDocumentoVerificado entrega el permiso y los textos de la entidad; si el documento ya tiene cuenta, lo dice.
+func (s *Servicio) responderDocumentoVerificado(w http.ResponseWriter, r *http.Request, desafio gen.OtpChallenge, campo, permiso string) {
+	ctx := r.Context()
+	_, err := s.q.GetAccountByDocument(ctx, gen.GetAccountByDocumentParams{DocumentType: desafio.DocumentType, DocumentNumber: desafio.DocumentNumber})
 	if err == nil {
 		sobre.JSON(w, http.StatusOK, map[string]any{"alreadyActive": true})
 		return
@@ -148,9 +160,9 @@ func (s *Servicio) verificarActivacion(w http.ResponseWriter, r *http.Request) {
 	}
 	coop, _ := s.q.GetTenantByID(ctx, *desafio.TenantID)
 	sobre.JSON(w, http.StatusOK, map[string]any{
-		"activationToken": permiso,
-		"entityName":      coop.DisplayName,
-		"legalTexts":      textos,
+		campo:        permiso,
+		"entityName": coop.DisplayName,
+		"legalTexts": textos,
 	})
 }
 
@@ -188,6 +200,79 @@ type Aceptacion struct {
 	Version int    `json:"version"`
 }
 
+// documentoComprobado: lo que hace falta para poner un documento en una cuenta, ya comprobado contra el ERP.
+type documentoComprobado struct {
+	coop            gen.Tenant
+	textos          []TextoParaAceptar
+	nombres         string
+	apellidos       string
+	correo, celular *string // sólo el que recibió el código
+}
+
+// comprobarDocumento vuelve a pedir al ERP los textos y el contacto: lo que la persona aceptó y confirmó tiene que seguir siendo así.
+func (s *Servicio) comprobarDocumento(ctx context.Context, previo gen.OtpChallenge, aceptaciones []Aceptacion) (documentoComprobado, error) {
+	var c documentoComprobado
+	textos, e := s.textosParaAceptar(ctx, *previo.TenantID)
+	if e != nil {
+		return c, e
+	}
+	for _, t := range textos {
+		if !aceptado(aceptaciones, t) {
+			return c, ErrTextosDesactualizados.ConDatos(map[string]any{"legalTexts": textos})
+		}
+	}
+	coop, err := s.q.GetTenantByID(ctx, *previo.TenantID)
+	if err != nil {
+		return c, err
+	}
+	contacto, err := s.o.ERP.ContactoDeActivacion(ctx, coop.TenantPublicID, *previo.PersonPublicID)
+	if err != nil {
+		var errERP *erp.ErrorDelERP
+		if errors.As(err, &errERP) && errERP.Estado == http.StatusNotFound {
+			return c, ErrSinValidadora
+		}
+		s.o.Logger.WarnContext(ctx, "el ERP no dio el contacto al completar la activación", "error", err)
+		return c, ErrERPNoDisponible
+	}
+	switch {
+	case previo.Channel != nil && *previo.Channel == "email" && contacto.Entrega.Correo != nil &&
+		string(HashDeDestino(*contacto.Entrega.Correo)) == string(previo.DestinationHash):
+		c.correo = contacto.Entrega.Correo
+	case previo.Channel != nil && *previo.Channel == "sms" && contacto.Entrega.Celular != nil &&
+		string(HashDeDestino(*contacto.Entrega.Celular)) == string(previo.DestinationHash):
+		c.celular = contacto.Entrega.Celular
+	default:
+		return c, ErrContactoCambio
+	}
+	nombres := strings.TrimSpace(contacto.Nombres)
+	if nombres == "" {
+		nombres = "Asociado"
+	}
+	c.coop, c.textos = coop, textos
+	c.nombres, c.apellidos = recorte(nombres, 300), recorte(strings.TrimSpace(contacto.Apellidos), 300)
+	return c, nil
+}
+
+// anotarAceptaciones deja la constancia de los textos aceptados. Sin cooperativa, son los de la plataforma.
+func (s *Servicio) anotarAceptaciones(ctx context.Context, q *gen.Queries, cuenta uuid.UUID, cooperativa *uuid.UUID, textos []TextoParaAceptar, ahora time.Time) error {
+	ip, agente := recortar(contexto.IP(ctx), 64), recortar(contexto.Agente(ctx), 512)
+	for _, t := range textos {
+		if err := q.InsertLegalAcceptance(ctx, gen.InsertLegalAcceptanceParams{ID: nuevoID(), AccountID: cuenta, TenantID: cooperativa,
+			Kind: t.Kind, Version: int32(t.Version), AcceptedAt: ahora, Ip: ip, UserAgent: agente}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// nuevoDispositivo registra el equipo de la petición; con hash queda de confianza.
+func (s *Servicio) nuevoDispositivo(ctx context.Context, q *gen.Queries, r *http.Request, cuenta uuid.UUID, hash []byte, ahora time.Time) (*uuid.UUID, error) {
+	plataforma := PlataformaDe(r)
+	id := nuevoID()
+	return &id, q.InsertDevice(ctx, gen.InsertDeviceParams{ID: id, AccountID: cuenta, Kind: string(plataforma),
+		Label: etiquetaDeDispositivo(plataforma, contexto.Agente(ctx)), CredentialHash: hash, LastSeenAt: ahora})
+}
+
 // completarActivacion atiende POST /api/v1/activation/complete: crea la cuenta con la clave, registra las aceptaciones,
 // confía en este dispositivo (acaba de pasar un código) y abre la sesión (FR-020).
 func (s *Servicio) completarActivacion(w http.ResponseWriter, r *http.Request) {
@@ -215,47 +300,14 @@ func (s *Servicio) completarActivacion(w http.ResponseWriter, r *http.Request) {
 		escribirError(w, s, r, e)
 		return
 	}
-	doc := Documento{Tipo: *previo.DocumentType, Numero: *previo.DocumentNumber}
+	doc := documentoDe(previo.DocumentType, previo.DocumentNumber)
 	if err := ValidarClave(cuerpo.Password, doc); err != nil {
 		sobre.Escribir(w, sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Clave.Debil", err.Error()))
 		return
 	}
-	textos, e := s.textosParaAceptar(ctx, *previo.TenantID)
-	if e != nil {
-		sobre.Escribir(w, e)
-		return
-	}
-	for _, t := range textos {
-		if !aceptado(cuerpo.Acceptances, t) {
-			sobre.Escribir(w, ErrTextosDesactualizados.ConDatos(map[string]any{"legalTexts": textos}))
-			return
-		}
-	}
-	coop, err := s.q.GetTenantByID(ctx, *previo.TenantID)
+	comprobado, err := s.comprobarDocumento(ctx, previo, cuerpo.Acceptances)
 	if err != nil {
-		s.fallo(w, r, "no se pudo leer la cooperativa", err)
-		return
-	}
-	contacto, err := s.o.ERP.ContactoDeActivacion(ctx, coop.TenantPublicID, *previo.PersonPublicID)
-	if err != nil {
-		var errERP *erp.ErrorDelERP
-		if errors.As(err, &errERP) && errERP.Estado == http.StatusNotFound {
-			sobre.Escribir(w, ErrSinValidadora)
-			return
-		}
-		s.erpFallo(w, r, "el ERP no dio el contacto al completar la activación", err)
-		return
-	}
-	var correo, celular *string
-	switch {
-	case previo.Channel != nil && *previo.Channel == "email" && contacto.Entrega.Correo != nil &&
-		string(HashDeDestino(*contacto.Entrega.Correo)) == string(previo.DestinationHash):
-		correo = contacto.Entrega.Correo
-	case previo.Channel != nil && *previo.Channel == "sms" && contacto.Entrega.Celular != nil &&
-		string(HashDeDestino(*contacto.Entrega.Celular)) == string(previo.DestinationHash):
-		celular = contacto.Entrega.Celular
-	default:
-		sobre.Escribir(w, ErrContactoCambio)
+		escribirError(w, s, r, err)
 		return
 	}
 	hash, err := HashDeClave(cuerpo.Password)
@@ -276,50 +328,42 @@ func (s *Servicio) completarActivacion(w http.ResponseWriter, r *http.Request) {
 		if e != nil {
 			return e
 		}
-		if _, err := q.GetAccountByDocument(ctx, gen.GetAccountByDocumentParams{DocumentType: doc.Tipo, DocumentNumber: doc.Numero}); err == nil {
+		if _, err := q.GetAccountByDocument(ctx, gen.GetAccountByDocumentParams{DocumentType: &doc.Tipo, DocumentNumber: &doc.Numero}); err == nil {
 			return ErrCuentaExistente
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		ahora := s.ahora()
-		nombres := strings.TrimSpace(contacto.Nombres)
-		if nombres == "" {
-			nombres = "Asociado"
+		coop := comprobado.coop
+		cuenta := gen.Account{ID: cuentaID, Status: cuentaActiva}
+		ingreso, err := correoParaIngresar(ctx, q, cuenta, comprobado.correo)
+		if err != nil {
+			return err
 		}
-		cuenta := gen.Account{ID: cuentaID, DocumentType: doc.Tipo, DocumentNumber: doc.Numero, FirstNames: recorte(nombres, 300),
-			LastNames: recorte(strings.TrimSpace(contacto.Apellidos), 300), Email: correo, Mobile: celular, PasswordHash: hash,
-			Status: "active", ValidatingTenantID: coop.ID}
 		if err := q.InsertAccount(ctx, gen.InsertAccountParams{
-			ID: cuenta.ID, DocumentType: cuenta.DocumentType, DocumentNumber: cuenta.DocumentNumber, FirstNames: cuenta.FirstNames,
-			LastNames: cuenta.LastNames, Email: correo, Mobile: celular, PasswordHash: hash, ActivatedAt: ahora, ValidatingTenantID: coop.ID,
+			ID: cuenta.ID, DocumentType: &doc.Tipo, DocumentNumber: &doc.Numero, FirstNames: comprobado.nombres, LastNames: comprobado.apellidos,
+			Email: comprobado.correo, LoginEmail: ingreso, Mobile: comprobado.celular, PasswordHash: hash, ActivatedAt: ahora, ValidatingTenantID: &coop.ID,
 		}); err != nil {
 			return err
 		}
-		ip, agente := recortar(contexto.IP(ctx), 64), recortar(contexto.Agente(ctx), 512)
-		for _, t := range textos {
-			if err := q.InsertLegalAcceptance(ctx, gen.InsertLegalAcceptanceParams{ID: nuevoID(), AccountID: cuenta.ID, TenantID: coop.ID,
-				Kind: t.Kind, Version: int32(t.Version), AcceptedAt: ahora, Ip: ip, UserAgent: agente}); err != nil {
-				return err
-			}
+		if err := s.anotarAceptaciones(ctx, q, cuenta.ID, &coop.ID, comprobado.textos, ahora); err != nil {
+			return err
 		}
-		plataforma := PlataformaDe(r)
-		dispositivo := nuevoID()
-		if err := q.InsertDevice(ctx, gen.InsertDeviceParams{ID: dispositivo, AccountID: cuenta.ID, Kind: string(plataforma),
-			Label: etiquetaDeDispositivo(plataforma, contexto.Agente(ctx)), CredentialHash: hashCredencial, LastSeenAt: ahora}); err != nil {
+		dispositivo, err := s.nuevoDispositivo(ctx, q, r, cuenta.ID, hashCredencial, ahora)
+		if err != nil {
 			return err
 		}
 		if err := q.UseGrant(ctx, gen.UseGrantParams{ID: d.ID, At: ahora}); err != nil {
 			return err
 		}
-		var err error
-		resp, err = s.abrirSesion(contexto.ConCuenta(ctx, cuenta.ID), q, w, r, cuenta, &dispositivo)
+		resp, err = s.abrirSesion(contexto.ConCuenta(ctx, cuenta.ID), q, w, r, cuenta, dispositivo)
 		if err != nil {
 			return err
 		}
 		auditado := contexto.ConCooperativa(contexto.ConActor(contexto.ConCuenta(ctx, cuenta.ID), contexto.ActorAsociado),
 			contexto.Cooperativa{ID: coop.ID, PublicID: coop.TenantPublicID})
 		return s.o.Auditoria.EnTransaccion(tx).Registrar(auditado, "Canal.Cuenta.Activada", cuenta.ID.String(), map[string]any{
-			"canalDelCodigo": *d.Channel, "textos": textos2(textos),
+			"canalDelCodigo": *d.Channel, "textos": textos2(comprobado.textos),
 		})
 	}); e != nil {
 		escribirError(w, s, r, e)

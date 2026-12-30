@@ -8,6 +8,7 @@ package gen
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -53,6 +54,36 @@ func (q *Queries) GetTenantLogo(ctx context.Context, tenantPublicID uuid.UUID) (
 	return i, err
 }
 
+const listPlatformLegalTexts = `-- name: ListPlatformLegalTexts :many
+SELECT kind, version, content, published_at, updated_at FROM platform_legal_texts ORDER BY kind DESC
+`
+
+func (q *Queries) ListPlatformLegalTexts(ctx context.Context) ([]PlatformLegalText, error) {
+	rows, err := q.db.Query(ctx, listPlatformLegalTexts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PlatformLegalText
+	for rows.Next() {
+		var i PlatformLegalText
+		if err := rows.Scan(
+			&i.Kind,
+			&i.Version,
+			&i.Content,
+			&i.PublishedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const logoVersion = `-- name: LogoVersion :one
 SELECT version FROM tenant_logos WHERE tenant_id = $1
 `
@@ -62,6 +93,49 @@ func (q *Queries) LogoVersion(ctx context.Context, tenantID uuid.UUID) (uuid.UUI
 	var version uuid.UUID
 	err := row.Scan(&version)
 	return version, err
+}
+
+const platformReadiness = `-- name: PlatformReadiness :one
+SELECT (SELECT count(*) FROM platform_legal_texts) = 2 AS legal_ready,
+    EXISTS (SELECT 1 FROM platform_options WHERE zone = 'personal' AND jsonb_array_length(options) > 0) AS personal_ready
+`
+
+type PlatformReadinessRow struct {
+	LegalReady    bool
+	PersonalReady bool
+}
+
+// Los dos textos publicados y algo en la zona personal: sin lo primero no hay a qué dar el consentimiento; sin lo segundo, para qué registrarse.
+func (q *Queries) PlatformReadiness(ctx context.Context) (PlatformReadinessRow, error) {
+	row := q.db.QueryRow(ctx, platformReadiness)
+	var i PlatformReadinessRow
+	err := row.Scan(&i.LegalReady, &i.PersonalReady)
+	return i, err
+}
+
+const upsertPlatformLegalText = `-- name: UpsertPlatformLegalText :exec
+INSERT INTO platform_legal_texts (kind, version, content, published_at) VALUES ($1, $2, $3, $4)
+ON CONFLICT (kind) DO UPDATE SET
+    version = EXCLUDED.version, content = EXCLUDED.content, published_at = EXCLUDED.published_at, updated_at = now()
+WHERE platform_legal_texts.version < EXCLUDED.version
+`
+
+type UpsertPlatformLegalTextParams struct {
+	Kind        string
+	Version     int32
+	Content     string
+	PublishedAt time.Time
+}
+
+// El vigente de cada tipo. Una versión más vieja que la guardada no la reemplaza: ya hubo quien aceptó la nueva.
+func (q *Queries) UpsertPlatformLegalText(ctx context.Context, arg UpsertPlatformLegalTextParams) error {
+	_, err := q.db.Exec(ctx, upsertPlatformLegalText,
+		arg.Kind,
+		arg.Version,
+		arg.Content,
+		arg.PublishedAt,
+	)
+	return err
 }
 
 const upsertPlatformOptions = `-- name: UpsertPlatformOptions :exec

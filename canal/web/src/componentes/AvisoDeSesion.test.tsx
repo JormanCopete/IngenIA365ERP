@@ -28,6 +28,7 @@ describe('AvisoDeSesion (T077)', () => {
       idleExpiresAt: new Date(reloj + 5 * 60_000).toISOString(),
       expiresAt: new Date(reloj + maximoEnMinutos * 60_000).toISOString(),
       tenantSelected: true,
+      level: 'full' as const,
     }
     const enrutador = createMemoryRouter(
       [

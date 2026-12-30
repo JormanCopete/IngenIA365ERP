@@ -43,6 +43,20 @@ Lo que decide la plataforma está en `Consola SaaS › Cuenta365` (sólo el maes
 enlaces y páginas de la **zona pública** (sin ingresar) y la **zona personal** (con la cuenta, sin entidad elegida). Esos cambios llegan a la app en
 unos cinco minutos.
 
+## Mis finanzas y la cuenta gratuita
+
+Son de Cuenta365, no de la cooperativa: **cualquier persona** se registra con su correo y lleva sus ingresos, gastos, presupuestos y movimientos que se
+repiten. Lo que registra es sólo suyo: ni la cooperativa ni quien atiende lo ve. Se maneja en `Consola SaaS › Cuenta365` (sólo el maestro):
+
+1. **Publicar los textos legales de Cuenta365**: términos y política de tratamiento de datos, revisados por un abogado. Son de IngenIA365, distintos
+   de los de cada cooperativa. Mientras falte alguno, el registro está cerrado. Un texto publicado no se cambia: se publica una versión nueva, y la
+   app la vuelve a pedir a todos.
+2. **Agregar «Mis finanzas»** a la zona personal. Quitarla la esconde sin borrar lo registrado, y cada persona puede seguir descargándolo.
+
+Quien se registró gratis y es asociado agrega su documento en `Mi perfil`, con un código que llega a los datos que tiene la cooperativa; desde ahí
+ve sus productos con la misma cuenta. Quien pide **eliminar su cuenta** tiene unos días para arrepentirse. Se borran su ingreso y sus finanzas, no
+su vínculo con la cooperativa ni los registros de ella.
+
 ## Operación diaria
 
 - **Pagos en línea**: cada pago aprobado entra como recibo «en línea» de Recaudo contra el convenio del destino, a nombre del asociado,
@@ -68,6 +82,9 @@ Si está vinculado a una sola entidad entra directo a ella; si está en varias, 
 En cada una ve sólo las opciones que esa entidad encendió: sus productos con lo exigible hoy, el pago en línea (con el retorno de la pasarela y el comprobante del ERP), el historial con los
 reversados y devueltos, extractos y certificados generados en el momento, los avisos (cuota próxima, pago registrado, pago no
 aprobado, pendiente resuelto y seguridad; los apaga en su perfil salvo los de seguridad) y el simulador y la solicitud de crédito.
+
+Aparte de su entidad tiene **Mis finanzas** (si la plataforma la ofrece). En un equipo de confianza puede dejarla abierta por unos días para registrar un
+gasto sin escribir la clave; para ver su entidad o pagar, la app siempre la pide.
 
 ## Recetas relacionadas
 

@@ -96,6 +96,11 @@ type lectorFijo struct {
 	zonas  map[string]json.RawMessage
 	tenant gen.Tenant
 	logo   *gen.GetTenantLogoRow
+	lista  gen.PlatformReadinessRow
+}
+
+func (l lectorFijo) PlatformReadiness(context.Context) (gen.PlatformReadinessRow, error) {
+	return l.lista, nil
 }
 
 func (l lectorFijo) GetPlatformOptions(_ context.Context, zona string) (json.RawMessage, error) {
@@ -141,7 +146,7 @@ func TestZonasPaginasYLogotipo(t *testing.T) {
 
 	// La zona personal todavía no se ha sincronizado: sale vacía, no un error.
 	if w := pedir("/api/v1/platform", ""); w.Code != 200 || strings.TrimSpace(w.Body.String()) !=
-		`{"public":[{"code":"c-1","kind":"Page","name":"Ayuda","icon":"help","quick":false}],"personal":[]}` {
+		`{"public":[{"code":"c-1","kind":"Page","name":"Ayuda","icon":"help","quick":false}],"personal":[],"registrationOpen":false}` {
 		t.Errorf("plataforma: %d %s", w.Code, w.Body.String())
 	}
 	if w := pedir("/api/v1/platform/pages/c-1", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"content":"Texto"`) {
@@ -172,5 +177,42 @@ func TestZonasPaginasYLogotipo(t *testing.T) {
 		if w := pedir(mala, ""); w.Code != 404 {
 			t.Errorf("%s: %d", mala, w.Code)
 		}
+	}
+}
+
+// Sin los textos legales publicados no hay a qué dar el consentimiento: «Mis finanzas» no se ofrece ni se puede usar (feature 039, FR-018).
+func TestMisFinanzasEsperaLosTextosLegales(t *testing.T) {
+	const finanzas = `[{"code":"finances","kind":"System","name":"Mis finanzas","icon":"piggy","quick":true}]`
+	for _, c := range []struct {
+		nombre                  string
+		personal                string
+		lista                   gen.PlatformReadinessRow
+		ofrecida, usable, nueva bool
+	}{
+		{"todo listo", finanzas, gen.PlatformReadinessRow{LegalReady: true, PersonalReady: true}, true, true, true},
+		{"faltan los textos", finanzas, gen.PlatformReadinessRow{PersonalReady: true}, false, false, false},
+		{"apagada", `[]`, gen.PlatformReadinessRow{LegalReady: true}, false, false, false},
+	} {
+		t.Run(c.nombre, func(t *testing.T) {
+			l := lectorFijo{lista: c.lista, zonas: map[string]json.RawMessage{ZonaPublica: json.RawMessage(finanzas), ZonaPersonal: json.RawMessage(c.personal)}}
+			s := Nuevo(l, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			if usable, err := s.Finanzas(context.Background()); err != nil || usable != c.usable {
+				t.Errorf("usable = %v (%v), se esperaba %v", usable, err, c.usable)
+			}
+			m := mux{http.NewServeMux()}
+			s.Registrar(m, func(h http.Handler) http.Handler { return h })
+			w := httptest.NewRecorder()
+			m.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/platform", nil))
+			var r RespuestaDePlataforma
+			if err := json.Unmarshal(w.Body.Bytes(), &r); err != nil {
+				t.Fatal(err)
+			}
+			if (len(r.Personal) == 1) != c.ofrecida || r.RegistrationOpen != c.nueva {
+				t.Errorf("respuesta: %s", w.Body.String())
+			}
+			if !c.lista.LegalReady && len(r.Public) != 0 {
+				t.Errorf("sin textos tampoco sale en la zona pública: %s", w.Body.String())
+			}
+		})
 	}
 }

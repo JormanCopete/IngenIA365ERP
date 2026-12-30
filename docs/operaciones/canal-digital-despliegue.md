@@ -80,6 +80,13 @@ DEV está apagado, así que el primer ambiente fue QA (`erp-qa`, aplicación `ca
   `http://traefik.kube-system.svc.cluster.local:80`. El host debe quedar **fuera de Cloudflare Access**: con Access delante no
   entran ni el aviso de la pasarela ni la app.
 
+## Al desplegar la cuenta personal (feature 039, M2)
+
+- Las migraciones `00009` y `00010` corren al arrancar. Volver después a la **imagen anterior** deja una sola cosa sin funcionar: cambiar el correo
+  de contacto de una cuenta que ya ingresa con él responde error. Lo demás sigue. No hay que devolver las migraciones, y desde que exista la
+  primera cuenta gratuita la base se niega a hacerlo.
+- El registro sigue cerrado hasta que el maestro publique los textos legales y agregue «Mis finanzas» en `/saas/cuenta365`.
+
 ## Orden del primer despliegue en DEV
 
 1. Crear la base y el rol (`ingenia365_canal`).

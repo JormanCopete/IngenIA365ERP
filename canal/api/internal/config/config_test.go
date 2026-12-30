@@ -90,6 +90,9 @@ func TestCargaValidaConValoresPorDefecto(t *testing.T) {
 	if cfg.Frecuencias.Cooperativas != 5*time.Minute {
 		t.Errorf("frecuencia de cooperativas = %v", cfg.Frecuencias.Cooperativas)
 	}
+	if cfg.DiasDeSesionPersonal != 30 || cfg.DiasDeEliminacion != 30 {
+		t.Errorf("días de la cuenta personal: %d y %d", cfg.DiasDeSesionPersonal, cfg.DiasDeEliminacion)
+	}
 	if cfg.SMTP != nil {
 		t.Error("sin CANAL_SMTP_HOST no debía haber SMTP")
 	}
@@ -113,12 +116,14 @@ func TestValoresInvalidos(t *testing.T) {
 	e := entornoValido(t)
 	e.vars["CANAL_PASARELA"] = "otra"
 	e.vars["CANAL_FRECUENCIA_COOPERATIVAS"] = "pronto"
+	e.vars["CANAL_SESION_PERSONAL_DIAS"] = "91"
+	e.vars["CANAL_ELIMINACION_DIAS"] = "0"
 	e.archivos["/llaves/kek-v1.b64"] = []byte(base64.StdEncoding.EncodeToString([]byte("corta")))
 	_, err := CargarDe(e.fuente())
 	if err == nil {
 		t.Fatal("debía fallar")
 	}
-	for _, nombre := range []string{"CANAL_PASARELA", "CANAL_FRECUENCIA_COOPERATIVAS", "CANAL_KEK_V1_FILE"} {
+	for _, nombre := range []string{"CANAL_PASARELA", "CANAL_FRECUENCIA_COOPERATIVAS", "CANAL_SESION_PERSONAL_DIAS", "CANAL_ELIMINACION_DIAS", "CANAL_KEK_V1_FILE"} {
 		if !strings.Contains(err.Error(), nombre) {
 			t.Errorf("el error no nombra %s: %v", nombre, err)
 		}

@@ -138,7 +138,7 @@ func nuevoBanco(t *testing.T, pool *pgxpool.Pool, minimo time.Duration) *banco {
 	s, err := Nuevo(Opciones{
 		Pool: pool, ERP: b.erp, Mensajero: mensajeria.Compuesto{PorCorreo: b.correo}, Auditoria: auditoria.Nuevo(pool),
 		Encolador: b.cola, Logger: dbtest.Silencioso(), ClaveDeSenuelos: bytes.Repeat([]byte{7}, 32), CookiesSeguras: true,
-		TiempoMinimo: minimo, Ahora: b.reloj.ahora,
+		TiempoMinimo: minimo, Ahora: b.reloj.ahora, DiasDeSesionPersonal: 30, DiasParaArrepentirse: 30,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -157,6 +157,9 @@ func nuevoBanco(t *testing.T, pool *pgxpool.Pool, minimo time.Duration) *banco {
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"tenant": coop.PublicID, "person": persona, "options": ofrece})
 	})))
+	nada := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	m.Manejar("GET /api/v1/prueba/personal", s.ParaUsarLoPersonal(nada))
+	m.Manejar("GET /api/v1/prueba/propio", s.ParaLlevarseLoPropio(nada))
 	ip := fmt.Sprintf("203.0.113.%d", numeroDePrueba.Add(1)%250)
 	b.h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := contexto.ConIP(r.Context(), ip)

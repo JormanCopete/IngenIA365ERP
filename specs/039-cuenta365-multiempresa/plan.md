@@ -60,6 +60,11 @@ Este plan detalla **M1** y deja diseñadas M2 a M6. Cada entrega es un PR y se m
 | D8 | El logo es el de los impresos: no se pide otra vez |
 | D9 | La persona lee «entidad»; el ERP sigue diciendo «cooperativa» |
 | D10 | Lo que el asociado no ve (carpeta `canal/`, variables, tokens, permisos) no cambia de nombre |
+| D11 | M2: una sola sesión con dos niveles; el personal se pide por equipo y nunca vuelve a subir solo (R10) |
+| D12 | M2: el registro está cerrado hasta que la plataforma publique sus textos legales (R12, R13) |
+| D13 | M2: el documento se liga con el código al contacto que tiene la empresa; unir exige ingresar en las dos (R14) |
+| D14 | M2: eliminar da 30 días para arrepentirse y después suprime de verdad (R15) |
+| D15 | M2: el identificador de lo que se anota lo pone la app; las cifras salen de una sola consulta (R16) |
 
 ## Project Structure
 
@@ -103,4 +108,5 @@ El modelo y las reglas de M2 a M6 están en [data-model.md](data-model.md). Sus 
 | M2: supresión física de datos personales al eliminar la cuenta (Principio VII y regla 6 del satélite) | La ley de datos personales y las tiendas exigen poder irse. Se suprime lo personal; pagos y su auditoría se conservan | Sólo desactivar: no cumple ninguna de las dos |
 | M2: el canal guarda finanzas (regla 4 del satélite) | No son de una empresa: las anota la persona y ninguna las ve | Guardarlas en un ERP: las expondría a esa empresa y quien no tiene empresa quedaría fuera |
 
-Ambas necesitan una enmienda de la constitución **antes de M2**. M1 no las necesita.
+Ambas están en la enmienda **2.2.0** de la constitución (reglas 4 y 6 de «Sistemas satélite»), que entra con M2 y espera el visto bueno del
+dueño en su PR. M1 no las necesita.

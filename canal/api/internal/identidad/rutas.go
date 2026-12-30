@@ -10,6 +10,7 @@ import (
 func (s *Servicio) Registrar(m Registrador) {
 	publica := func(patron string, h http.HandlerFunc) { m.Manejar(patron, h) }
 	conSesion := func(patron string, h http.HandlerFunc) { m.Manejar(patron, s.ConSesion(h)) }
+	con := func(x exigencia, patron string, h http.HandlerFunc) { m.Manejar(patron, s.exigir(x, h)) }
 
 	// Activación (FR-016 a FR-020).
 	publica("POST /api/v1/activation/start", s.iniciarActivacion)
@@ -29,13 +30,35 @@ func (s *Servicio) Registrar(m Registrador) {
 	publica("POST /api/v1/auth/recovery/complete", s.completarRecuperacion)
 	publica("POST /api/v1/auth/logout", s.salir)
 
+	// Registro gratuito y textos de la plataforma (feature 039; contracts/cuenta-y-finanzas.md §B).
+	publica("GET /api/v1/platform/legal", s.textosDeLaPlataforma)
+	publica("POST /api/v1/register/start", s.iniciarRegistro)
+	publica("POST /api/v1/register/send", s.enviarCodigo(propositoRegistro))
+	publica("POST /api/v1/register/verify", s.verificarRegistro)
+	publica("POST /api/v1/register/complete", s.completarRegistro)
+
 	// Sesión (FR-025, FR-027). GET /session no cuenta como actividad.
-	m.Manejar("GET /api/v1/session", s.conSesion(http.HandlerFunc(s.estadoDeLaSesion), false))
-	conSesion("POST /api/v1/session/keepalive", s.seguir)
+	con(exigencia{sinAnotar: true, personal: true, enEliminacion: true}, "GET /api/v1/session", s.estadoDeLaSesion)
+	con(exigencia{enEliminacion: true}, "POST /api/v1/session/keepalive", s.seguir)
 	conSesion("POST /api/v1/session/tenant", s.elegirCooperativa)
+	conSesion("PUT /api/v1/session/personal", s.mantenerPersonal)
+	con(exigencia{personal: true}, "POST /api/v1/session/unlock", s.desbloquear)
+
+	// La cuenta personal (feature 039): textos de la plataforma, ligar el documento, unir y eliminar.
+	con(exigencia{personal: true}, "GET /api/v1/me/legal", s.misTextos)
+	con(exigencia{personal: true}, "POST /api/v1/me/legal", s.aceptarTextos)
+	conSesion("POST /api/v1/me/document/start", s.iniciarLigar)
+	conSesion("POST /api/v1/me/document/send", s.enviarCodigo(propositoLigar))
+	conSesion("POST /api/v1/me/document/verify", s.verificarLigar)
+	conSesion("POST /api/v1/me/document/complete", s.completarLigar)
+	conSesion("POST /api/v1/me/merge/start", s.iniciarUnion)
+	conSesion("POST /api/v1/me/merge/send", s.enviarCodigo(propositoUnir))
+	conSesion("POST /api/v1/me/merge/verify", s.verificarUnion)
+	conSesion("POST /api/v1/me/deletion", s.eliminarCuenta)
+	con(exigencia{enEliminacion: true}, "POST /api/v1/me/deletion/cancel", s.recuperarCuenta)
 
 	// Perfil (FR-024, FR-027).
-	conSesion("GET /api/v1/me", s.perfil)
+	con(exigencia{personal: true, enEliminacion: true}, "GET /api/v1/me", s.perfil)
 	conSesion("POST /api/v1/me/contact", s.pedirCambioDeContacto)
 	conSesion("POST /api/v1/me/contact/send", s.enviarCodigo(propositoContacto))
 	conSesion("POST /api/v1/me/contact/verify", s.confirmarCambioDeContacto)
