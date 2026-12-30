@@ -41,6 +41,7 @@ public sealed record CorreccionDelRechazoDto(Guid ElectronicDocumentPublicId, sh
 /// <item>distinta → 422 <c>ElectronicInvoicing.Document.EconomicFootprintChanged</c> con <c>data.fields[]</c>: se sigue por el caso b.
 /// Quien opera no elige entre a y b: lo decide la huella.</item>
 /// </list>
+/// Si el documento es de un día anterior, la versión nueva lleva la fecha fiscal de hoy (<see cref="FechaFiscalDelDocumento"/>).
 /// No exige el rechazo confirmado (basta la respuesta definitiva). La emisión la hace el procesador (o «Reintentar ahora») después del
 /// commit. (nuevo)
 /// </summary>
@@ -89,11 +90,16 @@ public sealed class CorrectRejectedDocumentCommandHandler(
         var fotoVigente = entrada.Value.Contrapartes.MaxBy(f => f.Version);
         var fotoNueva = delMaestro.Value is { } m ? Aplicar(m, request.PartySnapshotChanges) : null;
         var cambiaLaCopia = fotoNueva is not null && (fotoVigente is null || fotoNueva with { Version = fotoVigente.Version } != fotoVigente);
-        var corregida = cambiaLaCopia ? entrada.Value with { Contrapartes = [.. entrada.Value.Contrapartes, fotoNueva!] } : entrada.Value;
+        // La fecha fiscal: si el documento es de otro día, sale con la de hoy (la DIAN la compara con la de la firma). No es económica.
+        var vigente = FechaFiscalDelDocumento.Aplicar(entrada.Value, documento);
+        var ahora = reloj.UtcNow;
+        var fechaNueva = FechaFiscalDelDocumento.AlCorregir(documento, ahora);
+        var corregida = fechaNueva is { } f ? vigente with { ConfirmedAtUtc = f } : vigente;
+        if (cambiaLaCopia) corregida = corregida with { Contrapartes = [.. corregida.Contrapartes, fotoNueva!] };
 
         var numeracion = ReconstruccionDelCanonico.NumeracionDe(documento.EmissionSetting!, documento.Resolution, documento.Prefix, documento.Consecutive,
             documento.ContingencyType == ContingencyType.Issuer03, documento.CorrectsDocument);
-        var antes = await constructor.ConstruirAsync(entrada.Value, numeracion, ct);
+        var antes = await constructor.ConstruirAsync(vigente, numeracion, ct);
         if (antes.IsFailure) return Falla(antes.Error);
         var despues = await constructor.ConstruirAsync(corregida, numeracion, ct);
         if (despues.IsFailure) return Falla(despues.Error);
@@ -117,7 +123,6 @@ public sealed class CorrectRejectedDocumentCommandHandler(
             if (registrada.IsFailure) return Falla(registrada.Error);
         }
 
-        var ahora = reloj.UtcNow;
         var transicion = documento.AplicarEvento(EventoDelDocumentoElectronico.CorregirCasoA, null, ahora);
         if (!transicion.Procede) return Falla(ErroresDeDocumentosElectronicos.DeLaTransicion(transicion));
 
@@ -126,12 +131,23 @@ public sealed class CorrectRejectedDocumentCommandHandler(
         documento.CounterpartyName = Recortar(parte.Name, 200);
 
         var detalle = cambiados.Select(c => new { field = c, before = Valor(datosAntes.Contraparte, c), after = Valor(datosDespues.Contraparte, c) }).ToList();
+        if (fechaNueva is { } emitido)
+        {
+            var anterior = documento.IssueDate;
+            FechaFiscalDelDocumento.Fijar(documento, emitido);
+            detalle.Add(new { field = CampoDeLaFecha, before = (string?)Texto(anterior), after = (string?)Texto(documento.IssueDate) });
+        }
         var nueva = await casos.AgregarVersionAsync(documento, version.SourceDocumentPublicId, DocumentVersionReason.CaseA, despues.Value, request.Reason,
             JsonSerializer.Serialize(new { counterpartySnapshotVersion = cambiaLaCopia ? fotoNueva!.Version : (int?)null, fields = detalle }, Json),
             ahora, ct);
 
         return Result.Success(new CorreccionDelRechazoDto(documento.PublicId, nueva.VersionNumber, documento.Status));
     }
+
+    /// <summary>El campo de la fecha fiscal en <c>ChangedFieldsJson</c>.</summary>
+    public const string CampoDeLaFecha = "issueDate";
+
+    private static string Texto(DateOnly fecha) => fecha.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>El campo que se nombra cuando sólo la huella económica registrada dice que algo cambió. (nuevo)</summary>
     public const string HuellaDeLaVersion = "economicFingerprint";
