@@ -104,6 +104,20 @@ public class CasosDeRechazoTests
         return await RecargarAsync(d);
     }
 
+    /// <summary>Transmite la versión corregida, vuelta a armar de verdad (la del escenario es fija), y la DIAN la rechaza otra vez.</summary>
+    private async Task RechazarDeNuevoAsync(ElectronicDocument d)
+    {
+        var x = await RecargarAsync(d);
+        var rehecho = await new ReconstruccionDelCanonico(_s.E.Db, [_fuente], Constructor())
+            .ReconstruirAsync(x, x.Versions.OrderByDescending(v => v.VersionNumber).First(), default);
+        rehecho.IsSuccess.Should().BeTrue(rehecho.IsFailure ? rehecho.Error.Message : "");
+        _s.Reconstruccion.Registrar(rehecho.Value);
+        _s.Canal.Emisiones.Enqueue(CanalGuionado.Respuesta(ChannelOutcome.Rejected, false, true));
+        var r = await _s.Emitir().Handle(new EmitElectronicDocumentCommand(d.PublicId, false), default);
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : "");
+        r.Value.Status.Should().Be(ElectronicDocumentStatus.Rejected);
+    }
+
     private async Task<ElectronicDocument> EnviadaAsync()
     {
         var d = await _s.FacturaAsync();
@@ -152,6 +166,75 @@ public class CasosDeRechazoTests
             Arg.Is<FotoFiscalDeEntrada>(f => f.Version == 2 && f.Email == "facturas.ana@correo.co"), "El correo de recepción estaba mal", Arg.Any<CancellationToken>());
         await _fuente.DidNotReceiveWithAnyArgs().AnularSinEfectoFiscalAsync(default, default, default!, default);
         (await _s.E.Db.IntegrationMessages.CountAsync()).Should().Be(0, "el caso a no emite mensajes de negocio");
+    }
+
+    [Fact]
+    public async Task Caso_a_de_un_dia_anterior_sale_con_la_fecha_de_hoy_y_se_reconstruye_igual()
+    {
+        var d = await RechazadaAsync(confirmar: false);
+        _s.Adelantar(TimeSpan.FromDays(1) + TimeSpan.FromMilliseconds(123));
+
+        var r = await CorregirAsync(d);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : "");
+        var x = await RecargarAsync(d);
+        x.IssueDate.Should().Be(new DateOnly(2026, 12, 6));
+        x.Number.Should().Be("SETP990000123");
+        var v1 = x.Versions.Single(v => v.VersionNumber == 1);
+        var v2 = x.Versions.Single(v => v.VersionNumber == 2);
+        v2.ChangedFieldsJson.Should().Contain("issueDate").And.Contain("2026-12-05").And.Contain("2026-12-06");
+        v2.EconomicFingerprint.Should().Be(v1.EconomicFingerprint, "la fecha fiscal no es económica");
+
+        // Lo que se transmite se vuelve a armar desde la fuente, que sigue con la fecha de la venta: tiene que dar los mismos bytes.
+        _s.Adelantar(TimeSpan.FromDays(1));
+        var rehecho = await new ReconstruccionDelCanonico(_s.E.Db, [_fuente], Constructor()).ReconstruirAsync(x, v2, default);
+        rehecho.IsSuccess.Should().BeTrue(rehecho.IsFailure ? rehecho.Error.Message : "");
+        rehecho.Value.CanonicalSha256.Should().Be(v2.CanonicalSha256);
+        DateOnly.FromDateTime(rehecho.Value.Documento.IssuedAt.DateTime).Should().Be(new DateOnly(2026, 12, 6));
+        var primera = await new ReconstruccionDelCanonico(_s.E.Db, [_fuente], Constructor()).ReconstruirAsync(x, v1, default);
+        DateOnly.FromDateTime(primera.Value.Documento.IssuedAt.DateTime).Should().Be(new DateOnly(2026, 12, 5), "la versión anterior conserva la suya");
+    }
+
+    [Fact]
+    public async Task Caso_a_del_mismo_dia_conserva_la_fecha_y_una_segunda_correccion_conserva_la_nueva()
+    {
+        var d = await RechazadaAsync(confirmar: false);
+        var original = d.IssuedAt;
+        (await CorregirAsync(d)).IsSuccess.Should().BeTrue();
+        (await RecargarAsync(d)).IssuedAt.Should().Be(original);
+
+        _s.Adelantar(TimeSpan.FromDays(1));
+        await RechazarDeNuevoAsync(d);
+        (await CorregirAsync(d)).IsSuccess.Should().BeTrue();
+        var alDia = (await RecargarAsync(d)).IssuedAt;
+        alDia.Should().BeAfter(original);
+
+        _s.Adelantar(TimeSpan.FromMinutes(30));
+        await RechazarDeNuevoAsync(d);
+        (await CorregirAsync(d)).IsSuccess.Should().BeTrue();
+        (await RecargarAsync(d)).IssuedAt.Should().Be(alDia, "el mismo día no se vuelve a mover");
+    }
+
+    [Fact]
+    public async Task Caso_a_con_cambio_economico_no_mueve_la_fecha()
+    {
+        var d = await RechazadaAsync(confirmar: false);
+        _s.Adelantar(TimeSpan.FromDays(1));
+        _fuente.ContraparteDelMaestroAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<FotoFiscalDeEntrada?>(Entradas.Factura().Contrapartes[0] with { Version = 2, TaxId = "31000999" }));
+
+        (await CorregirAsync(d)).IsFailure.Should().BeTrue();
+
+        await _s.E.Db.SaveChangesAsync();
+        (await RecargarAsync(d)).IssueDate.Should().Be(new DateOnly(2026, 12, 5));
+    }
+
+    [Fact]
+    public async Task Caso_a_en_contingencia_conserva_la_fecha()
+    {
+        var d = await RechazadaAsync(confirmar: false);
+        d.ContingencyType = ContingencyType.Issuer03;
+        FechaFiscalDelDocumento.AlCorregir(d, d.IssuedAt.AddDays(3)).Should().BeNull();
     }
 
     [Fact]

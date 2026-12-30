@@ -293,6 +293,11 @@ La receta técnica completa está en `docs/operaciones/conecta-puesta-en-marcha.
 **¿Las facturas que salen hoy sirven ante la DIAN?**
 No. Llevan «SIN VALIDEZ FISCAL» y no se transmiten a la DIAN: el canal es el simulado.
 
+**Una factura no salió el día de la venta y la DIAN la rechazó.**
+La DIAN exige que la fecha del documento sea la de su firma. Use «Corregir la copia fiscal (caso a)» y escriba el motivo, sin
+cambiar nada más: sale con la fecha del día en que la corrige y el mismo número. La venta, la caja, el inventario y la
+contabilidad conservan su fecha. Lo que quedó en contingencia conserva la suya.
+
 **Una factura salió rechazada y los datos del cliente están bien.**
 Con el simulador, una identificación que termina en 1 sale rechazada la primera vez. Corríjala con el caso a («Corregir
 la copia fiscal», «Corregir y volver a transmitir») y se valida.
