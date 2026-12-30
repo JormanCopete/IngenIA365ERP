@@ -28,7 +28,10 @@ public static class NombresDeArrendamiento
     /// </summary>
     public const string ProcesoDeCartera = "lending.process";
 
-    /// <summary>Todos, en el orden en que los siembran las migraciones (los cinco de la 012 y el de Cartera).</summary>
+    /// <summary>Procesador de la nómina electrónica por IngenIA Conecta (feature 010, US6). La siembra <c>NominaElectronicaPorConecta</c>.</summary>
+    public const string NominaElectronica = "payroll.electronic";
+
+    /// <summary>Todos, en el orden en que los siembran las migraciones (los cinco de la 012, el de Cartera y el de nómina electrónica).</summary>
     public static IReadOnlyList<string> Todos { get; } =
-        [Despacho, ReenvioDeAuditoria, FacturacionElectronica, TareasProgramadas, Correo, ProcesoDeCartera];
+        [Despacho, ReenvioDeAuditoria, FacturacionElectronica, TareasProgramadas, Correo, ProcesoDeCartera, NominaElectronica];
 }

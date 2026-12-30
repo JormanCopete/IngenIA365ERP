@@ -12,6 +12,12 @@ namespace IngenIA365ERP.Domain.Entities.Payroll.Transactions;
 /// conserva y se genera otro con número nuevo; un aceptado cuya fuente cambió se ajusta con
 /// una nota y pasa a <c>Superseded</c> sólo cuando la nota es aceptada. El número nunca se
 /// reutiliza. Nace en N2 (D-12); la lógica llega con N3.
+///
+/// <para>
+/// El número lo asigna IngenIA Conecta al recibir el documento: hasta entonces <see cref="Number"/> está vacío y
+/// <see cref="Consecutive"/> es cero. Al pedir la transmisión se congela <see cref="RequestJson"/> con su
+/// <see cref="IdempotencyKey"/>: todo reintento manda exactamente lo mismo con la misma clave, y Conecta devuelve el mismo documento.
+/// </para>
 /// </summary>
 public class ElectronicPayrollDocument : AuditableEntity
 {
@@ -31,7 +37,8 @@ public class ElectronicPayrollDocument : AuditableEntity
 
     public int? ReplacedByDocumentId { get; set; }
 
-    public int NumberingRangeId { get; set; }
+    /// <summary>Nulo: la numeración la lleva Conecta. Queda por los rangos propios que previó data-model §2.9.</summary>
+    public int? NumberingRangeId { get; set; }
     public ElectronicPayrollNumberingRange? NumberingRange { get; set; }
 
     [MaxLength(10)]
@@ -81,7 +88,48 @@ public class ElectronicPayrollDocument : AuditableEntity
     [MaxLength(40)]
     public string? ZipKey { get; set; }
 
-    [MaxLength(2)]
+    /// <summary>Sube con cada generación del contenido; forma parte de la clave de idempotencia.</summary>
+    public int Version { get; set; } = 1;
+
+    /// <summary>El contenido traducido (<c>PayrollContent</c>); nulo en una nota de eliminación.</summary>
+    public string? ContentJson { get; set; }
+
+    /// <summary>Avisos de la generación que la responsable debe mirar antes de transmitir.</summary>
+    public string? WarningsJson { get; set; }
+
+    /// <summary>El ajuste de redondeo de la nómina, que Conecta no tiene dónde recibir: <c>TotalAccrued + RoundingDifference</c> = devengos.</summary>
+    public decimal RoundingDifference { get; set; }
+
+    /// <summary>El cuerpo exacto que se manda, congelado al pedir la transmisión.</summary>
+    public string? RequestJson { get; set; }
+
+    [MaxLength(64)]
+    public string? IdempotencyKey { get; set; }
+
+    /// <summary>La clave del extremo con que se congeló: cambiar la habilitación no lleva un documento en vuelo a otro servicio.</summary>
+    [MaxLength(60)]
+    public string? ServiceEndpointKey { get; set; }
+
+    /// <summary>El identificador del documento en Conecta: a partir de aquí se consulta, no se reenvía.</summary>
+    public Guid? ServiceDocumentId { get; set; }
+
+    /// <summary>Cuándo la responsable pidió transmitir (FR-029). Nulo: el procesador no lo toca.</summary>
+    public DateTime? TransmitRequestedAt { get; set; }
+
+    [MaxLength(100)]
+    public string? TransmitRequestedBy { get; set; }
+
+    public DateTime? NextAttemptAt { get; set; }
+
+    public DateTime? LeaseUntil { get; set; }
+
+    [MaxLength(100)]
+    public string? LeaseOwner { get; set; }
+
+    /// <summary>Agotó los reintentos: espera a una persona.</summary>
+    public DateTime? DeadAt { get; set; }
+
+    [MaxLength(40)]
     public string? DianStatusCode { get; set; }
 
     [MaxLength(300)]
@@ -124,7 +172,7 @@ public class ElectronicPayrollTransmission : AuditableEntity
 
     public TransmissionOutcome Outcome { get; set; }
 
-    [MaxLength(2)]
+    [MaxLength(40)]
     public string? DianStatusCode { get; set; }
 
     public bool? IsValid { get; set; }

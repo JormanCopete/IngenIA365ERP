@@ -72,7 +72,7 @@ public class ArrendamientosDeTrabajosDeFondoTests
     {
         // Feature 013 (T0225): «lending.process» lo siembra PlataformaParaCartera.
         NombresDeArrendamiento.Todos.Should().Equal(
-            "integration.dispatch", "audit.forward", "einvoicing.process", "scheduled.tasks", "email.dispatch", "lending.process");
+            "integration.dispatch", "audit.forward", "einvoicing.process", "scheduled.tasks", "email.dispatch", "lending.process", "payroll.electronic");
         NombresDeArrendamiento.Todos.Should().OnlyContain(n => n.Length <= 100);
     }
 

@@ -1,0 +1,134 @@
+@using IngenIA365ERP.Shared.Services.Nomina
+@inject NominaClient Nomina
+@inject INotificationService Notification
+
+@* Feature 010 (US6): la habilitación mínima. No pide ni muestra secretos: el certificado y el PIN viven en IngenIA Conecta y la credencial
+   de la cooperativa, en el Secret de la plataforma. *@
+<IndicadorDeCarga Cargando="@_carga.Activa">
+    @if (_error is { Length: > 0 } error)
+    {
+        <p class="aviso aviso-error" role="alert">@error</p>
+    }
+    @if (_actual is { } h)
+    {
+        <p class="aviso @(h.IsEnabled ? "aviso-ok" : "aviso-info")">
+            @(h.IsEnabled ? $"La transmisión está encendida{(h.EnabledBy is null ? "" : $" (la encendió {h.EnabledBy})")}." : "La transmisión está apagada: nada se envía a la DIAN.")
+        </p>
+        @if (h.Missing.Count > 0)
+        {
+            <p class="aviso aviso-alerta">Falta: @string.Join(", ", h.Missing).</p>
+        }
+        <div class="rejilla-campos">
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Ambiente" Obligatorio="true" Opciones="@Ambientes" @bind-Valor="_ambiente"
+                        Nota="Los documentos de pruebas y los de producción no se mezclan." />
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Servicio" Opciones="@Servicios" @bind-Valor="_servicio"
+                        Nota="@(Servicios.Count == 0 ? "Esta instalación no tiene un servicio para ese ambiente: pídalo a quien administra la plataforma." : null)" />
+            <CampoTexto Etiqueta="Identificador de la cooperativa en Conecta" Maximo="36" @bind-Valor="_cooperativa" Error="@_errorDeCooperativa" />
+            <CampoTexto Etiqueta="Prefijo de nómina" Maximo="4" @bind-Valor="_prefijo" Ayuda="Como está registrado en Conecta: hasta 4 letras o números. Conecta asigna el número." />
+            <CampoTexto Etiqueta="Prefijo de notas de ajuste" Maximo="4" @bind-Valor="_prefijoDeAjuste" Ayuda="Distinto al de nómina." />
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Incapacidad de origen laboral" Opciones="@Incapacidades" @bind-Valor="_incapacidad"
+                        Ayuda="La nómina no distingue entre profesional y laboral, y la DIAN sí. Sólo hace falta si hay incapacidades de ese origen." />
+            <CampoTexto Etiqueta="Municipio de trabajo (código DANE)" Maximo="5" @bind-Valor="_municipio" Ayuda="Para los empleados que no lo tienen en su ficha." />
+            <CampoTexto Etiqueta="Dirección de trabajo" Maximo="120" @bind-Valor="_direccion" Ayuda="Vacía, se usa la de la ficha del empleado o la de la empresa." />
+        </div>
+        <PermissionGate Required="Payroll.ElectronicPayroll.Manage">
+            <BarraDeAcciones Titulo="Acciones de la habilitación">
+                <Accion Texto="Guardar" TextoOcupado="Guardando…" Variante="VarianteDeBoton.Principal" AlPulsar="@GuardarAsync" data-principal />
+                <Accion Texto="Probar la conexión" TextoOcupado="Consultando…" Deshabilitado="@(h.ConectaTenantId is null || h.ServiceEndpointKey is null)" AlPulsar="@ProbarAsync" />
+                <Accion Texto="@(h.IsEnabled ? "Apagar la transmisión" : "Encender la transmisión")" Variante="@(h.IsEnabled ? VarianteDeBoton.Peligro : VarianteDeBoton.Secundario)"
+                        Deshabilitado="@(!h.IsEnabled && h.Missing.Count > 0)" AlPulsar="@(() => _confirmando = true)" />
+            </BarraDeAcciones>
+        </PermissionGate>
+        @if (_revision is { } r)
+        {
+            <p class="aviso @(r.Ok ? "aviso-ok" : "aviso-alerta")">@r.Summary @(r.Ok ? "" : string.Join(" ", r.Problems.Where(p => p != r.Summary)))</p>
+        }
+    }
+</IndicadorDeCarga>
+
+<Dialogo @bind-Visible="_confirmando" Titulo="@(_actual?.IsEnabled == true ? "Apagar la transmisión" : "Encender la transmisión")" Tamano="TamanoDeDialogo.S" Error="@_errorAlEncender">
+    <ChildContent>
+        <p>@(_actual?.IsEnabled == true
+            ? "No saldrá nada nuevo. Lo que Conecta ya recibió se sigue consultando hasta saber cómo terminó."
+            : $"Se podrá transmitir en {(_actual?.Environment == 1 ? "producción, con validez legal ante la DIAN" : "el ambiente de pruebas")}. Cada envío lo seguirá pidiendo una persona.")</p>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _confirmando = false)" />
+        <Boton Texto="Confirmar" TextoOcupado="Aplicando…" Variante="VarianteDeBoton.Principal" AlPulsar="@EncenderAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    private static readonly OpcionDeLista<int>[] Ambientes = [new(2, "Pruebas (habilitación)"), new(1, "Producción")];
+    private static readonly OpcionDeLista<string>[] Incapacidades = [new("", "Sin definir"), new("2", "Profesional"), new("3", "Laboral")];
+
+    /// <summary>La habilitación cambió: la página vuelve a consultar el mes.</summary>
+    [Parameter] public EventCallback AlGuardar { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private HabilitacionDeNominaElectronicaDto? _actual;
+    private RevisionDelServicioDto? _revision;
+    private int _ambiente = 2;
+    private string? _servicio, _cooperativa, _prefijo, _prefijoDeAjuste, _incapacidad = "", _municipio, _direccion;
+    private string? _error, _errorDeCooperativa, _errorAlEncender;
+    private bool _confirmando;
+
+    private IReadOnlyList<OpcionDeLista<string>> Servicios =>
+        ((_ambiente == 1 ? _actual?.ProductionEndpoints : _actual?.TestingEndpoints) ?? []).Select(c => new OpcionDeLista<string>(c, c)).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Nomina.HabilitacionDeNominaElectronicaAsync();
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo traer la habilitación."; return; }
+        Mostrar(r.Value!);
+    }
+
+    private void Mostrar(HabilitacionDeNominaElectronicaDto h)
+    {
+        _actual = h;
+        _ambiente = h.Environment;
+        _servicio = h.ServiceEndpointKey;
+        _cooperativa = h.ConectaTenantId?.ToString();
+        _prefijo = h.PayrollPrefix;
+        _prefijoDeAjuste = h.AdjustmentPrefix;
+        _incapacidad = h.WorkDisabilityTypeCode ?? "";
+        _municipio = h.WorkplaceMunicipalityCode;
+        _direccion = h.WorkplaceAddress;
+    }
+
+    private async Task GuardarAsync()
+    {
+        _error = _errorDeCooperativa = null;
+        _revision = null;
+        Guid? cooperativa = null;
+        if (!string.IsNullOrWhiteSpace(_cooperativa))
+        {
+            if (!Guid.TryParse(_cooperativa.Trim(), out var id)) { _errorDeCooperativa = "No es un identificador válido: cópielo de Conecta."; return; }
+            cooperativa = id;
+        }
+        var r = await Nomina.GuardarHabilitacionDeNominaElectronicaAsync(new GuardarHabilitacionRequest(_ambiente, cooperativa, _servicio, _prefijo, _prefijoDeAjuste, _incapacidad, _municipio, _direccion));
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo guardar."; return; }
+        Mostrar(r.Value!);
+        await Notification.SuccessAsync("Habilitación guardada.");
+        await AlGuardar.InvokeAsync();
+    }
+
+    private async Task ProbarAsync()
+    {
+        _error = null;
+        var r = await Nomina.RevisarServicioDeNominaElectronicaAsync();
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo probar la conexión."; return; }
+        _revision = r.Value;
+    }
+
+    private async Task EncenderAsync()
+    {
+        _errorAlEncender = null;
+        var r = await Nomina.EncenderNominaElectronicaAsync(!_actual!.IsEnabled);
+        if (!r.IsSuccess) { _errorAlEncender = r.ErrorMessage ?? "No se pudo aplicar el cambio."; return; }
+        _confirmando = false;
+        Mostrar(r.Value!);
+        await AlGuardar.InvokeAsync();
+    }
+}

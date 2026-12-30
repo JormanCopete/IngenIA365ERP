@@ -110,6 +110,9 @@ public static class DependencyInjection
         services.AddScoped<Payroll.Dispersion.PreparacionDeDispersion>();
         services.AddScoped<Payroll.Pila.PilaInputLoader>();
         services.AddScoped<Payroll.Pila.PreparacionDePila>();
+        // Feature 010 (US6): nómina electrónica por IngenIA Conecta.
+        services.AddScoped<Payroll.ElectronicPayroll.ElectronicPayrollMonthLoader>();
+        services.TryAddScoped<Payroll.ElectronicPayroll.IElectronicPayrollGateway, Payroll.ElectronicPayroll.NoElectronicPayrollGateway>();
         services.AddScoped<Payroll.WithholdingRates.WithholdingRateInputLoader>();
         services.AddScoped<Payroll.Services.SettlementAccountingPoster>();
         services.AddScoped<Payroll.Settlements.Common.SettlementRunPersister>();

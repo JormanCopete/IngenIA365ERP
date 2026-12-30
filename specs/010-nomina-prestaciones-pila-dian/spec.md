@@ -641,6 +641,18 @@ referencia y el tercero aparece en pendientes.
 
 **Nómina electrónica**
 
+> **Cambio aprobado por el dueño (2026-12-22): la emite IngenIA Conecta.** Conecta reemplaza al servicio central propio que describen
+> FR-031a y FR-031b, que quedan abajo como historia. Lo que cambia y lo que no:
+>
+> - El ERP arma el **contenido** del documento (no el XML) y lo manda a `POST /v1/payrolls` y `/v1/payroll-adjustments`; Conecta
+>   construye el XML, calcula el CUNE, valida, firma, transmite y custodia. El certificado, el PIN y el software viven allá.
+> - **Conecta numera** (FR-028): el ERP guarda el número devuelto y no usa rangos propios (`LastIssuedNumber`).
+> - No duplicar (FR-031a, última frase) ya no se apoya en el número del ERP sino en una **clave de idempotencia** fija por documento y
+>   versión con el cuerpo congelado: reintentar o perder la respuesta devuelve el mismo documento.
+> - Siguen igual: transmitir es **siempre** una acción explícita de la responsable (FR-029), la nota de ajuste (FR-030), los datos de
+>   cada cooperativa en su propia base (Principio IV) y rechazar la transmisión con la habilitación incompleta (FR-031).
+> - La función nace apagada (`IsEnabled = false`).
+
 - **FR-028**: El sistema MUST generar por empleado y mes el documento soporte de pago de nómina
   electrónica conforme al anexo técnico vigente, con numeración consecutiva del rango
   parametrizado, sumando lo devengado y deducido pagado en el mes (nóminas ordinarias y

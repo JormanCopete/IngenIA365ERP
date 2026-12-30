@@ -195,6 +195,7 @@ public static partial class MapaDelMenu
         new("Nomina", "Liquidaciones", "Liquidacion definitiva", "/nomina/liquidacion-definitiva", [], ["Payroll.Settlements.View"], ["Payroll.Settlements.Calculate", "Payroll.Settlements.Manage", "Payroll.Settlements.Approve", "Payroll.Settlements.Reverse", "Payroll.Disbursement.Generate", "Payroll.Settlements.AdjustDeduction"]),
         new("Nomina", "Liquidaciones", "Dispersion bancaria", "/nomina/dispersion", [], ["Payroll.Disbursement.View"], ["Payroll.Disbursement.MarkSent", "Payroll.Disbursement.Generate"]),
         new("Nomina", "Liquidaciones", "Planilla PILA", "/nomina/pila", [], ["Payroll.Pila.View"], ["Payroll.Pila.Generate", "Payroll.Pila.Manage", "Payroll.Pila.MarkUploaded"]),
+        new("Nomina", "Liquidaciones", "Nomina electronica", "/nomina/nomina-electronica", [], ["Payroll.ElectronicPayroll.View"], ["Payroll.ElectronicPayroll.Generate", "Payroll.ElectronicPayroll.Transmit"]),
         new("Nomina", "Liquidaciones", "Retencion procedimiento 2", "/nomina/retencion-procedimiento-2", [], ["Payroll.WithholdingRate.View"], ["Payroll.WithholdingRate.Calculate", "Payroll.WithholdingRate.Approve"]),
         new("Nomina", "Parametrizacion", "Politicas de la empresa", "/nomina/politicas", [], ["Payroll.CompanyPolicies.View"], ["Payroll.CompanyPolicies.Manage"]),
         new("Nomina", "Parametrizacion", "Festivos", "/nomina/festivos", [], ["Payroll.Holidays.View"], ["Payroll.Holidays.Manage"]),

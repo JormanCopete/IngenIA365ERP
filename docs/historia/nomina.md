@@ -190,3 +190,16 @@
   deducciones de ley (`SALUD*`, `PENSION*` salvo voluntaria, `FSP`, `FDO_SOLID*`), cuyo débito sigue con el empleado. La
   cuenta se valida como la del concepto (`CuentaDeEntidad.ResolverAsync`) y el diálogo de cuentas de Conceptos avisa
   (`GET /api/payroll/concept-definitions/{code}/entity-accounts`). Receta: `docs/manual/cuenta-contable-por-entidad.md`.
+
+## Nómina electrónica por IngenIA Conecta (feature 010, US6)
+
+- **Nómina electrónica (2026-12-22)**: la emite **IngenIA Conecta**; el servicio central propio (T108–T109, T119–T129) no se hace. El ERP
+  traduce (`Domain/Payroll/ElectronicPayroll/ElectronicPayrollTranslator`, puro), Conecta numera, firma y transmite, y el ERP guarda número,
+  CUNE y archivos. El mes lo da la **fecha de pago** en hora de Colombia: un documento por empleado, mes y ambiente con todas sus corridas
+  aprobadas y pagadas. **Generar nunca transmite** (FR-029). Transmitir congela cuerpo y clave (`nomina:{id}:v{versión}`) y encola en
+  `payroll.electronic`; mientras una entrega pueda haber llegado, el contenido no se rehace y se reintenta con la misma clave. Sólo un 409 o
+  422 de Conecta libera el documento. Un mes aceptado que cambia se corrige con nota (`AdjustElectronicPayrollCommand`): reemplaza, o elimina
+  si no quedan pagos; el original pasa a `Superseded` sólo cuando la DIAN acepta la nota. Nace apagada (`IsEnabled = false`); la credencial
+  es la del canal `CONECTA`/`CONECTA-PRUEBAS` y nunca pasa por la pantalla. El redondeo de la nómina no va en el documento porque el
+  contrato de Conecta no tiene `rounding`: hasta $ 2 avisa y por encima bloquea. Rutas `/api/payroll/electronic-payroll`, pantalla
+  `/nomina/nomina-electronica`, migración par `NominaElectronicaPorConecta`.
